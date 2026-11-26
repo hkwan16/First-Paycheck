@@ -35,7 +35,7 @@ describe('DECISION_STEPS (spec 018 rule 1)', () => {
       '401k_match': {
         title: 'How much to put in your 401(k)',
         label: '401(k) match',
-        name: '401(k) match',
+        name: '401(k)',
       },
       health_plan: {
         title: 'Which health plan to choose',

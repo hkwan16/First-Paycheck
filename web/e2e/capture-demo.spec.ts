@@ -183,7 +183,7 @@ test('records the alpha demo', async ({ browser }, testInfo) => {
   await settled(page);
   await demo.hold(2500);
 
-  await page.getByRole('link', { name: 'Next: 401(k) match' }).click();
+  await page.getByRole('link', { name: 'Next: 401(k)' }).click();
   await expect(page).toHaveURL('/setup/decisions/401k');
   await demo.scene(
     '4. Make four decisions: the 401(k)',

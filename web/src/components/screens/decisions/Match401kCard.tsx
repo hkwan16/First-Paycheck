@@ -35,7 +35,13 @@ import { toneText } from '@/lib/design/tone';
 import { formatRate } from '@/lib/money';
 import { whyRoute } from '@/lib/routes';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
-import { matchHeadline, saveBadgeTone, saveErrorText, tiersText } from './decision-format';
+import {
+  K401_CONTEXT_INPUTS,
+  matchHeadline,
+  saveBadgeTone,
+  saveErrorText,
+  tiersText,
+} from './decision-format';
 import { K401Notices, K401ResultRows } from './K401Result';
 import { needsPlanDetails } from './plan-details';
 import { PlanDetailsForm } from './PlanDetailsForm';
@@ -54,7 +60,9 @@ interface Ready {
  * The calculator's inputs from the profile, the pay stub and the contribution
  * the person set, or null until they can be sent. The age is the tax year
  * less the profile's birth year. Percentages go in the API's stored form, so
- * they compare equal to a saved decision's inputs.
+ * they compare equal to a saved decision's inputs. The stub's own rate goes
+ * along for the comparison against today's paycheck (spec 006 rule 8a), null
+ * when the stub has none.
  */
 function k401Inputs(ready: Ready | null, pct: number): K401MatchInput | null {
   if (!ready) return null;
@@ -70,6 +78,7 @@ function k401Inputs(ready: Ready | null, pct: number): K401MatchInput | null {
     tax_year: payStub.tax_year,
     filing_status: profile.filing_status,
     age,
+    pay_stub_contribution_pct: payStub.retirement_contribution_pct,
   };
 }
 
@@ -120,7 +129,10 @@ export function Match401kCard() {
   const calc = useCalc(CALC_PATH, inputs);
 
   // On the calculator, the badge compares what is set; elsewhere, only whether a version exists.
-  const state = decisionSaveState(current, ready ? inputs : (current?.inputs ?? null));
+  // The stub's rate is payroll today, not the decision (spec 006 rule 8a).
+  const state = decisionSaveState(current, ready ? inputs : (current?.inputs ?? null), {
+    ignore: K401_CONTEXT_INPUTS,
+  });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();
@@ -312,7 +324,7 @@ function Calculator({
               })}
             </div>
             <KVList rules="all" spacing="panel">
-              <K401ResultRows result={result} employer={employer} />
+              <K401ResultRows result={result} employer={employer} payStubDate={payStub.pay_date} />
             </KVList>
           </>
         ) : (

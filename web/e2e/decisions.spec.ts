@@ -271,16 +271,20 @@ test('reads the saved decisions into the W-4 and saves a version with its remind
 
   // Beside the entries, what the confirmed stub's withholding leaves at tax time
   // (spec 014 rule 10a, issue 153), in the calculator's own figure.
-  const body = (await (await answer).json()) as { current_refund_cents: number | null };
+  const body = (await (await answer).json()) as {
+    current_refund_cents: number | null;
+    current_standing: 'refund' | 'due' | 'about_even' | null;
+  };
   expect(body.current_refund_cents).not.toBeNull();
-  const current = body.current_refund_cents!;
-  const amount = formatMoney(Math.abs(current));
+  expect(body.current_standing).not.toBeNull();
+  const amount = formatMoney(Math.abs(body.current_refund_cents!));
+  // The headline words the API's standing (spec 014 rules 10b and 21), never the sign alone.
   await expect(result.getByRole('group', { name: 'If you change nothing' })).toContainText(
-    current < 0
+    body.current_standing === 'due'
       ? `${amount} due at tax time`
-      : current > 0
+      : body.current_standing === 'refund'
         ? `A ${amount} refund at tax time`
-        : 'Even at tax time',
+        : 'About even at tax time',
   );
 
   const save = w4.getByRole('button', { name: SAVE });
@@ -543,8 +547,8 @@ test.describe('in a short window', () => {
     // From the bottom of a longer step to a shorter one, where the browser keeps
     // part of the old scroll offset while the new step loads.
     const steps = [
-      ['/setup/decisions/emergency-fund', /^Next: 401\(k\) match/],
-      ['/setup/decisions/health-plan', /^Back to 401\(k\) match/],
+      ['/setup/decisions/emergency-fund', /^Next: 401\(k\)/],
+      ['/setup/decisions/health-plan', /^Back to 401\(k\)/],
     ] as const;
     const scrollY = () => page.evaluate(() => window.scrollY);
     for (const [from, name] of steps) {

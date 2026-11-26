@@ -135,7 +135,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     await expect(page).toHaveURL('/setup/decisions/emergency-fund');
     await waitForHydration(page);
     await expect(page.getByText('0 of 4 saved')).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('link', { name: 'Next: 401(k) match' }).click();
+    await page.getByRole('link', { name: 'Next: 401(k)' }).click();
     await expect(page).toHaveURL('/setup/decisions/401k');
     await waitForHydration(page);
 
