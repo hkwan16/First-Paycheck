@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowRightIcon } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { requestLandAtTop } from '@/lib/land-at-top';
+import { guardLeaving } from '@/lib/unsaved-guard';
 
 export interface StepFooterProps {
   back?: { href: Route; label?: string };
@@ -31,8 +32,9 @@ export function StepFooter({ back, next, status }: StepFooterProps) {
     </>
   );
 
-  // A step change lands at the top of the next page (lib/land-at-top.ts, issue 172).
-  const step = { scroll: false, onNavigate: requestLandAtTop } as const;
+  // A step change lands at the top of the next page (lib/land-at-top.ts, issue 172),
+  // and asks first when it would leave an unsaved edit behind (lib/unsaved-guard.ts, issue 259).
+  const step = { scroll: false, onNavigate: requestLandAtTop, onClick: guardLeaving } as const;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

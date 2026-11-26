@@ -34,6 +34,7 @@ import {
 import { toneText } from '@/lib/design/tone';
 import { formatRate } from '@/lib/money';
 import { whyRoute } from '@/lib/routes';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import { matchHeadline, saveBadgeTone, saveErrorText, tiersText } from './decision-format';
 import { K401Notices, K401ResultRows } from './K401Result';
@@ -125,6 +126,15 @@ export function Match401kCard() {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with the slider moved and not saved asks first (issue 259).
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: ready !== null && contribution !== null && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
 
   let body: ReactNode;
   const failed = profile.error ?? payStubs.error ?? decisions.error;

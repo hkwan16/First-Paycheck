@@ -26,6 +26,7 @@ import { formatDate } from '@/lib/dates';
 import { asHealthPlansInputs, currentDecision, decisionSaveState } from '@/lib/decisions';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_YEARLY_CENTS } from '@/lib/entry-limits';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -172,6 +173,17 @@ export function HealthPlanCard() {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with a decided input changed and not saved asks first (issue 259); the
+  // usage is a what-if, so it never counts.
+  const edited = override !== null || hsa !== null || selected !== undefined || deadline !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: decidable && edited && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent && selectedValue !== null
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
   const applyPlans = (next: HealthPlanOption[], from: Source) =>
     edit(() => {
       // Back to the button that opened the table, else on to the comparison's first control.
