@@ -2370,6 +2370,11 @@ export interface components {
        */
       pay_periods_per_year: 12 | 24 | 26 | 52;
       /**
+       * Pay Stub Contribution Pct
+       * @description The rate the newest confirmed pay stub shows going in now, for rule 8a's comparison only; null means no stub rate is known
+       */
+      pay_stub_contribution_pct?: number | string | null;
+      /**
        * Salary Cents
        * @description Annual base salary in cents
        */
@@ -2410,8 +2415,18 @@ export interface components {
       marginal_rate_used: string;
       /** Missed Cents */
       missed_cents: number;
+      /**
+       * Per Paycheck After Tax Change From Stub Cents
+       * @description Rule 8a: the same after federal income tax at the marginal rate; null without a stub rate
+       */
+      per_paycheck_after_tax_change_from_stub_cents: number | null;
       /** Per Paycheck After Tax Cost Cents */
       per_paycheck_after_tax_cost_cents: number;
+      /**
+       * Per Paycheck Change From Stub Cents
+       * @description Rule 8a: what the chosen rate takes from each paycheck before tax against the rate the pay stub shows, signed (negative: take-home pay goes up); null without a stub rate
+       */
+      per_paycheck_change_from_stub_cents: number | null;
       /** Per Paycheck Cost Delta Cents */
       per_paycheck_cost_delta_cents: number;
     };
@@ -3400,7 +3415,7 @@ export interface components {
     SalaryReview: {
       /**
        * Annual Salary Cents
-       * @description The stub's gross pay times its pay periods a year (spec 005 rule 24a)
+       * @description The stub's gross pay times its pay periods a year (spec 005 rule 24a), to the nearest dollar
        */
       annual_salary_cents: number;
       frequency: components['schemas']['PayFrequency'];
@@ -3763,6 +3778,11 @@ export interface components {
        * @description The refund (negative, balance due) at the current withholding, against the same tax; null without it
        */
       current_refund_cents: number | null;
+      /**
+       * Current Standing
+       * @description The same for the refund at the current withholding
+       */
+      current_standing: ('refund' | 'due' | 'about_even') | null;
       /** Health Premium Annual Cents */
       health_premium_annual_cents: number;
       /** K401 Annual Cents */
@@ -3774,6 +3794,11 @@ export interface components {
        * @description Positive is a refund, negative a balance due
        */
       projected_refund_cents: number;
+      /**
+       * Projected Standing
+       * @description How the projected refund reads: a refund, a balance due, or about even (within 50 cents a paycheck of zero, the rounding payroll is allowed)
+       */
+      projected_standing: ('refund' | 'due' | 'about_even') | null;
       /** Projected Tax After Credits Cents */
       projected_tax_after_credits_cents: number;
       /** Projected Tax Cents */
@@ -3792,6 +3817,11 @@ export interface components {
       suggested_extra_withholding_cents: number;
       /** Suggested Refund Cents */
       suggested_refund_cents: number;
+      /**
+       * Suggested Standing
+       * @description The same for the refund with the suggested entries
+       */
+      suggested_standing: ('refund' | 'due' | 'about_even') | null;
       /**
        * Suggestion
        * @enum {string}

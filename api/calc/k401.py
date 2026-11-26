@@ -5,6 +5,8 @@ committed tax-year constants, no clock, no randomness. Notation follows the
 spec: ``S`` salary, ``c`` contribution percentage, ``F`` full-match
 percentage, ``P`` pay periods, ``L`` deferral limit. Every intermediate value
 is an exact ``Decimal``; each output is rounded once, half up, to whole cents.
+Rule 8a sets beside rule 8's cost of reaching the full match what the chosen
+rate takes from each paycheck against the rate the newest pay stub shows.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from calc.types import (
     PositivePercent,
     ResultPercent,
     Salary,
+    SignedCents,
 )
 
 __all__ = [
@@ -124,6 +127,11 @@ class K401MatchInput(BaseModel):
     age: int = Field(
         strict=True, ge=0, le=130, description="Age reached by December 31 of tax_year"
     )
+    pay_stub_contribution_pct: Percent | None = Field(
+        default=None,
+        description="The rate the newest confirmed pay stub shows going in now, for rule 8a's"
+        " comparison only; null means no stub rate is known",
+    )
 
     @field_validator("tax_year")
     @classmethod
@@ -141,7 +149,9 @@ class K401MatchInput(BaseModel):
 
 
 class K401MatchResult(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    # The rule 8a fields default to null so a result stored before them still
+    # validates (like spec 014 rule 17a); every response sends them all the same.
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
 
     full_match_pct: ResultPercent = Field(
         description="Lowest contribution percentage that earns the whole match"
@@ -160,6 +170,17 @@ class K401MatchResult(BaseModel):
     capped: bool
     compensation_capped: bool
     citation_keys: list[str]
+    per_paycheck_change_from_stub_cents: SignedCents | None = Field(
+        default=None,
+        description="Rule 8a: what the chosen rate takes from each paycheck before tax against"
+        " the rate the pay stub shows, signed (negative: take-home pay goes up); null"
+        " without a stub rate",
+    )
+    per_paycheck_after_tax_change_from_stub_cents: SignedCents | None = Field(
+        default=None,
+        description="Rule 8a: the same after federal income tax at the marginal rate; null"
+        " without a stub rate",
+    )
 
 
 def deferral_limit_cents(limits: K401Limits, age: int) -> int:
@@ -289,6 +310,14 @@ def k401_match(data: K401MatchInput) -> K401MatchResult:
         if compensation_capped:
             keys.append(COMPENSATION_LIMIT_KEY)
 
+        # Rule 8a: against what the pay stub shows going in now.
+        from_stub: int | None = None
+        after_tax_from_stub: int | None = None
+        if data.pay_stub_contribution_pct is not None:
+            moved = rate_change(data, data.pay_stub_contribution_pct)
+            from_stub = moved.per_paycheck_cents
+            after_tax_from_stub = moved.per_paycheck_after_tax_cents
+
         return K401MatchResult(
             full_match_pct=full_pct,
             employer_match_cents_current=match_current,
@@ -303,4 +332,6 @@ def k401_match(data: K401MatchInput) -> K401MatchResult:
             capped=capped,
             compensation_capped=compensation_capped,
             citation_keys=keys,
+            per_paycheck_change_from_stub_cents=from_stub,
+            per_paycheck_after_tax_change_from_stub_cents=after_tax_from_stub,
         )

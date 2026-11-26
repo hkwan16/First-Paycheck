@@ -31,10 +31,12 @@ def run(
     age: int = 30,
     filing_status: str = "single",
     tax_year: int = 2026,
+    pay_stub: str | None = None,
 ) -> K401MatchResult:
     return k401_match(
         K401MatchInput.model_validate(
             {
+                "pay_stub_contribution_pct": pay_stub,
                 "salary_cents": salary_cents,
                 "pay_periods_per_year": periods,
                 "match_tiers": [
@@ -65,6 +67,8 @@ def expect(
     capped: bool,
     keys: list[str] = BASE_KEYS,
     compensation_capped: bool = False,
+    from_stub: int | None = None,
+    after_tax_from_stub: int | None = None,
 ) -> None:
     expected: dict[str, Any] = {
         "full_match_pct": Decimal(full_pct),
@@ -80,6 +84,9 @@ def expect(
         "capped": capped,
         "compensation_capped": compensation_capped,
         "citation_keys": keys,
+        # Rule 8a.
+        "per_paycheck_change_from_stub_cents": from_stub,
+        "per_paycheck_after_tax_change_from_stub_cents": after_tax_from_stub,
     }
     assert result.model_dump() == expected
 
@@ -380,6 +387,79 @@ def test_rate_change_example_6_above_the_full_match() -> None:
 # ---------------------------------------------------------------- edge cases
 
 
+# ---------------------------------------------------------------- rule 8a (issue 270)
+
+SAMPLE = (6_500_000, 24, [("4", "100")], "4")
+
+
+def sample_8a(result: K401MatchResult, **changes: Any) -> None:
+    """The sample at 4%: rule 8's rows are 0 whatever the stub shows."""
+    expect(
+        result,
+        full_pct="4",
+        match_cur=260_000,
+        match_full=260_000,
+        missed=0,
+        emp_cur=260_000,
+        emp_full=260_000,
+        per_pp=0,
+        after_tax=0,
+        rate="12",
+        limit=2_450_000,
+        capped=False,
+        **changes,
+    )
+
+
+def test_full_match_against_a_stub_with_nothing_going_in() -> None:
+    """Issue 270: at the full match the card said $0.00 extra to a person putting in nothing."""
+    sample_8a(run(*SAMPLE, pay_stub="0"), from_stub=10_833, after_tax_from_stub=9_533)
+
+
+def test_the_stubs_own_rate_changes_nothing() -> None:
+    sample_8a(run(*SAMPLE, pay_stub="4.00"), from_stub=0, after_tax_from_stub=0)
+
+
+def test_below_the_stubs_rate_gives_take_home_back() -> None:
+    expect(
+        run(6_500_000, 24, [("4", "100")], "2", pay_stub="4"),
+        full_pct="4",
+        match_cur=130_000,
+        match_full=260_000,
+        missed=130_000,
+        emp_cur=130_000,
+        emp_full=260_000,
+        per_pp=5_417,
+        after_tax=4_767,
+        rate="12",
+        limit=2_450_000,
+        capped=False,
+        from_stub=-5_417,
+        after_tax_from_stub=-4_767,
+    )
+
+
+def test_no_stub_rate_no_comparison() -> None:
+    result = run(*SAMPLE)
+    sample_8a(result)
+    assert result == run(*SAMPLE, pay_stub=None)
+
+
+def test_result_without_the_stub_comparison_still_reads() -> None:
+    """A result stored before rule 8a has neither field; it reads as null."""
+    stored = run(*SAMPLE, pay_stub="0").model_dump(mode="json")
+    for key in (
+        "per_paycheck_change_from_stub_cents",
+        "per_paycheck_after_tax_change_from_stub_cents",
+    ):
+        stored.pop(key)
+    read = K401MatchResult.model_validate(stored)
+    assert (
+        read.per_paycheck_change_from_stub_cents,
+        read.per_paycheck_after_tax_change_from_stub_cents,
+    ) == (None, None)
+
+
 def test_no_match() -> None:
     expect(
         run(6_000_000, 26, [], "6"),
@@ -472,6 +552,9 @@ def test_tiers_out_of_order_are_refused_in_words() -> None:
         {"contribution_pct": "100.01"},
         {"contribution_pct": "4.555"},
         {"contribution_pct": "-1"},
+        {"pay_stub_contribution_pct": "100.01"},
+        {"pay_stub_contribution_pct": "4.555"},
+        {"pay_stub_contribution_pct": "-1"},
         {"filing_status": "married_filing_separately"},
         {"age": -1},
         {"match_tiers": [{"employee_pct_upto": "5", "employer_pct": "50"}] * 2},

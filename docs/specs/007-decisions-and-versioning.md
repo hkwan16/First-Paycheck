@@ -102,14 +102,14 @@ Some of a decision's inputs are not what the person chose but what its step read
     | Reason | Text |
     |---|---|
     | `pay_periods_per_year` | Your pay schedule changed from 26 to 24 paychecks a year. |
-    | `salary_cents` | Your yearly salary changed from $95,000.10 to $64,999.92. |
+    | `salary_cents` | Your yearly salary changed from $95,000.10 to $65,000.00. |
     | `tax_year` | The tax year changed from 2026 to 2027. |
     | `filing_status` | Your filing status changed from single to married filing jointly. |
     | `age` | Your age at the end of the tax year changed from 24 to 25. (For the W-4 without a birth year then or now: "Your birth year was added." or "Your birth year was removed.") |
     | `match_tiers` | Your employer match changed from 100% of the first 3%, then 50% up to 5% to 100% of the first 4%. |
     | `k401_contribution_pct` | Your 401(k) decision changed from 5% to 6%. |
     | `health_premium_per_paycheck_cents` | Your health plan's premium changed from $4.00 to $62.50 a paycheck. |
-    | `salary_unconfirmed` | Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use. |
+    | `salary_unconfirmed` | Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use. |
 
 19e. **Nothing is stored.** The reasons are computed on every read; the decision stays immutable (rule 9). A decision stops needing review when a new version is saved from the inputs of now, or when what changed changes back.
 
@@ -161,9 +161,9 @@ Issue 222's account: stub-01 confirmed (biweekly, paid 2026-04-10), plan details
 | # | Test | Then | `review` of each current decision |
 |---|---|---|---|
 | 1 | `test_every_decision_is_current_before_the_new_stub` | nothing more | 401(k), health plan and W-4: `[]` |
-| 2 | `test_issue_222_a_newer_stub_on_another_schedule` | the Acme stub confirmed | each: `changed` `pay_periods_per_year` "Your pay schedule changed from 26 to 24 paychecks a year.", then `salary_unconfirmed` (spec 005 rule 24c: 6,499,992 against 9,500,010) |
+| 2 | `test_issue_222_a_newer_stub_on_another_schedule` | the Acme stub confirmed | each: `changed` `pay_periods_per_year` "Your pay schedule changed from 26 to 24 paychecks a year.", then `salary_unconfirmed` (spec 005 rule 24c: 6,499,992, $65,000 to the dollar, against 9,500,010) |
 | 3 | `test_keeping_the_salary_leaves_the_schedule` | row 2, then "Keep $95,000.10" | each: the schedule only |
-| 4 | `test_using_the_stubs_salary_changes_it_too` | row 2, then "Use $64,999.92" | each: the schedule, then `salary_cents` "Your yearly salary changed from $95,000.10 to $64,999.92." |
+| 4 | `test_using_the_stubs_salary_changes_it_too` | row 2, then "Use $65,000" | each: the schedule, then `salary_cents` "Your yearly salary changed from $95,000.10 to $65,000.00." |
 | 5 | `test_saving_again_clears_it` | row 4, then each saved again with the inputs of now | each `[]`; the earlier versions `[]` too, as versions that are not current |
 | 6 | `test_the_w4_follows_the_other_decisions` | row 1, then the 401(k) saved at 6% | the W-4: `k401_contribution_pct` "Your 401(k) decision changed from 5% to 6%."; the 401(k) `[]` |
 | 7 | `test_a_new_tax_year` | row 1, then a stub-01 copy paid 2027-01-08 | 401(k) and W-4: `tax_year` 2026 to 2027 and `age` 24 to 25; health plan: `tax_year` |
