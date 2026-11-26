@@ -47,7 +47,13 @@ from db.models import (
 from db.pay_stubs import NEWEST_FIRST, current_pay_stubs
 from db.person_day import day_in
 
-__all__ = ["DEADLINE_WINDOW_DAYS", "current_decisions", "load_facts", "plan_targets"]
+__all__ = [
+    "DEADLINE_WINDOW_DAYS",
+    "current_decisions",
+    "load_events",
+    "load_facts",
+    "plan_targets",
+]
 
 # Rule 7: open events due up to this many days after today are reported.
 DEADLINE_WINDOW_DAYS = 30
@@ -197,8 +203,9 @@ def _recurring(session: Session) -> list[RecurringFact]:
     ]
 
 
-def _events(session: Session, today: dt.date) -> list[EventFact]:
-    """Rule 24's open events due by the window's end, the overdue ones included."""
+def load_events(session: Session, today: dt.date) -> list[EventFact]:
+    """Rule 24's open events due by the window's end, the overdue ones included: what
+    rule 7's finders read, for a run and for a saved decision's date refresh (rule 25)."""
     rows = session.scalars(
         open_events()
         .where(CalendarEvent.due_at <= today + dt.timedelta(days=DEADLINE_WINDOW_DAYS))
@@ -246,7 +253,7 @@ def load_facts(
         w4_decision_id=w4.id if w4 is not None else None,
         goals=_goals(session, {**goal_decisions, **by_id}, zone),
         recurring=_recurring(session),
-        events=_events(session, today),
+        events=load_events(session, today),
     )
 
 

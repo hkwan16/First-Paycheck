@@ -790,6 +790,17 @@ finding by its day, folding a reminder a newer decision version repeated
   passed date is an `overdue_deadline` finding (`alert`) and `overdue: true`
   on `CalendarEventOut` (`routers/calendar.py:event_out`). `days_until` is the
   one count of days; callers pass the person's today (spec 019).
+- **A saved decision refreshes the dates** (spec 015 rule 25, issue 260).
+  `POST /decisions` calls `checkin.engine.refresh_dates(session, user_id,
+  now=now)` after `decision_effects.apply`, in the same transaction: under the
+  `checkin:{user}` lock, when the person's month has an open scheduled
+  check-in, it runs only `upcoming_deadline` and `overdue_deadline` over
+  `checkin.facts.load_events` as of the person's today (kept in the month) and
+  reconciles against that check-in's date findings only (`DATE_FINDINGS`),
+  through the same `_reported_elsewhere` and `_write` the job uses. It sets
+  `as_of`, leaves `last_run_at`, consumes no recurring flags and queues no job.
+  The W-4 saved again used to leave "Give your employer your updated Form W-4"
+  overdue from the old payday next to Coming up's new one.
 - **Records** (rule 9b). No run reaches a check-in after its month, so its
   findings are a record of `as_of`, stored on the row by each run
   (`check_ins.as_of`, migration `0026`, kept inside the month by
@@ -830,7 +841,8 @@ finding by its day, folding a reminder a newer decision version repeated
   `tests/integration/checkin/` (job, tick, refresh, routes, check in now) on
   the November user in `tests/support/november.py`, and `test_check_in_records.py`
   (spec 015's October user: decisions saved through the API, Check in now on
-  three days, records, overdue dates, settling a date, a new version's reminder), with the worker and job
+  three days, records, overdue dates, settling a date, a new version's reminder,
+  a save refreshing the open check-in's dates), with the worker and job
   readers in `tests/support/checkin_jobs.py`; factories `make_decision` (with a
   chosen `created_at`), `make_goal`, `make_check_in`, `make_finding`,
   `make_calendar_event`.

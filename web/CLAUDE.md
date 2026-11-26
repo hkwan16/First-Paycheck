@@ -926,16 +926,23 @@ opens the newest open check-in, else the list (`checkInNavHref`; `/check-in` unt
   maps the API series to rows without deriving anything. Colors (blue net worth, teal assets,
   coral liabilities) pass the dataviz palette validator; teal is under 3:1 on white, which the
   legend and the table cover.
-- **Coming up** (`DeadlinesCard`): `GET /calendar?to=` the end of next month (`checkInWindow`, no
-  start), so an open date that passed with nothing done is listed first, "Was due" with an `off`
-  Overdue badge from the API's `overdue` (issue 233). Only a check-in that is not `past` shows it.
+- **Overdue and Coming up** (`DeadlinesCard`): one read of `GET /calendar?to=` the end of next
+  month (`checkInWindow`, no start), split by the API's `overdue` (issue 233) into two cards: an
+  "Overdue" card ("Was due {date}", with a line asking to mark the finding done) only when there
+  is one, then "Coming up" with the dates still ahead ("Due {date}"; "Nothing else is due by" when
+  only overdue dates remain). Overdue dates were headed "Coming up" before issue 260 (spec 015
+  rule 27). Only a check-in that is not `past` shows them.
 - **A past check-in is a record** (spec 015 rule 9b, issue 233). When `past` is true the lead says
   it is the month's record as of `as_of`, not checked again; `FindingText` takes `past` and words
   every finding in the past (and drops that day's advice: "Ask payroll to update it."); the
   cash-flow note says the targets are the choices saved now and the month counts in full instead
   of "This month counts up to today"; there is no Coming up card. No finding prints a count of
   days, this month's included: `days_until` counts from the run's day. An `overdue_deadline`
-  says "It was due {date}, and is not marked done." A recurring finding with `charge_gone` adds
+  says "It was due {date}, and is not marked done. Mark it done once you have done it." while
+  open (on a record, "and was not marked done."); once handled it says what the person did ("You
+  marked it done." or "You dismissed it.") from `user_action`, read now, on a record too (spec
+  015 rule 26, issue 260: a done finding still said to mark it done). A
+  recurring finding with `charge_gone` adds
   "Spending no longer counts this as a recurring charge." The deposits line is `income`, "Income
   deposited" as on Spending (issue 235), and a line with `needs_pay_stub` reads "No pay stub yet"
   where a line without a plan reads "No target".
