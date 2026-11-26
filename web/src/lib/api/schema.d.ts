@@ -386,7 +386,12 @@ export interface paths {
     get: operations['get_document'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Remove Document
+     * @description Remove a failed upload's row and file, or retire a confirmed copy a newer
+     *     confirm superseded, which keeps its stub (spec 005 rule 22j).
+     */
+    delete: operations['remove_document'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1616,6 +1621,8 @@ export interface components {
     DocumentDetail: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -1657,6 +1664,8 @@ export interface components {
     DocumentOut: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -4825,6 +4834,62 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_document: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

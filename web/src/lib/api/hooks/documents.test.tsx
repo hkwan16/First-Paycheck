@@ -26,6 +26,7 @@ import {
   useDocument,
   useDocuments,
   useExtractDocument,
+  useRemoveDocument,
   useSaveReview,
   useUploadDocument,
 } from './documents';
@@ -212,6 +213,39 @@ describe('useExtractDocument', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(apiErrorMessage(result.current.error, 'x')).toBe(
       'This is an offer letter, which cannot be read yet',
+    );
+  });
+});
+
+describe('useRemoveDocument', () => {
+  it('removes a failed upload and reads the documents again', async () => {
+    const failed = sampleDocument({
+      status: 'failed',
+      status_reason: 'unreadable_file',
+      page_count: null,
+      redaction_count: 0,
+    });
+    db.documents = [failed, sampleBenefitsDocument];
+    const { result } = renderHookWithClient(() => ({
+      remove: useRemoveDocument(),
+      documents: useDocuments(),
+    }));
+    await waitFor(() => expect(result.current.documents.data).toHaveLength(2));
+
+    act(() => result.current.remove.mutate(failed.id));
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    await waitFor(() =>
+      expect(result.current.documents.data?.map((d) => d.id)).toEqual([BENEFITS_DOC_ID]),
+    );
+  });
+
+  it("reports the API's refusal for a document in use", async () => {
+    db.documents = [sampleDocument({ status: 'confirmed', employer_name: 'Acme Corp' })];
+    const { result } = renderHookWithClient(() => useRemoveDocument());
+    act(() => result.current.mutate(PAY_STUB_DOC_ID));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(apiErrorMessage(result.current.error, 'x')).toMatch(
+      /^Your plan uses what you confirmed/,
     );
   });
 });

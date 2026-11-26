@@ -830,4 +830,24 @@ Every entry has a dated heading and these fields, in this order. A field that do
 
 **Fix:** As above, on `fix/keepalive-cadence`. Whether Render counts the self-request as inbound traffic can only be seen after deploy: a day of `/health` spot checks.
 
+## 2026-11-26: failed and replaced document rows could not be removed, and one employer had two spellings (issue 264)
+
+**Task:** Let a person remove a failed or superseded document's row from the Link list, stop superseded copies from crowding it, and show one employer one way when two confirms of it differ only in case ("Acme Corp" and "ACME CORP").
+
+**Tool:** Claude Code, a Fable 5.1 subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Spec first (spec 005 rules 20a, 22j, 22k), a failing integration test for each part against the local Postgres, the RLS cross-user case, `make types`, then the web with its tests first; `make lint && make test` before the commit.
+
+**What it produced:** `DELETE /docs/{id}` (`remove_document`): a `failed` document's row and blob are deleted; a confirmed copy a newer confirm superseded is retired as a Replace leaves one (`replaced_by_id` set to the superseding stub's document), so it leaves the list and its stub stays. `DocumentOut.can_remove` names the removable rows. Confirm stores an employer name as the person's earliest stub of that `employer_key` spelled it (`db/pay_stubs.py:known_employer_name`). On Link each removable row has Remove, named for its row, with no confirmation; superseded copies fold under "Show 2 earlier copies". Migration `0027_remove_documents`.
+
+**What was wrong:**
+- The brief expected no migration ("only if a column is needed"), but `0003_documents` granted `authenticated` SELECT, INSERT and UPDATE on `documents` and nothing more, so a DELETE under row-level security was impossible without a grant. The migration is one GRANT with a REVOKE downgrade.
+- The brief leaned toward deleting the superseded `pay_stubs` row as a duplicate. Reading spec 005 rule 22b ("nothing is deleted"), the chain of `superseded_by_id` references (an older copy points at it, and the trigger refuses repointing), the profile's `salary_pay_stub_id` and the check-in's `paycheck_id` (the first copy of a paycheck, `db/pay_stubs.py:paycheck_ids`) showed a delete would rename findings and reopen the salary question. The copy's document is retired as replaced instead, which needs no grant on `pay_stubs`.
+- Two integration tests assumed an order for rows made in one test transaction; Postgres stamps them with the same `now()`, so the order fell to random ids and one test failed only in the full run. A set comparison fixed it. A `manual_entry_required` fixture also needed a `status_reason` (the `ck_documents_status_reason_when_stuck` check).
+- `confirm.spec.ts` read the replaced copy's badge straight from the list; with the copies folded it now opens "Show 1 earlier copy" first. That Playwright project needs the local API stack and was not run here.
+
+**How it was caught:** The failing tests first (405 from the missing route; "ACME CORP" stored), then `make lint` (one mypy error in a test's kwargs type) and `make test`.
+
+**Fix:** As above, on `fix/remove-document-rows`.
+
 **Time saved or lost:** Not measured.

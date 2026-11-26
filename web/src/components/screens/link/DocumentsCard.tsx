@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Bar } from '@/components/ui/Bar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,10 +10,15 @@ import { Notice } from '@/components/ui/Notice';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiErrorMessage } from '@/lib/api/errors';
-import { useDocuments, useExtractDocument, useUploadDocument } from '@/lib/api/hooks';
+import {
+  useDocuments,
+  useExtractDocument,
+  useRemoveDocument,
+  useUploadDocument,
+} from '@/lib/api/hooks';
 import type { DocumentSummary, DocumentType } from '@/lib/api/types';
 import { DOCUMENT_ACCEPT, DocumentRow, READABLE_TYPES } from './DocumentRow';
-import { documentTypeLabel } from '@/lib/documents';
+import { documentTypeLabel, earlierCopiesText, removedText } from '@/lib/documents';
 import { rejectedFileMessage, uploadErrorMessage } from './document-format';
 
 interface Upload {
@@ -23,15 +28,18 @@ interface Upload {
   percent: number;
 }
 
+/**
+ * What a warning is about: an upload, or reading or removing one document
+ * (its id). A newer action of the same kind supersedes it (issue 240):
+ * choosing files drops every upload warning, reading a document again drops
+ * that one's, and so does removing it again.
+ */
+type About = 'upload' | `read:${string}` | `remove:${string}`;
+
 interface Alert {
   key: number;
   message: string;
-  /**
-   * What it is about: an upload, or reading one document (its id). A newer
-   * action of the same kind supersedes it (issue 240): choosing files drops
-   * every upload warning, reading a document again drops that one's.
-   */
-  about: 'upload' | { read: string };
+  about: About;
 }
 
 /** The two kinds of upload the person picks between (the mockup's two rows). */
@@ -78,7 +86,11 @@ function LoadingRows() {
  * control sits above the list (newest first), so what an upload does appears
  * right under it (issue 208). An upload is read as soon as it lands, and its
  * job is followed until the document is ready to check. Until the list has
- * loaded it shows loading rows, never "No documents yet" (issue 196).
+ * loaded it shows loading rows, never "No documents yet" (issue 196). The
+ * copies a newer confirm superseded are folded under one control at the end
+ * (spec 005 rule 22k), and a failed upload or such a copy can be removed
+ * (rule 22j); the card owns that request, since the row leaves with it, and
+ * says where the row was that it is gone.
  */
 export function DocumentsCard() {
   const typeId = useId();
@@ -89,26 +101,46 @@ export function DocumentsCard() {
   const [jobs, setJobs] = useState<Record<string, string>>({});
   /** Documents whose extraction is being requested. */
   const [starting, setStarting] = useState<ReadonlySet<string>>(new Set());
+  /** The row removed last, for the notice that takes its place. */
+  const [removed, setRemoved] = useState<DocumentSummary | null>(null);
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  const earlierId = useId();
+  const removedRef = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
 
   const documents = useDocuments({ pollWhileExtracting: (d) => !(d.id in jobs) });
   const upload = useUploadDocument();
   const extract = useExtractDocument();
+  const remove = useRemoveDocument();
   const list = documents.data ?? [];
+  // The rows that count, and the copies a newer confirm superseded (rule 22k).
+  const current = list.filter((d) => !d.superseded);
+  const earlier = list.filter((d) => d.superseded);
 
-  const alert = (message: string, about: Alert['about']) =>
+  // The Remove button left with its row: focus the notice that says so.
+  useEffect(() => {
+    if (removed) removedRef.current?.focus();
+  }, [removed]);
+
+  const alert = (message: string, about: About) =>
     setAlerts((current) => [...current, { key: ++sequence.current, message, about }]);
-  const supersede = (about: Alert['about']) =>
-    setAlerts((current) =>
-      current.filter((a) =>
-        about === 'upload'
-          ? a.about !== 'upload'
-          : a.about === 'upload' || a.about.read !== about.read,
-      ),
-    );
+  const supersede = (about: About) =>
+    setAlerts((current) => current.filter((a) => a.about !== about));
+
+  const removeRow = (doc: DocumentSummary) => {
+    supersede(`remove:${doc.id}`);
+    remove.mutate(doc.id, {
+      onSuccess: () => setRemoved(doc),
+      onError: (error) =>
+        alert(
+          `Could not remove the ${documentTypeLabel(doc.type).toLowerCase()}. ${apiErrorMessage(error, 'Try again.')}`,
+          `remove:${doc.id}`,
+        ),
+    });
+  };
 
   const read = async (documentId: string, documentType: DocumentType) => {
-    supersede({ read: documentId });
+    supersede(`read:${documentId}`);
     setStarting((current) => new Set(current).add(documentId));
     setJobs(({ [documentId]: _previous, ...rest }) => rest);
     try {
@@ -117,7 +149,7 @@ export function DocumentsCard() {
     } catch (error) {
       alert(
         `Could not start reading the ${documentTypeLabel(documentType).toLowerCase()}. ${apiErrorMessage(error, 'Try again.')}`,
-        { read: documentId },
+        `read:${documentId}`,
       );
     } finally {
       setStarting((current) => {
@@ -174,25 +206,46 @@ export function DocumentsCard() {
       </p>
     );
   } else {
+    const row = (doc: DocumentSummary) => (
+      <DocumentRow
+        key={doc.id}
+        doc={doc}
+        jobId={jobs[doc.id]}
+        starting={starting.has(doc.id)}
+        onRead={(d) => void read(d.id, d.type)}
+        onReplace={(d, file) => {
+          supersede('upload');
+          void send(file, d.type, d.id);
+        }}
+        onRemove={removeRow}
+        removing={remove.isPending && remove.variables === doc.id}
+      />
+    );
     body = (
-      <ListRows>
-        {uploads.map((u) => (
-          <UploadRow key={u.key} upload={u} />
-        ))}
-        {list.map((doc: DocumentSummary) => (
-          <DocumentRow
-            key={doc.id}
-            doc={doc}
-            jobId={jobs[doc.id]}
-            starting={starting.has(doc.id)}
-            onRead={(d) => void read(d.id, d.type)}
-            onReplace={(d, file) => {
-              supersede('upload');
-              void send(file, d.type, d.id);
-            }}
-          />
-        ))}
-      </ListRows>
+      <>
+        <ListRows>
+          {uploads.map((u) => (
+            <UploadRow key={u.key} upload={u} />
+          ))}
+          {current.map(row)}
+          {earlier.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                size="sm"
+                aria-expanded={earlierOpen}
+                aria-controls={earlierOpen ? earlierId : undefined}
+                onClick={() => setEarlierOpen((open) => !open)}
+              >
+                {earlierOpen ? 'Hide' : 'Show'} {earlierCopiesText(earlier.length)}
+              </Button>
+              <span className="text-small text-ink-3">
+                Pay stubs you confirmed again. The newer copies count.
+              </span>
+            </div>
+          )}
+        </ListRows>
+        {earlierOpen && <ListRows id={earlierId}>{earlier.map(row)}</ListRows>}
+      </>
     );
   }
 
@@ -249,6 +302,11 @@ export function DocumentsCard() {
           </div>
         </Notice>
       ))}
+      {removed && (
+        <Notice ref={removedRef} tabIndex={-1} tone="confirmed" compact role="status">
+          {removedText(removed)}
+        </Notice>
+      )}
       {body}
       <Notice>
         <span className="text-small">

@@ -242,8 +242,8 @@ Rules:
   `0018_check_in_last_run_at`, `0019_explanation_context_digest`,
   `0020_pay_stub_superseded_by`, `0021_paycheck_change`, `0022_deadline_dates`,
   `0023_salary_pay_stub`, `0024_document_review_draft`,
-  `0025_account_role_fits_kind`, `0026_the_persons_day` (each revises the one
-  before it); the head is `0026_the_persons_day`.
+  `0025_account_role_fits_kind`, `0026_the_persons_day`, `0027_remove_documents`
+  (each revises the one before it); the head is `0027_remove_documents`.
 - Adding an enum label is `ALTER TYPE ... ADD VALUE IF NOT EXISTS` (with
   `AFTER` when the order means something, as `by_kind` does for
   `account_kind`); the downgrade maps the rows that use it and rebuilds the
@@ -342,6 +342,22 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   /docs/{id}` of a confirmed document returns its `pay_stub` or `plans`, superseded
   or replaced or not. `routers/docs.py:_Confirmations` reads them for a whole list in
   one query per table.
+- **Removing a row** (spec 005 rule 22j, issue 264; migration `0027_remove_documents`
+  grants `authenticated` `DELETE` on `documents`, which `0003` left out):
+  `DELETE /docs/{id}` (`remove_document`, 204) deletes a `failed` document with its
+  blob, and retires a confirmed copy whose stub a newer confirm superseded the way a
+  Replace does (`_retire`, with `replaced_by_id` the superseding stub's document from
+  `db/pay_stubs.py:superseding_document`). The `pay_stubs` row stays: an older copy's
+  `superseded_by_id`, the profile's `salary_pay_stub_id` and the check-in's
+  `paycheck_id`s point at it, and deleting it would rename findings. Anything else is
+  409 `document_in_use` (a current stub, a benefits summary) or `document_in_progress`
+  (not confirmed yet); `DocumentOut.can_remove` (`routers/docs.py:can_remove`) is the
+  one place the rule lives, and the web offers Remove from it.
+- **One spelling per employer** (rule 20a, issue 264): `add_confirmed` stores the
+  employer name as the user's earliest stub with that `employer_key` spelled it
+  (`db/pay_stubs.py:known_employer_name`), inside the confirm's advisory lock, so
+  "ACME CORP" confirmed after "Acme Corp" reads "Acme Corp" on every screen; a blank
+  name, or a name with another key ("Acme Corp."), is stored as sent.
 - Refusal, a spent budget, no readable page or no model (no gateway, or
   `LLMMisconfigured`: the API rejected the key or the model id) make the
   document `manual_entry_required` on the first attempt; schema and other API
@@ -958,7 +974,8 @@ that returns an already-queued job.
 | `POST /accounts/import` (`import_csv`) | 20 | parses up to 10 MB and syncs inside the request |
 
 No limit, with the reason in the table: `POST /docs/{id}/confirm` (once per
-document), `DELETE /sync/items/{id}` (deletes what links created),
+document), `DELETE /docs/{id}` (removes one of the user's own rows, bounded by
+the upload limit), `DELETE /sync/items/{id}` (deletes what links created),
 `DELETE /me` (once per account), `POST /sync/webhook` (no user; signature
 first, bounded body, deduplicated queueing), the four `POST /calc/*` (pure
 computation on bounded validated bodies) and the small own-row updates

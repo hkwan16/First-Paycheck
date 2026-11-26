@@ -113,6 +113,9 @@ class DocumentOut(BaseModel):
     # A newer confirm of the same paycheck superseded the stub confirmed from this
     # document (spec 005 rule 22f), so that copy no longer counts.
     superseded: bool
+    # DELETE /docs/{id} would remove it (spec 005 rule 22j): a failed upload, or a
+    # superseded copy, that nothing has replaced.
+    can_remove: bool
     # What was confirmed from it, so a list of documents tells them apart (spec 005
     # rule 22g): the stub's employer and pay date, a summary's plan names in order.
     employer_name: str | None
@@ -216,6 +219,7 @@ class _Confirmations:
 
     def out(self, document: Document) -> DocumentOut:
         stub = self.stubs.get(document.id)
+        superseded = stub is not None and stub.superseded_by_id is not None
         return DocumentOut(
             id=document.id,
             type=document.type,
@@ -228,7 +232,8 @@ class _Confirmations:
             deleted_at=document.deleted_at,
             replaced_by_id=document.replaced_by_id,
             can_read_again=can_read_again(document),
-            superseded=stub is not None and stub.superseded_by_id is not None,
+            superseded=superseded,
+            can_remove=can_remove(document, superseded=superseded),
             employer_name=stub.employer_name if stub is not None else None,
             pay_date=stub.pay_date if stub is not None else None,
             plan_names=[plan.name for plan in self.plans.get(document.id, [])],
@@ -247,6 +252,14 @@ def can_read_again(document: Document) -> bool:
         and document.type in EXTRACTABLE
         and document.replaced_by_id is None
         and document.deleted_at is None
+    )
+
+
+def can_remove(document: Document, *, superseded: bool) -> bool:
+    """Spec 005 rule 22j: a failed upload, or a confirmed copy a newer confirm
+    superseded, that no upload or earlier remove has replaced."""
+    return document.replaced_by_id is None and (
+        document.status is DocumentStatus.FAILED or superseded
     )
 
 
@@ -322,7 +335,7 @@ def upload_document(
         session, document_id=document.id, user_id=user.id, data=data, content_type=content_type
     )
     if replaced is not None:
-        _retire(session, replaced, replaced_by=document, now=now)
+        _retire(session, replaced, replaced_by_id=document.id, now=now)
     return DocumentCreated(document_id=document.id)
 
 
@@ -351,16 +364,17 @@ def _replaceable(
 
 
 def _retire(
-    session: UserSession, document: Document, *, replaced_by: Document, now: dt.datetime
+    session: UserSession, document: Document, *, replaced_by_id: uuid.UUID, now: dt.datetime
 ) -> None:
     """Spec 004 rules 25-26: the file and the proposal go, the row and whatever
-    was confirmed from it stay."""
+    was confirmed from it stay. Also how a removed superseded copy leaves the
+    list (spec 005 rule 22j)."""
     store.delete(session, document.id)
     if document.deleted_at is None:
         document.deleted_at = now
     document.proposal = None
     document.review_draft = None
-    document.replaced_by_id = replaced_by.id
+    document.replaced_by_id = replaced_by_id
 
 
 @router.get("", responses=error_responses(401))
@@ -401,6 +415,43 @@ def get_document(document_id: uuid.UUID, session: UserSession) -> DocumentDetail
         review=review,
         pay_stub=PayStubOut.of(stub) if stub is not None else None,
         plans=[BenefitsPlanOut.of(plan) for plan in confirmations.plans.get(document.id, [])],
+    )
+
+
+@router.delete(
+    "/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 404, 409),
+)
+def remove_document(document_id: uuid.UUID, session: UserSession, now: Now) -> None:
+    """Remove a failed upload's row and file, or retire a confirmed copy a newer
+    confirm superseded, which keeps its stub (spec 005 rule 22j)."""
+    document = _for_update(session, document_id)
+    if document.status is DocumentStatus.FAILED:
+        # Nothing was confirmed from it, so nothing references it (rule 22j (1)).
+        store.delete(session, document.id)
+        session.delete(document)
+        session.flush()
+        return
+    if document.status is not DocumentStatus.CONFIRMED:
+        raise AppError(
+            "This document is still being read or reviewed. To take it back, replace it"
+            " with a new upload.",
+            code="document_in_progress",
+            status_code=409,
+        )
+    stub = pay_stubs.confirmed_from(session, [document.id]).get(document.id)
+    if stub is None or stub.superseded_by_id is None:
+        raise AppError(
+            "Your plan uses what you confirmed from this document, so it stays."
+            " To correct it, replace it with a new upload.",
+            code="document_in_use",
+            status_code=409,
+        )
+    # Rule 22j (2): the newer copy takes its place, as a Replace would; the stub stays.
+    _retire(
+        session, document, replaced_by_id=pay_stubs.superseding_document(session, stub), now=now
     )
 
 

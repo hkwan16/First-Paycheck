@@ -25,11 +25,13 @@ __all__ = [
     "confirmed_from",
     "current_pay_stubs",
     "find_pay_stub",
+    "known_employer_name",
     "latest_pay_date",
     "newest_pay_stub",
     "paid_between_count",
     "paid_months",
     "paycheck_ids",
+    "superseding_document",
 ]
 
 # GET /pay-stubs order (spec 005 rule 24); id breaks a tie inside one transaction.
@@ -83,6 +85,30 @@ def find_pay_stub(session: Session, stub_id: uuid.UUID) -> PayStub | None:
     24c), which a later copy may have superseded since: its figures still say what
     the person answered for."""
     return session.get(PayStub, stub_id)
+
+
+def superseding_document(session: Session, stub: PayStub) -> uuid.UUID:
+    """The document of the stub that superseded ``stub`` (rule 22b): what a
+    removed superseded copy's document is retired as replaced by (rule 22j).
+    ``stub`` must be superseded; the newer stub is the same user's (the deferred
+    same-user reference), so row-level security shows it."""
+    return session.scalars(
+        select(PayStub.document_id).where(PayStub.id == stub.superseded_by_id)
+    ).one()
+
+
+def known_employer_name(session: Session, name: str | None) -> str | None:
+    """Rule 20a: the spelling the user's earliest confirmed stub of this employer
+    stored, current or superseded, matched the way rule 22a compares employers;
+    None when no stub has this employer or ``name`` is blank."""
+    if name is None or not name.strip():
+        return None
+    return session.scalars(
+        select(PayStub.employer_name)
+        .where(PayStub.employer_key == employer_key(literal(name, Text)))
+        .order_by(PayStub.created_at, PayStub.id)
+        .limit(1)
+    ).first()
 
 
 def paycheck_ids(session: Session) -> dict[uuid.UUID, uuid.UUID]:
@@ -155,8 +181,9 @@ def confirmed_from(
 
 
 def add_confirmed(session: Session, stub: PayStub) -> None:
-    """Insert a newly confirmed ``stub`` and supersede what it takes the place
-    of (rule 22b).
+    """Insert a newly confirmed ``stub``, spelled the way the user's earlier stubs
+    spell its employer (rule 20a), and supersede what it takes the place of
+    (rule 22b).
 
     One user's confirms run one at a time (rule 22c): the advisory lock makes a
     second confirm of a copy wait, then see this one's stub and supersede it,
@@ -169,6 +196,9 @@ def add_confirmed(session: Session, stub: PayStub) -> None:
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"pay_stubs:{stub.user_id}"},
     )
+    known = known_employer_name(session, stub.employer_name)
+    if known is not None:
+        stub.employer_name = known
     stub.id = uuid.uuid4()
     session.execute(_supersede(stub))
     session.add(stub)
