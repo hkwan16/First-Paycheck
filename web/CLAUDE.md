@@ -166,7 +166,8 @@ A `destructive` Button (Yes, unlink; Delete account) sits beside a safe choice t
 
 Chrome (`components/chrome`): `Wordmark`, `Header` (`chips`, `account` slot, `minimal`),
 `TimeZoneSync` (renders nothing: saves the browser's time zone on the profile, see "The
-person's day"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
+person's day"), `SessionProblemNotice` and `LoadStatusNotice` (in the `(app)` layout above every
+screen: why nothing loads, see "Auth" and "Cold starts"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
 user), `UserMenu` (the user chip as an APG menu button: a `role="menu"` with "Sign out" and, below
 a rule, a quieter "Account" `menuitem` that unfolds a nested menu holding "Delete account"; one Tab
 stop, arrows, Home, End, ArrowRight or Enter unfolds Account and ArrowLeft folds it, Escape back to
@@ -212,7 +213,9 @@ or checked for a phone.
   issue 162), so write a fallback that stands on its own. A 422 `validation_error` also carries
   `details.errors`, each `{ path, message }` at its place in the body (spec 007 rule 2a):
   `fieldProblems(error)` reads them, so a form shows each beside its field (`planRefusal` in
-  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table).
+  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table). `isUnanswered(error)`
+  is true when the API never answered at all (no code: fetch threw, `status` 0, or the host's own
+  page in place of the API's body), which the chrome offers to try again (see "Cold starts").
 - **Limits** (M10): every write route can answer 429 `rate_limited` (with Retry-After, which the
   API exposes through CORS) and 413 `body_too_large`. `apiErrorMessage` turns any 429 into the one
   sentence `rateLimitMessage` makes, "You have reached the limit for now. Try again in about 20
@@ -535,6 +538,26 @@ or checked for a phone.
 - Both log once with `console.error` through `logErrorOnce` (`lib/log-error.ts`, which remembers
   error objects, so Strict Mode's second effect run does not log again). React logs a caught error
   too; there is no web Sentry.
+
+## Cold starts
+
+The API sleeps when idle (Render's free tier, after 15 minutes) and its first answer then takes
+20 to 60 s, during which every screen shows skeletons and a disabled Continue (issue 258).
+`LoadStatusNotice` (chrome, in the `(app)` layout under `SessionProblemNotice`) reads
+`lib/api/load-status.ts`, which watches the query cache for the screen's first loads (active
+queries with `status: 'pending'`, so a background refresh or a kept placeholder never counts):
+once one has waited `SLOW_LOAD_MS` (4 s) without a break it shows a polite blue `role="status"`
+notice, "The app is waking up. This can take up to a minute.", and drops it as soon as nothing
+waits. A first load that failed because the API never answered (`isUnanswered` in
+`lib/api/errors.ts`: fetch threw, `status` 0, or a body not in the API's shape, such as the host's
+502 page) gets "Something on this page did not load." with Try again, which
+`retryUnansweredLoads` turns into one `refetchQueries` over exactly those; TanStack puts a
+data-less query back to `pending` while it refetches, so the waking notice takes over if the
+retry is slow too. A refusal the API did answer (a 404, a 422, a 500 `internal_error`) carries a
+code and is the screen's to show, so the notice says nothing about it; a session read that timed
+out is `SessionProblemNotice`'s. The smoke spec never sees either state: sample screens seed a
+QueryClient that never fetches, and a local stack answers well under the threshold. Tests shorten
+nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
 
 ## Deleting the account
 
