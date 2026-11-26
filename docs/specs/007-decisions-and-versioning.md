@@ -23,8 +23,8 @@ Save the calculator result a user picks as an immutable, versioned `decisions` r
 
 ## Outputs
 
-- `POST /decisions` is 201 with `DecisionSaved`: `decision_id`, `calculator`, `version`, `supersedes_id`, `created_at`, `calendar_event_id` (null when the decision implies none) and `goal_id` (always null for `k401_match`).
-- `DecisionOut`: `id`, `calculator`, `version`, `supersedes_id`, `check_in_id`, `inputs`, `result`, `created_at`, `is_current`, `review` (what changed since it was saved, rules 19a-19e).
+- `POST /decisions` is 201 with `DecisionSaved`: `decision_id`, `calculator`, `version`, `supersedes_id`, `created_at`, `calendar_event_id` (null when the decision implies none), `goal_id` (always null for `k401_match`) and `explain_job_id` (the `explain.write` job the save queued, spec 008 rule 20a; null for a calculator that is never explained).
+- `DecisionOut`: `id`, `calculator`, `version`, `supersedes_id`, `check_in_id`, `inputs`, `result`, `created_at`, `is_current`, `review` (what changed since it was saved, rules 19a-19e), `explain_job_id` (the job writing its explanation, found by its idempotency key `explain.write:<id>`, spec 008 rule 20a; null for an emergency fund and for decisions saved before the job existed).
 - `GET /decisions` returns `DecisionList`: `items`, one `CalculatorDecisions` per calculator the user has saved, in `calculator_kind` order: `calculator`, `current` (a `DecisionOut`) and `versions` (every version, newest first, as `DecisionVersion`: `id`, `version`, `supersedes_id`, `created_at`).
 - `GET /decisions/{id}` returns `DecisionOut` for any version the user owns; another user's id is 404.
 - `GET /calendar` returns `CalendarEventOut` items (`id`, `kind`, `title`, `due_at`, `decision_id`, `status`) with status `upcoming`, ordered by `due_at`, then `created_at`; spec 015 rule 22 leaves out the dates a check-in finding settled and adds `overdue`.

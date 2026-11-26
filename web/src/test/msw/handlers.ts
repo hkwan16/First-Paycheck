@@ -103,6 +103,31 @@ export function syncJobStates(id: string, kind: Job['kind'] = 'sync.initial'): J
   ];
 }
 
+/**
+ * The `explain.write` job a save queues (spec 008 rule 20a): queued, running,
+ * then succeeded having written the decision's verified explanation.
+ */
+export function explainJobStates(id: string, decisionId: string): Job[] {
+  const job = (overrides: Partial<Job>) =>
+    sampleJob({ id, kind: 'explain.write', created_at: SAMPLE_NOW, ...overrides });
+  return [
+    job({ status: 'queued', progress: 0 }),
+    job({ status: 'running', progress: 10 }),
+    job({
+      status: 'succeeded',
+      progress: 100,
+      result: {
+        status: 'written',
+        explanation_id: `e0000000-0000-4000-8000-${decisionId.slice(-12)}`,
+        verified: true,
+        fallback: false,
+        attempts: 1,
+      },
+      finished_at: SAMPLE_NOW,
+    }),
+  ];
+}
+
 /** The n-th `recurring.detect` job an unlink queued (`DELETE /sync/items/{id}`). */
 export const recurringJobId = (n: number) =>
   `5b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -417,12 +442,23 @@ async function saveDecision(request: Request) {
     created_at: SAMPLE_NOW,
     is_current: true,
     review: [],
+    explain_job_id: null,
   };
   const chainIds = new Set(chain.map((d) => d.id));
   for (const event of db.calendar) {
     if (event.decision_id && chainIds.has(event.decision_id) && event.status === 'upcoming') {
       event.status = 'dismissed';
     }
+  }
+  // Spec 008 rule 20a: the save queues the job that writes the explanation; an
+  // emergency fund is never explained. Polled to its end, the job writes a
+  // verified row, as the worker does with the fake gateway.
+  if (decision.calculator !== 'emergency_fund') {
+    decision.explain_job_id = scriptJob(explainJobStates(nextId('5e000000'), decision.id), () => {
+      if (!db.explanations.has(decision.id)) {
+        db.explanations.set(decision.id, explainRun(decision.id));
+      }
+    });
   }
   db.decisions.push(decision);
   const saved: DecisionSaved = {
@@ -431,6 +467,7 @@ async function saveDecision(request: Request) {
     version,
     supersedes_id: decision.supersedes_id,
     created_at: decision.created_at,
+    explain_job_id: decision.explain_job_id,
     ...calculator.effects(decision),
   };
   return HttpResponse.json(saved, { status: 201 });

@@ -1517,6 +1517,8 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /**
        * Id
        * Format: uuid
@@ -1554,6 +1556,8 @@ export interface components {
        * Format: uuid
        */
       decision_id: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /** Goal Id */
       goal_id: string | null;
       /** Supersedes Id */
@@ -2308,7 +2312,8 @@ export interface components {
       | 'recurring.detect'
       | 'checkin.monthly'
       | 'schedule.tick'
-      | 'plan.export';
+      | 'plan.export'
+      | 'explain.write';
     /** JobOut */
     JobOut: {
       /**

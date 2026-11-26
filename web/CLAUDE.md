@@ -859,6 +859,16 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
 - **None yet** (404): offers "Write the explanation". A 503 `llm_unavailable` is a calm blue
   notice, with the calculator result still shown. An unknown decision is "Decision not found"
   with a link back to `/why`.
+- **Being written** (spec 008 rule 20a, issue 266): saving a decision queues its explanation on
+  the API, and `DecisionOut.explain_job_id` names that job. The page follows it with
+  `useJob(decision.explain_job_id)`: while it is queued or running, the "No explanation yet"
+  card shows the "Writing the explanation..." status and its button is busy (`loading`), so
+  nobody starts a second run; when it ends, `JOB_INVALIDATES['explain.write']` reads the
+  explanation and the plan again and the checked note appears. A dead job leaves the button as
+  it was. The MSW save scripts the job (`explainJobStates`) and writes the row when it is polled
+  to its end.
+- **The way back**: "All saved decisions" (`/why`) sits beside the title in every state, as a
+  check-in page's "All check-ins" does.
 - **Out of date** (`explanation.stale`, spec 008 rules 19a and 19b, issue 161): the API compares
   what the row was written from with what the decision would be explained from now. A stale
   verified row keeps its text and its note becomes `StaleNote`, a calm blue "Written <date>.
@@ -877,11 +887,17 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
 - **Index states**: each explained row reads its explanation (`useExplanation`) and shows
   `explanationState` (`lib/explanations.ts`) as a badge in words: "Explanation up to date",
   "Explanation out of date", "Explanation could not be written" or "Explanation not written yet".
+  An out-of-date row also offers "Update the <calculator> explanation" ("Update the 401(k) match
+  explanation"; spec 008 rule 19b, issue 266): `useExplain` without `force`, as the page's "Write
+  it again", busy while the run lasts; the answer lands where `useExplanation` reads, so the badge
+  flips to up to date; an error is the API's sentence in an alert under the row.
 - **"Your numbers" labels** go through `sentenceCase` (rule 19d, issue 243): only a lowercase
   first letter changes, so "401(k) ..." and "W-4 ..." stay as written.
 - `e2e/why.spec.ts` (project `authenticated-why`, after plan and check-in) saves two 401(k)
-  rates over each other, writes the first one's explanation, and checks the replaced page, its
-  link to the current one and the index's states against the real API.
+  rates over each other, waits for the first one's explanation (the worker writes what the save
+  queued; the button is clicked only when it is enabled), and checks the replaced page, its
+  link to the current one and the index's states against the real API. `decisions.spec.ts`,
+  `alpha.spec.ts` and `capture-demo.spec.ts` wait the same way.
 
 ## Check-in screen
 

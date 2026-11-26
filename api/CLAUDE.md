@@ -25,7 +25,8 @@ llm/        gateway.py (the only anthropic import), schemas.py, cost.py, prompts
 retrieval/  IRS citations, benefits full-text search, context.py (what explain sends)
 verify/     numbers, allowed, verify (checks), flow (draft-verify-retry-fallback), fallback
 jobs/       queue.py, worker.py, scheduler.py, registry.py, services.py, context.py,
-            handlers/ (sync, categorize, recurring, ingest_extract, checkin, plan_export)
+            handlers/ (sync, categorize, recurring, ingest_extract, checkin, plan_export,
+            explain_write)
 checkin/    findings (one pure function per finding kind), facts (RLS reads), engine
 export/     calendar (.ics), store (plan_exports) (API-safe); html, pdf, templates/ (worker only)
 tests/      unit/ (no DB, no network), integration/ (real Postgres), rls/ (cross-user
@@ -188,9 +189,11 @@ Rules:
   its database session, then calls `enqueue_sync_for_plaid_item` through
   `ServiceSession` (`SET LOCAL ROLE app_api`), the one granted function.
 - `jobs/services.py:default_services` builds the worker's Plaid provider
-  factory and gateway. Missing Plaid credentials fail sync jobs (and retry),
+  factory and gateway (`Services.labeler`, `extractor` and `explainer` are the
+  one gateway). Missing Plaid credentials fail sync jobs (and retry),
   never the worker; a rejected model key is "no model" (spec 003 rule 12a),
-  and so is a missing one outside production. `APP_ENV=production` without
+  and so is a missing one outside production: categorize runs its rules,
+  extraction goes to manual entry and `explain.write` writes nothing. `APP_ENV=production` without
   `ANTHROPIC_API_KEY` is a settings error at startup, like `LLM_FAKE`
   (`app/config.py:_production_guards`). Handlers are registered in
   `jobs/registry.py`.
@@ -242,8 +245,8 @@ Rules:
   `0018_check_in_last_run_at`, `0019_explanation_context_digest`,
   `0020_pay_stub_superseded_by`, `0021_paycheck_change`, `0022_deadline_dates`,
   `0023_salary_pay_stub`, `0024_document_review_draft`,
-  `0025_account_role_fits_kind`, `0026_the_persons_day` (each revises the one
-  before it); the head is `0026_the_persons_day`.
+  `0025_account_role_fits_kind`, `0026_the_persons_day`, `0027_explain_write_job`
+  (each revises the one before it); the head is `0027_explain_write_job`.
 - Adding an enum label is `ALTER TYPE ... ADD VALUE IF NOT EXISTS` (with
   `AFTER` when the order means something, as `by_kind` does for
   `account_kind`); the downgrade maps the rows that use it and rebuilds the
@@ -508,6 +511,29 @@ explanation, `GET /calendar` shows the check it implies.
   without `force` returns the latest verified row only while it is current. A
   row written in a test that should read as current needs the current digest
   and versions (`tests/support/plan_user.py:current_digest`).
+- **An explanation is written when the decision is saved** (spec 008 rule
+  20a, issue 266). `POST /decisions` queues the `explain.write` job
+  (`app/decision_effects.py:queue_explanation`, idempotency key
+  `explain.write:<decision id>`, payload `{"decision_id"}`) in the save's
+  transaction for every calculator `is_explainable` says the route explains,
+  and answers with `DecisionSaved.explain_job_id`; every `DecisionOut` names
+  the job too (`explain_job_id`, looked up by the key), so the Why page follows
+  it with `useJob` after a reload. `jobs/handlers/explain_write.py` runs the
+  route's flow under `user_session_for`: `app/explanations.py` holds what the
+  two share (`is_explainable`, `current_setup`, `is_stale`,
+  `latest_explanation`, `explanation_rows`); the handler reads in one user
+  session, calls `verify/flow.py:run_explain` with `Services.explainer` and no
+  session open, and stores the attempts in a second. It writes only when a run
+  is due by rule 20 (`{"status": "current"}` otherwise), skips a decision a
+  newer version replaced, one that is gone or a calculator it does not
+  explain (`{"status": "skipped", "reason"}`), and with no gateway writes
+  nothing (`{"status": "no_model"}`), as the route is 503. It does not count
+  against `ratelimit.EXPLAIN_RUNS`; the save's own limit and the gateway's
+  daily budget bound it. Migration `0027_explain_write_job` adds the label.
+  Tests that save decisions through the API and then run a `Worker` once get
+  these jobs first: `tests/support/plan_user.py` drops them after seeding
+  (it writes the explanations by hand), and a test's worker without an
+  `explainer` ends them as `no_model`.
 - **Error messages are for people** (spec 008 rule 22a): no `snake_case` or
   `SCREAMING_CASE` words, no enum `.value` or `!r` in an f-string;
   `tests/unit/test_error_messages.py` walks every `AppError` call. Name a

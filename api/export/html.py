@@ -15,8 +15,8 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from app.explanations import is_explainable
 from app.plan import PlanFigure, PlanOut
-from app.routers.explain import is_explainable
 from db.enums import CalculatorKind, CalendarKind, GoalKind, GoalStatus
 from verify.format import dollars, net_cost, percent, refund
 

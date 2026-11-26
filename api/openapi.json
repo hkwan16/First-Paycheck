@@ -1310,6 +1310,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1363,7 +1375,8 @@
           "inputs",
           "result",
           "is_current",
-          "review"
+          "review",
+          "explain_job_id"
         ],
         "title": "DecisionOut",
         "type": "object"
@@ -1394,6 +1407,18 @@
             "format": "uuid",
             "title": "Decision Id",
             "type": "string"
+          },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
           },
           "goal_id": {
             "anyOf": [
@@ -1431,7 +1456,8 @@
           "supersedes_id",
           "created_at",
           "calendar_event_id",
-          "goal_id"
+          "goal_id",
+          "explain_job_id"
         ],
         "title": "DecisionSaved",
         "type": "object"
@@ -3314,7 +3340,8 @@
           "recurring.detect",
           "checkin.monthly",
           "schedule.tick",
-          "plan.export"
+          "plan.export",
+          "explain.write"
         ],
         "title": "JobKind",
         "type": "string"

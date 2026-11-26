@@ -473,6 +473,7 @@ Reference data, no `user_id` (RLS exception).
 | `0024_document_review_draft` | `documents.review_draft` and its object check (spec 005 rules 23c-23e, issue 229). The downgrade drops the column |
 | `0025_account_role_fits_kind` | Nothing new. Clears every role its account's kind does not allow, then adds `ck_accounts_role_fits_kind` (spec 002 rule 31a, issue 241). The downgrade drops the check; cleared roles stay cleared |
 | `0026_the_persons_day` | Nothing new. `profiles.time_zone` with `ck_profiles_time_zone_length`, and `check_ins.as_of`, filled for existing rows with `min(UTC date of last_run_at, last day of period)` (what `GET /check-ins` showed for them) with the `updated_at` trigger off, then `NOT NULL` (spec 019, issue 232). The downgrade drops both columns |
+| `0027_explain_write_job` | Nothing new. `job_kind` gains `explain.write` after `plan.export` (spec 008 rule 20a, issue 266). The downgrade deletes those jobs and rebuilds the type with its earlier labels, as 0013 does |
 
 CI runs upgrade, downgrade, upgrade and `alembic check` on every pull request.
 
