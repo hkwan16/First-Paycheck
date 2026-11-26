@@ -4,6 +4,7 @@ import {
   NO_E2E_USER,
   NO_SUPABASE,
   SIGNED_OUT,
+  SIGNED_IN_SCREEN,
   signIn,
   submitSignIn,
   supabaseConfigured,
@@ -57,7 +58,7 @@ test.describe('signing in and out', () => {
   test.use({ storageState: SIGNED_OUT });
   test.skip(!e2eUser(), NO_E2E_USER);
 
-  test('signing in lands on the first setup step with the user chip', async ({ page }) => {
+  test('signing in lands on the person’s screen with the user chip', async ({ page }) => {
     const user = e2eUser()!;
     await signIn(page, user);
     await expect(page.getByRole('button', { name: user.email })).toBeVisible();
@@ -88,9 +89,11 @@ test.describe('signing in and out', () => {
 test.describe('with the saved session', () => {
   test.skip(!e2eUser(), NO_E2E_USER);
 
-  test('the root goes straight to the first setup step', async ({ page }) => {
+  test('the root goes to where the person is: a setup step, the plan or a check-in (issue 261)', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await expect(page).toHaveURL('/setup/link');
+    await expect(page).toHaveURL(SIGNED_IN_SCREEN);
     await expect(page.getByRole('button', { name: e2eUser()!.email })).toBeVisible();
   });
 });

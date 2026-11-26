@@ -88,13 +88,21 @@ export async function submitSignIn(page: Page, email: string, password: string) 
 }
 
 /**
- * Sign in through the form from /sign-in and wait for the first setup step.
- * Success is a full navigation to `/`, which the server answers with a
- * redirect once it has verified the session: on a deployed app that is a cold
- * function plus a round trip to Supabase, so it gets more than the 5 s default.
+ * A signed-in screen's URL: a setup step, the plan or a check-in. Where `/`
+ * lands depends on the person's data (issue 261): a new user's first setup
+ * step, a returning user's plan or open check-in.
+ */
+export const SIGNED_IN_SCREEN = /\/(setup|plan|check-in)(\/|$)/;
+
+/**
+ * Sign in through the form from /sign-in and wait for the person's screen.
+ * Success is a full navigation to `/`, which the server answers once it has
+ * verified the session (on a deployed app that is a cold function plus a
+ * round trip to Supabase, so it gets more than the 5 s default) and the home
+ * screen then sends them to where they are.
  */
 export async function signIn(page: Page, user: E2EUser) {
   await page.goto('/sign-in');
   await submitSignIn(page, user.email, user.password);
-  await expect(page).toHaveURL('/setup/link', { timeout: 30_000 });
+  await expect(page).toHaveURL(SIGNED_IN_SCREEN, { timeout: 30_000 });
 }
