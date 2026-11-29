@@ -574,11 +574,16 @@ explanation, `GET /calendar` shows the check it implies.
   `jobs.worker.main`, tagged `component=api|worker`. No PII, no request
   bodies, no frame locals; `before_send` drops bodies, cookies and
   `Authorization`. Without a DSN `sentry_sdk` is never imported.
-- `GET /health` adds `worker: ok | stale` from `jobs/scheduler.py:worker_status`
-  (a running job's heartbeat or a succeeded tick in the last 5 minutes, read on
-  the privileged connection; spec 002 rule 38). It stays 200 when the worker is
-  stale or the read fails. Tests point `get_queue_bind` at their connection
-  (the `app` fixture does) or override `worker_state`.
+- `GET /health` adds `worker: ok | stale` and `last_tick_at` from
+  `jobs/scheduler.py:worker_health` (a running job's heartbeat or a succeeded
+  tick in the last three tick intervals, 180 s, and when the last tick
+  finished, null before any; read on the privileged connection; spec 002 rule
+  38). It stays 200 when the worker is stale or the read fails. Tests point
+  `get_queue_bind` at their connection (the `app` fixture does) or override
+  `worker_state` with a `WorkerHealth`. Each step of the tick runs in its own
+  savepoint and a failing step lands in the result's `errors`; the worker calls
+  `ensure_tick` on startup and on every idle poll, so a dead tick restarts
+  within one poll (issue 323).
 - `app/keepalive.py` keeps the Render Free instance warm (issue 197): when
   `KEEPALIVE_URL` is set (Render only; blank elsewhere) `app.serve` runs a
   `Pinger` thread that requests the service's own public `/health` every 10

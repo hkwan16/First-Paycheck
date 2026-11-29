@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.deps import alembic_revision, worker_state
 from app.main import create_app
+from jobs.scheduler import WorkerHealth
 
 ORIGIN = "https://first-paycheck.example"
 
@@ -14,7 +15,7 @@ ORIGIN = "https://first-paycheck.example"
 def client() -> TestClient:
     app = create_app(Settings(_env_file=None, cors_origins=[ORIGIN]))
     app.dependency_overrides[alembic_revision] = lambda: "0001_roles"
-    app.dependency_overrides[worker_state] = lambda: "ok"
+    app.dependency_overrides[worker_state] = lambda: WorkerHealth("ok", None)
     return TestClient(app)
 
 
