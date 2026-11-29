@@ -363,7 +363,12 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   document `manual_entry_required` on the first attempt; schema and other API
   errors retry and the last attempt falls back to manual entry. The handler
   writes its outcome only while the document is still `extracting` under its
-  job.
+  job. Any other error on the last attempt (spec 005 rule 13a, issue 330) writes
+  `manual_entry_required` (`extraction_failed`) first and then re-raises, so the
+  job dies with the error on record and the document is never left `extracting`
+  with nothing to read it again; `can_read_again` is also true for an
+  `extracting` document whose job is dead or missing, and `POST /docs/{id}/extract`
+  queues a new one.
 - **Reading again** (spec 004 rules 32-37, issue #163): `no_model`, `budget`
   and `extraction_failed` say the reading was unavailable, so `POST
   /docs/{id}/extract` reads such a document again (same limit, same redacting
