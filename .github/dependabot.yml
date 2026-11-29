@@ -1,0 +1,56 @@
+# Weekly dependency update PRs (issue #348). Three ecosystems: the pinned
+# action SHAs in .github/workflows, the Python packages in uv.lock (the uv
+# ecosystem reads pyproject.toml and uv.lock directly) and the web packages in
+# web/pnpm-lock.yaml (pnpm lockfiles are handled by the npm ecosystem). Minor
+# and patch updates arrive grouped in one PR per ecosystem; a major update
+# gets a PR of its own. The seven-day cooldown mirrors exclude-newer in
+# pyproject.toml. Every PR carries the area:infra label.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    labels: [area:infra]
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    labels: [area:infra]
+    commit-message:
+      prefix: "build"
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    labels: [area:infra]
+    commit-message:
+      prefix: "build"
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]

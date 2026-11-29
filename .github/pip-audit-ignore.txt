@@ -1,0 +1,64 @@
+# Advisories the nightly dependency audit accepts for now. The audit job in
+# .github/workflows/nightly.yml passes every id here to pip-audit --ignore-vuln.
+#
+# One id per line, first word only; the rest of the line says why and until
+# when. Remove the lines when the upgrade lands. Nothing here is a reason not
+# to upgrade: each entry has a fixed release already on PyPI, and the lock
+# refresh is a PR of its own (issue #348 added the audit without upgrading).
+#
+# pillow 12.3.0, fixed in 13.0.0 (released 2026-10-16). Accepted until the lock
+# refresh, no later than 2026-12-10.
+CVE-2026-112390
+CVE-2026-112391
+CVE-2026-112393
+CVE-2026-112395
+CVE-2026-112399
+CVE-2026-112400
+CVE-2026-112401
+CVE-2026-112404
+CVE-2026-112406
+CVE-2026-112891
+CVE-2026-112892
+CVE-2026-112893
+CVE-2026-112894
+CVE-2026-112895
+CVE-2026-112897
+CVE-2026-112899
+CVE-2026-112900
+CVE-2026-128066
+CVE-2026-128067
+CVE-2026-96638
+CVE-2026-96640
+CVE-2026-96778
+GHSA-78g4-xqwv-q3g8
+PYSEC-2026-4326
+PYSEC-2026-4327
+PYSEC-2026-4328
+PYSEC-2026-4329
+PYSEC-2026-4330
+PYSEC-2026-4331
+PYSEC-2026-4332
+PYSEC-2026-4333
+PYSEC-2026-4334
+PYSEC-2026-4335
+PYSEC-2026-4336
+PYSEC-2026-4337
+PYSEC-2026-4338
+PYSEC-2026-4339
+PYSEC-2026-4340
+PYSEC-2026-4341
+PYSEC-2026-4342
+PYSEC-2026-4343
+PYSEC-2026-4363
+#
+# brotli 1.2.0, fixed in 1.2.1. Accepted until the lock refresh, no later than
+# 2026-12-10.
+PYSEC-2026-4322
+#
+# certifi 2026.7.22, fixed in 2026.10.18. Accepted until the lock refresh, no
+# later than 2026-12-10.
+PYSEC-2026-4320
+#
+# opentelemetry-api 1.45.1, fixed in 1.45.2. Accepted until the lock refresh,
+# no later than 2026-12-10.
+CVE-2026-126360
