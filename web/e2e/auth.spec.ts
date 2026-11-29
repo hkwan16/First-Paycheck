@@ -62,7 +62,10 @@ test.describe('signing in and out', () => {
     const user = e2eUser()!;
     await signIn(page, user);
     await expect(page.getByRole('button', { name: user.email })).toBeVisible();
-    await expect(page.getByText('Sample data')).toBeVisible();
+    // The chip of the visible header only: once `/` renders a page of its own,
+    // Next keeps the route it is leaving in the DOM for a moment, hidden, and
+    // a text locator would resolve both headers' chips (issue 261).
+    await expect(page.getByRole('banner').getByText('Sample data')).toBeVisible();
   });
 
   test('signing in returns to the page that asked for it', async ({ page }) => {
