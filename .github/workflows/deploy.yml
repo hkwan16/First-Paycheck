@@ -1,9 +1,14 @@
 name: Deploy
 
-# The Render service has autoDeploy off; this workflow deploys it after CI
-# passes on main, pinned to the commit CI tested. Render Free has no pre-deploy
-# command, so migrations and seeds run here first, against the Supabase
-# session pooler, and the deploy hook fires only if they succeed.
+# The Render service has autoDeploy off; this workflow deploys main after
+# every check on the commit passes, pinned to the commit they tested. CI's
+# completion starts it; the checks job then waits for the commit's other
+# workflows (e2e, web) to finish and fails unless each concluded success.
+# Render Free has no pre-deploy command, so migrations and seeds run here
+# first, against the Supabase session pooler, and the deploy hook fires only
+# if they succeed. The verify job then polls the service's /health until it
+# reports this commit and the migration head, so a deploy that never rolled
+# out, or rolled out an older image, fails the run instead of passing quietly.
 on:
   workflow_run:
     workflows: [CI]
@@ -17,23 +22,105 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  UV_VERSION: "0.12.3"
+  PYTHON_VERSION: "3.12"
+  # Also the KEEPALIVE_URL in render.yaml and the ping in keepalive.yml.
+  HEALTH_URL: https://first-paycheck-api.onrender.com/health
+
 jobs:
-  migrate:
+  checks:
+    name: every check on the commit passed
     if: >-
       github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # workflow_run fires when CI completes, which says nothing about e2e and
+      # web for the same push. Every workflow run for the commit exists from
+      # the push, so one that is missing here was not triggered: web has path
+      # filters and legitimately skips a commit that touches nothing under
+      # web/, and that counts as passed. CI and e2e run on every push to main,
+      # so a missing run of either is an error. A run that is still going is
+      # waited for; one that did not conclude success fails the deploy. (web
+      # cancels its older run when main moves again, so a superseded commit
+      # fails here and the newer commit deploys instead.)
+      - name: wait for CI, e2e and web on this commit
+        run: |
+          query='.workflow_runs
+            | map(select(.name == "CI" or .name == "e2e" or .name == "web"))
+            | group_by(.name) | map(max_by(.created_at))
+            | .[] | "\(.name)\t\(.status)\t\(.conclusion // "")"'
+          deadline=$(( SECONDS + 30 * 60 ))
+          while :; do
+            runs="$(gh api "repos/${REPO}/actions/runs?head_sha=${SHA}&event=push&per_page=100" --jq "$query")"
+            printf '%s\n' "$runs"
+            pending=0
+            for name in CI e2e web; do
+              line="$(awk -F'\t' -v n="$name" '$1 == n' <<<"$runs")"
+              if [ -z "$line" ]; then
+                if [ "$name" = web ]; then
+                  echo "web did not run for ${SHA}: its path filter did not match, which counts as passed"
+                  continue
+                fi
+                echo "::error::no ${name} run exists for ${SHA}"
+                exit 1
+              fi
+              status="$(cut -f2 <<<"$line")"
+              conclusion="$(cut -f3 <<<"$line")"
+              if [ "$status" != completed ]; then
+                pending=1
+              elif [ "$conclusion" != success ]; then
+                echo "::error::${name} concluded ${conclusion} for ${SHA}; not deploying"
+                exit 1
+              fi
+            done
+            if [ "$pending" = 0 ]; then
+              echo "every check on ${SHA} passed"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::a check on ${SHA} was still running after 30 minutes"
+              exit 1
+            fi
+            sleep 30
+          done
+
+  migrate:
+    needs: checks
+    runs-on: ubuntu-24.04
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
+    outputs:
+      alembic_head: ${{ steps.head.outputs.revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SHA }}
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - name: install the api package
-        run: uv sync --frozen --package first-paycheck-api
+        run: uv sync --locked --package first-paycheck-api
+      # The revision /health must report once the deploy is live. The verify
+      # job reads it; alembic heads needs no database.
+      - name: the migration head
+        id: head
+        run: |
+          heads="$(uv run --project api alembic -c api/alembic.ini heads)"
+          test "$(printf '%s\n' "$heads" | wc -l)" -eq 1 || { echo "::error::expected one Alembic head, got: ${heads}"; exit 1; }
+          revision="$(printf '%s\n' "$heads" | awk '{print $1}')"
+          echo "revision=${revision}" >> "$GITHUB_OUTPUT"
+          echo "head is ${revision}"
       - name: migrate and seed the production database
         env:
           APP_ENV: development
@@ -55,3 +142,37 @@ jobs:
         run: |
           test -n "$HOOK" || { echo "::error::RENDER_DEPLOY_HOOK_API is not set"; exit 1; }
           curl --fail-with-body --silent --show-error --retry 3 -X POST "${HOOK}&ref=${SHA}"
+
+  verify:
+    name: /health reports this commit
+    needs: [migrate, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD: ${{ needs.migrate.outputs.alembic_head }}
+    steps:
+      # Render builds the image and swaps the instance after the hook returns,
+      # which takes several minutes on the free tier; until then /health still
+      # answers for the previous commit, or not at all during the swap. Render
+      # sets RENDER_GIT_COMMIT to the full SHA, which /health returns as
+      # git_sha (app/version.py).
+      - name: poll /health until it reports this commit and the migration head
+        run: |
+          test -n "$HEAD" || { echo "::error::the migrate job exported no Alembic head"; exit 1; }
+          deadline=$(( SECONDS + 15 * 60 ))
+          while :; do
+            body="$(curl --silent --max-time 60 "$HEALTH_URL" || true)"
+            sha="$(jq -r '.git_sha // ""' <<<"$body" 2>/dev/null || true)"
+            revision="$(jq -r '.alembic_revision // ""' <<<"$body" 2>/dev/null || true)"
+            echo "$(date -u +%H:%M:%S) git_sha=${sha:-?} alembic_revision=${revision:-?}"
+            if [ "$sha" = "$SHA" ] && [ "$revision" = "$HEAD" ]; then
+              echo "${HEALTH_URL} reports ${SHA} at ${HEAD}"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::${HEALTH_URL} did not report ${SHA} at ${HEAD} within 15 minutes; last response: ${body}"
+              exit 1
+            fi
+            sleep 30
+          done
