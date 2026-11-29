@@ -112,6 +112,19 @@ describe('WhyIndexScreen', () => {
     });
   });
 
+  it("dates each save by the person's day, not the browser's (spec 019 rule 6, issue 328)", async () => {
+    // 05:30 UTC on October 17 is 22:30 PDT on October 16; the browser is in UTC here.
+    vi.stubEnv('TZ', 'UTC');
+    savedDecision();
+    db.profile.time_zone = 'America/Los_Angeles';
+    db.decisions[0]!.created_at = '2026-10-17T05:30:00Z';
+    renderWithProviders(<WhyIndexScreen />);
+    const list = await screen.findByRole('list', { name: 'Saved decisions' });
+    const [item] = within(list).getAllByRole('listitem');
+    await waitFor(() => expect(item).toHaveTextContent('Saved Oct 16, 2026'));
+    expect(item).not.toHaveTextContent('Oct 17');
+  });
+
   it('sends someone with nothing saved to the decisions', async () => {
     renderWithProviders(<WhyIndexScreen />);
     expect(await screen.findByText('No decisions saved yet.')).toBeInTheDocument();

@@ -267,7 +267,10 @@ or checked for a phone.
   (`PUT /profile/time-zone`) when it differs from the saved zone, each zone at most once per
   page load (a refused one is logged once); the saved profile goes into its cache and
   `invalidateAfterTimeZone` reads everything else again. A sample screen that shows a date
-  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17).
+  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17). Every "Saved" date is
+  the person's day: `savedDateText(decision, profile.time_zone)` (`lib/decisions.ts`) reads
+  `saved_on` where the API gives it (`GET /plan`), else `created_at` in the profile's zone
+  (`DEFAULT_TIME_ZONE`, New York, until one is saved), never the browser's (issue 328).
   `GET /plan` repeats decisions, goals, the calendar, explanation statuses and the newest pay stub,
   so whatever changes one of those invalidates `queryKeys.plan()` too (a goal change, a new
   explanation, a confirm, a sync's balances).

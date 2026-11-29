@@ -140,7 +140,9 @@ export function EmergencyFundCard() {
         }
       : null;
   const calc = useCalc(CALC_PATH, inputs);
-  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null));
+  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null), {
+    timeZone: profile.data?.time_zone,
+  });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();

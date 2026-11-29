@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ResultMismatch } from '@/lib/api/hooks';
 import { parseMoney } from '@/lib/money';
 import { cappedK401, sampleDecision, sampleK401 } from '@/test/fixtures/decisions';
@@ -136,6 +136,15 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
       since: 'Since you saved this on Oct 21, 2026:',
       changes: [schedule.text],
     });
+  });
+
+  it("dates the save by the person's day, not the browser's (spec 019 rule 6, issue 328)", () => {
+    // 05:30 UTC on October 22 is 22:30 PDT on October 21.
+    vi.stubEnv('TZ', 'UTC');
+    const decision = sampleDecision({ created_at: '2026-10-22T05:30:00Z', review: [schedule] });
+    expect(reviewChanges(decision, 'America/Los_Angeles')?.since).toBe(
+      'Since you saved this on Oct 21, 2026:',
+    );
   });
 
   it('is null when nothing changed: an open salary question is asked on its own', () => {

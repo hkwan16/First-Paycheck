@@ -15,10 +15,10 @@ import {
   useExplain,
   useExplanation,
   usePayStubs,
+  useProfile,
 } from '@/lib/api/hooks';
 import type { Decision, Explanation } from '@/lib/api/types';
-import { formatDate } from '@/lib/dates';
-import { asK401Inputs, CALCULATOR_LABELS } from '@/lib/decisions';
+import { asK401Inputs, CALCULATOR_LABELS, savedDateText } from '@/lib/decisions';
 import { isExplained } from '@/lib/explanations';
 import { formatRate } from '@/lib/money';
 import { decisionKindRoute, firstDecisionRoute, whyRoute } from '@/lib/routes';
@@ -69,6 +69,8 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
   const explain = useExplain();
   const calendar = useCalendar();
   const employer = usePayStubs().data?.[0]?.employer_name ?? 'Your employer';
+  // Every "Saved" date is the person's day in the profile's zone (spec 019 rule 6).
+  const timeZone = useProfile().data?.time_zone;
 
   if (apiErrorCode(decision.error) === 'not_found') {
     return (
@@ -93,8 +95,8 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
     : undefined;
   const replacedNote = replaced && (
     <ReplacedNote
-      savedOn={current.created_at}
-      replacedOn={latest?.created_at}
+      savedOn={savedDateText(current, timeZone)}
+      replacedOn={latest && savedDateText(latest, timeZone)}
       current={latest ? whyRoute(latest.id) : '/why'}
     />
   );
@@ -240,7 +242,9 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
           current && (
             <>
               <Badge>{CALCULATOR_LABELS[current.calculator]}</Badge>
-              <span className="text-small text-ink-3">Saved {formatDate(current.created_at)}</span>
+              <span className="text-small text-ink-3">
+                Saved {savedDateText(current, timeZone)}
+              </span>
               {replaced && <Badge>Replaced</Badge>}
             </>
           )
