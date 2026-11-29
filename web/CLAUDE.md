@@ -180,9 +180,10 @@ full width above the page under 780px, and from 780px up stuck in view while the
 the window below it so a short window scrolls the nav on its own, issue 262; main `999 1 560px`,
 skip link), `PageTitle` (`title`, `lead`, `aside`,
 `eyebrow`), `StepFooter` (`back`, `next` with `primary`, `disabled` and `loading`; a disabled
-next is a real disabled button, never a dead link; its links land the next page at the top, with
-Next's scroll off and `onNavigate={requestLandAtTop}`, which the new page's `HydrationMarker`
-carries out: `lib/land-at-top.ts`, spec 018 rule 6a, issue 172).
+next is a real disabled button, never a dead link; its links land the next page at the top with
+focus on its title, with Next's scroll off and `onNavigate={requestLandAtTop}` (`STEP_LINK`),
+which the new page's `HydrationMarker` carries out: `lib/land-at-top.ts`, spec 018 rule 6a,
+issues 172 and 329).
 
 ### Desktop only
 
@@ -713,8 +714,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   `settledDecisionCalculators`, `decisionProgress(list).settled`, keyed by the calculator id;
   spec 018 rule 8, issue 222);
   "Decisions" when every live one is. A step that is not live is muted with "After alpha" under
-  its label (its name ends ", After alpha") and still links to its placeholder page.
-  `navKeyForPath` returns the calculator id for a step's path.
+  its label (its name ends ", After alpha") and still links to its placeholder page. Decisions and
+  its steps open the step as the footer does (`STEP_LINK`: at the top, focus on its title; spec 018
+  rule 6a, issue 329). `navKeyForPath` returns the calculator id for a step's path.
 
 - **Needs review** (spec 007 rules 19a-19e, spec 018 rule 5c, issue 222): the API reports on each
   current decision why it needs review (`review`: what its step read, such as the pay schedule or

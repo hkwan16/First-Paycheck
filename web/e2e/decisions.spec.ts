@@ -537,7 +537,9 @@ test.describe('in a short window', () => {
    */
   test.use({ viewport: { width: 1280, height: 650 } });
 
-  test('a step footer link lands at the top of the next step (issue 172)', async ({ page }) => {
+  test('a step footer link lands at the top of the next step, focus on its title (issues 172 and 329)', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await recordLandings(page);
     // From the bottom of a longer step to a shorter one, where the browser keeps
@@ -556,10 +558,18 @@ test.describe('in a short window', () => {
       await link.scrollIntoViewIfNeeded();
       expect(await scrollY()).toBeGreaterThan(0);
 
-      await link.click();
+      // From the keyboard, the way issue 329 showed: the pressed link leaves
+      // with its page, and focus fell to the document body.
+      await link.focus();
+      await page.keyboard.press('Enter');
       await expect(page).toHaveURL('/setup/decisions/401k');
       await settled(page);
       expect(await scrollY(), `following the footer from ${from}`).toBe(0);
+      // The landing hands focus to the new step's title (spec 018 rule 6a, issue 329).
+      await expect(page.locator(':focus'), `focus after the footer from ${from}`).toHaveRole(
+        'heading',
+      );
+      await expect(page.locator(':focus')).toHaveText('How much to put in your 401(k)');
 
       // It landed at the top from the state Next leaves alone: the new page in
       // the DOM, scrolled down, its top edge in view. Without that, 0 proves nothing.
