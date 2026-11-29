@@ -128,7 +128,7 @@ Bring a user's bank data into First Paycheck and keep it current. A linked insti
 
 32. `enqueue` runs in the caller's user session, under RLS. With an idempotency key, a second enqueue returns the first job instead of inserting (`ON CONFLICT DO NOTHING` on the partial unique index).
 33. `dequeue` runs on the privileged connection: it claims the oldest due queued job with `FOR UPDATE SKIP LOCKED`, sets `status = 'running'`, `attempts = attempts + 1`, `started_at` and `heartbeat_at`. Two workers never claim the same job.
-34. `complete` sets `succeeded`, `progress = 100`, `result`, `finished_at`. `fail` after the n-th attempt sets `dead` when `n >= 5`, otherwise `queued` with `run_after = now() + min(2^n * 30 s, 1 h)`. `RetryLater(after)` is a failure whose delay is `max(backoff, after)`. `last_error` is the exception type and message, truncated to 500 characters.
+34. `complete` sets `succeeded`, `progress = 100`, `result`, `finished_at`. `fail` after the n-th attempt sets `dead` when `n >= 5`, otherwise `queued` with `run_after = now() + min(2^n * 30 s, 1 h)`. `RetryLater(after)` is a failure whose delay is `max(backoff, after)`. `PermanentFailure` (`jobs/errors.py`) is an error no retry can fix: a malformed payload, a kind with no registered handler (`UnknownJobKind`), a worker with no sync provider. A job that raises one is `dead` after the attempt that raised it, whatever `n`, with the error recorded (issue 331). `last_error` is the exception type and message, truncated to 500 characters.
 35. The worker (`python -m jobs.worker`) polls every second when idle, runs each handler with `user_session_for(job.user_id)`, writes `heartbeat_at` every 30 s while a handler runs, and on SIGTERM or SIGINT finishes the current job and exits 0.
 36. `schedule.tick` is a system job (`user_id` null). Under `pg_try_advisory_xact_lock(42)` it requeues `running` jobs whose heartbeat is more than 10 minutes old (as a failed attempt, so rule 34 applies), deletes succeeded ticks finished more than an hour ago, and queues the next tick 60 s later unless one is queued. A tick that cannot take the lock does nothing. The worker queues a tick on startup when none is queued or running.
 37. Handlers in M1: `sync.initial` and `sync.incremental` (`run_sync`), `categorize.run` (spec 003), `recurring.detect` (a stub until M5 that succeeds with `{"status": "not_implemented", "detected": 0}`), `schedule.tick`.
@@ -173,7 +173,7 @@ Arithmetic for example 7: `2^1 * 30 = 60`, `2^2 * 30 = 120`, `2^3 * 30 = 240`, `
 - A `user_custom` password that is not a configuration Plaid can read is Plaid's `INVALID_CREDENTIALS` (`ITEM_ERROR`), so the route answers 502 `plaid_error`. Plaid's message ("the provided credentials were not correct") does not repeat the password, and the route logs only Plaid's code, type, message and request id.
 - `PATCH /accounts/{id}` with an empty body returns the account unchanged.
 - A Plaid loan synced as `credit` before `0015_loan_account_kind` becomes `loan` on its item's next sync, because rule 14 updates `kind`; its role and active flag stay the user's. The migration cannot tell such an account from a credit card, so it changes no rows.
-- A job whose kind has no registered handler fails with `last_error` naming the kind, and backs off like any failure.
+- A job whose kind has no registered handler is `dead` after its first attempt with `last_error` naming the kind (`UnknownJobKind`, a `PermanentFailure`, rule 34): no retry can give it a handler.
 
 ## Out of scope
 
