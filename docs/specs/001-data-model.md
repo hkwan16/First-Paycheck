@@ -73,6 +73,7 @@ Every job handler, after the privileged dequeue, opens a user-scoped session wit
 27. **`llm_calls`** stores counts, cost, latency and status, never prompt or output text, and is kept for cost reporting.
 28. **`jobs`** payloads and results never contain document bytes, extracted text, access tokens or account numbers; they carry ids. `last_error` is truncated and must not echo request bodies.
 29. **Account deletion** (`DELETE /me`, spec 017) removes every user row through `ON DELETE CASCADE` from `auth.users`. The API deletes that row through `public.delete_user_account(uuid)`, a `SECURITY DEFINER` function executable only by `app_api` (migration `0014_delete_account_fn`), the third cross-user place after `jobs/queue.py` and `enqueue_sync_for_plaid_item`.
+30. **Terminal jobs** (issue 355). The scheduler tick (spec 002 rule 36) deletes `succeeded` and `dead` jobs whose `finished_at` is more than 30 days before the tick clock: `jobs/scheduler.py:prune_finished_jobs(connection, now)`, one `DELETE` on the privileged connection, run after the export retention of spec 016 rule 15. Two kinds of job are kept past that age: a `checkin.monthly` job whose idempotency key names a month that is the current calendar month in some person's zone (the month of `now` at UTC-12 or at UTC+14, the world's extremes, so at most two months), because spec 015 rule 14 dedupes the month's check-in on that key and deleting it would queue the month's check-in again; and a job a `plan_exports` row still points at, because the export and its PDF would go with the job through `ON DELETE CASCADE` (the job goes on the first tick after the export's own 7 days). `llm_calls.job_id` is `ON DELETE SET NULL`, so the cost ledger keeps every call (rule 27). `queued` and `running` jobs are never pruned; a `checkin.monthly` job without a key (a sync-triggered refresh) is pruned like any other. The tick's result carries the count as `pruned_jobs`.
 
 ## Enums
 
@@ -494,6 +495,11 @@ The data model's examples are RLS and constraint tests rather than arithmetic. E
 | 10 | `test_unlink_cascades` | Delete a sync item with accounts, transactions, snapshots, holdings and a goal on one account | All four child sets gone; the goal remains with `account_id` null |
 | 11 | `test_confirm_deletes_blob` | Confirm a pay stub | `document_blobs` row gone, `documents.deleted_at` set, `pay_stubs` row present, all in one transaction |
 | 12 | `test_jobs_not_updatable_by_user` | A updates their own job's status | Zero rows affected |
+| 13 | `test_tick_prunes_month_old_finished_jobs` (`api/tests/integration/test_retention.py`, rule 30) | A succeeded sync job and a dead categorize job finished 31 days before the tick, a succeeded one finished 29 days before | The two old ones are deleted, the 29-day-old one stays; the tick's result has `pruned_jobs = 2`, and the next tick's `pruned_jobs = 0` |
+| 14 | `test_tick_keeps_the_current_months_check_in_job` (rule 30) | Three 31-day-old succeeded `checkin.monthly` jobs: keyed to the tick's month, keyed to the month before, and with no key | The current month's stays; the other two are deleted |
+| 15 | `test_tick_keeps_a_check_in_job_whose_month_is_still_current_somewhere` (rule 30) | Tick at 2026-11-01 06:00 UTC; October's keyed job finished 2026-10-01 05:00 UTC | It stays: at UTC-12 the month is still October |
+| 16 | `test_tick_keeps_jobs_an_export_still_points_at` (rule 30, spec 016 rule 15) | Two 31-day-old succeeded `plan.export` jobs, one with an export created 6 days before the tick, one with an export created 8 days before | The first job and its export stay; the second export expires and its job is deleted in the same tick |
+| 17 | `test_pruning_a_job_keeps_its_llm_calls` (rules 27 and 30) | A 31-day-old succeeded job with an `llm_calls` row pointing at it | The job is deleted; the call row remains with `job_id` null |
 
 ## Edge cases
 
@@ -512,5 +518,5 @@ The data model's examples are RLS and constraint tests rather than arithmetic. E
 1. **Account deletion and immutable decisions.** Settled: the trigger lets a delete through only as the cascade from the owner's `auth.users` row (spec 007 rule 9), and `DELETE /me` deletes that row (spec 017).
 2. **Abandoned uploads.** A blob whose document is never confirmed has no deletion rule in the spec. Proposal for M10: a scheduled job deletes blobs older than a fixed age and marks the document `failed`.
 3. **Recurring charges after unlink.** `recurring_charges` has no account link, so unlinking leaves charges detected from that account's transactions. Decide in M5 whether to add `account_id` or to re-run detection after unlink.
-4. **Terminal job retention.** Succeeded and dead jobs accumulate; decide a pruning age before M10.
+4. **Terminal job retention.** Settled (issue 355): rule 30. Succeeded and dead jobs go 30 days after `finished_at`, by the scheduler tick, except the current month's `checkin.monthly` job and a job whose export is still kept.
 5. **CSV transaction ids.** CSV rows have no provider id, but `UNIQUE (account_id, provider_txn_id)` needs one for idempotent re-imports. Decide in M5 how `csv_provider.py` derives it (for example a hash of account, date, amount, description and the row's occurrence count).

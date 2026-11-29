@@ -6,7 +6,8 @@ with the transaction if the worker dies. A tick requeues running jobs whose
 heartbeat is more than 10 minutes old (as a failed attempt, so the usual
 backoff and the 5-attempt limit apply), prunes finished ticks older than an
 hour, expires uploads left unconfirmed for 7 days and deletes day-old
-rate-limit counters (spec 004 rule 21), queues each person's month's
+rate-limit counters (spec 004 rule 21), prunes succeeded and dead jobs
+finished more than 30 days ago (spec 001 rule 30), queues each person's month's
 ``checkin.monthly`` job for every user still without one (spec 015 rule 14,
 spec 019 rule 13),
 and queues the next tick 60 seconds out. ``worker_status`` tells
@@ -23,11 +24,12 @@ import uuid
 from collections import defaultdict
 from typing import Any, Literal
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, and_, delete, not_, text
 
 from app.ratelimit import prune_counters
 from checkin.engine import checkin_key, monthly_payload
 from db.enums import JobKind, JobStatus
+from db.models import Job
 from db.person_day import person_day_at, zone_for
 from export import store as export_store
 from ingest import store
@@ -39,6 +41,7 @@ TICK_LOCK = 42
 TICK_INTERVAL_SECONDS = 60
 STALE_AFTER_SECONDS = 600
 PRUNE_TICKS_AFTER_SECONDS = 3600
+PRUNE_FINISHED_JOBS_AFTER = dt.timedelta(days=30)
 
 
 class StaleJob(Exception):
@@ -122,6 +125,38 @@ def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
     return queued
 
 
+# The world's zones run from UTC-12 to UTC+14, so the calendar month of an
+# instant in some person's zone is its month at one of these two offsets.
+_ZONE_EXTREMES = (dt.timedelta(hours=-12), dt.timedelta(hours=14))
+
+
+def prune_finished_jobs(connection: Connection, now: dt.datetime) -> int:
+    """Spec 001 rule 30: delete ``succeeded`` and ``dead`` jobs that finished more
+    than 30 days before ``now``; returns how many went.
+
+    Kept past that age: a ``checkin.monthly`` job keyed to a month that is still
+    the current month in some zone (``_queue_check_ins`` dedupes on that key, so
+    deleting it would queue the month's check-in again), and a job an export
+    still points at (the export row cascades from its job; the job goes on
+    the tick after ``export_store.expire_old`` takes the export). ``llm_calls``
+    rows keep their counts with ``job_id`` set to null.
+    """
+    current_months = sorted({checkin_key((now + offset).date()) for offset in _ZONE_EXTREMES})
+    current_check_in = and_(
+        Job.kind == JobKind.CHECKIN_MONTHLY,
+        Job.idempotency_key.is_not(None),
+        Job.idempotency_key.in_(current_months),
+    )
+    pruned: int = connection.execute(
+        delete(Job)
+        .where(Job.status.in_((JobStatus.SUCCEEDED, JobStatus.DEAD)))
+        .where(Job.finished_at < now - PRUNE_FINISHED_JOBS_AFTER)
+        .where(not_(current_check_in))
+        .where(not_(export_store.still_exported(Job.id)))
+    ).rowcount
+    return pruned
+
+
 def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> dict[str, Any]:
     now = now or dt.datetime.now(dt.UTC)
     with privileged_connection(bind) as connection:
@@ -130,6 +165,7 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
                 "requeued": 0,
                 "dead": 0,
                 "pruned": 0,
+                "pruned_jobs": 0,
                 "expired": 0,
                 "checkins_queued": 0,
                 "skipped": True,
@@ -146,6 +182,9 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
         expired = store.expire_unconfirmed(connection, now=now)
         # Retention (spec 016 rule 15): plan PDFs go after 7 days.
         export_store.expire_old(connection, now=now)
+        # Retention (spec 001 rule 30): finished jobs go after 30 days, once the
+        # exports that may still point at them have had their 7 days.
+        pruned_jobs = prune_finished_jobs(connection, now)
         prune_counters(connection, now=now)
         checkins_queued = _queue_check_ins(connection, now)
         connection.execute(
@@ -161,6 +200,7 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
         "requeued": requeued,
         "dead": dead,
         "pruned": pruned,
+        "pruned_jobs": pruned_jobs,
         "expired": expired,
         "checkins_queued": checkins_queued,
         "skipped": False,
