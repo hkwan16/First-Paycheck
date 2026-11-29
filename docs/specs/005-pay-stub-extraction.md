@@ -224,7 +224,7 @@ Line items: `FED W/H 29,776 tax field=federal_withholding_cents`, `CA SDI 3,250 
 
 ## Out of scope
 
-- Offer letter extraction (the type is accepted on upload; extraction and confirm return 422 until a later milestone defines its schema).
+- Offer letter extraction (deferred until a later milestone defines its schema). The upload step offers a pay stub and a benefits summary only, and `POST /docs` refuses `offer_letter` with 422 `unsupported_document_type` (spec 004 rule 2a, issue 310); the type stays in the enum for rows stored earlier, whose extraction and confirm return 422.
 - Inferring pay frequency from the period dates, and updating the profile from a confirmed stub. The client prefills the salary in `PUT /profile` (rule 24a) and saves a newer stub's only when the person chooses it (rule 24c); the schedule needs no copy (rule 25a).
 - `GET /benefits-plans` and using benefits chunks in explanations (M6).
 - The Batches API for extraction.
