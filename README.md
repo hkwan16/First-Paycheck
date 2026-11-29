@@ -18,6 +18,7 @@ First Paycheck guides a new salaried employee through their first-month money de
 | [Alpha release](docs/alpha/README.md) | The alpha deliverable, against the [alpha brief](docs/alpha-brief.md) |
 | [Quality numbers](docs/quality.md) | Test counts, coverage and the eval scorecard against the spec's targets |
 | [Demo script](docs/demo/README.md) | The December 10 talk track, click path and slide outline |
+| [Final report (draft)](docs/final/report.md) | The CS146S final report: context, design, AI tool use, testing, process and reflection |
 
 ## Quick start
 
