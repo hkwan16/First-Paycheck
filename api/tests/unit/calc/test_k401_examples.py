@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from calc.data import available_years
 from calc.k401 import K401MatchInput, K401MatchResult, k401_match, rate_change
 
 BASE_KEYS = [
@@ -440,8 +441,12 @@ def test_catch_up_starts_at_50_and_steps_down_at_64() -> None:
 
 
 def test_tax_year_without_constants_is_invalid() -> None:
-    with pytest.raises(ValidationError, match="2027"):
+    """Issue 324: the refusal names the year and the years the calculators cover."""
+    with pytest.raises(ValidationError, match="2027") as caught:
         run(6_000_000, 26, TIERED, "3", tax_year=2027)
+    message = str(caught.value)
+    assert "This calculator has the federal tax figures for" in message
+    assert all(str(year) in message for year in available_years())
 
 
 def test_tiers_out_of_order_are_refused_in_words() -> None:
