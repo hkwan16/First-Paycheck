@@ -579,6 +579,12 @@ explanation, `GET /calendar` shows the check it implies.
   the privileged connection; spec 002 rule 38). It stays 200 when the worker is
   stale or the read fails. Tests point `get_queue_bind` at their connection
   (the `app` fixture does) or override `worker_state`.
+- `app/keepalive.py` keeps the Render Free instance warm (issue 197): when
+  `KEEPALIVE_URL` is set (Render only; blank elsewhere) `app.serve` runs a
+  `Pinger` thread that requests the service's own public `/health` every 10
+  minutes with plain `http.client`, logging `keepalive ping` with its status.
+  The GitHub cron (`keepalive.yml`, two schedules off the top of the hour) only
+  wakes an instance that did sleep. Tests pass a fake `fetch`.
 
 ## Recurring charges, cash flow and CSV import (from M5)
 
@@ -802,8 +808,13 @@ finding by its day, folding a reminder a newer decision version repeated
 - **Routes.** `GET /check-ins`, `GET /check-ins/{id}` (findings by severity,
   `cash_flow`: `GET /cashflow`'s body for the month to date via
   `routers/cashflow.py:cash_flow_for`, plus `calc/cashflow.py:against_plan`
-  lines, each with a `status` `on_plan | over | under` within
-  `max(5% of plan, $25)` from `plan_status`, null without a plan; the deposits
+  lines, each with a `status` from `plan_status`: `on_plan` within
+  `max(5% of plan, $25)`, beyond it what the side means for the line
+  (`PLAN_DIRECTIONS`: `ahead | behind` on `savings` and `retirement`, where
+  more is better; `over | under` on `health`, whose premium should match),
+  null without a plan; the spending buckets have no plan (the emergency
+  fund's `monthly_essentials_cents` sizes the fund, it is no spending target,
+  issue 269); the deposits
   line is `income`, "Income deposited", and with no stub in the period the
   `retirement` and `health` plans are null with `needs_pay_stub`), `POST
   /check-ins` (`check_in_now`, 202 `{job_id, check_in_id}`: queues the

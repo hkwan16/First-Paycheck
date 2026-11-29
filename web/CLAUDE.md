@@ -167,14 +167,18 @@ A `destructive` Button (Yes, unlink; Delete account) sits beside a safe choice t
 Chrome (`components/chrome`): `Wordmark`, `Header` (`chips`, `account` slot, `minimal`),
 `TimeZoneSync` (renders nothing: saves the browser's time zone on the profile, see "The
 person's day"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
-user), `UserMenu` (the user chip as an APG menu button: a `role="menu"` with "Sign out" and
-"Delete account" as `menuitem`s, one Tab stop, arrows, Home, End, Escape back to the chip, Tab or a
-click elsewhere closes it; see "Auth" and "Deleting the account"), `DeleteAccountConfirm` (a native
-modal `<dialog>`), `RestoredPageGuard` (see "Auth"), `NavStep` (`size` md 22px, sm 18px for a decision step), `SideNav`
+user), `UserMenu` (the user chip as an APG menu button: a `role="menu"` with "Sign out" and, below
+a rule, a quieter "Account" `menuitem` that unfolds a nested menu holding "Delete account"; one Tab
+stop, arrows, Home, End, ArrowRight or Enter unfolds Account and ArrowLeft folds it, Escape back to
+the chip, Tab or a click elsewhere closes it; see "Auth" and "Deleting the account"),
+`DeleteAccountConfirm` (a native modal `<dialog>`), `RestoredPageGuard` (see "Auth"), `NavStep` (`size` md 22px, sm 18px for a decision step), `SideNav`
 (`current`, `done` from `lib/setup-progress.ts`, `hrefs` for id-bound screens, `calculators`;
 "Decisions" nests its four steps, see "Decisions screen"; one list, stacked at every width),
 `AppSideNav` (current item from the URL), `Shell` (header, nav column `1 1 200px` up to 240px,
-full width above the page under 780px, main `999 1 560px`, skip link), `PageTitle` (`title`, `lead`, `aside`,
+full width above the page under 780px, and from 780px up stuck in view while the page scrolls at
+`--spacing-nav-top`, the header's height `--spacing-header` plus the row's padding, no taller than
+the window below it so a short window scrolls the nav on its own, issue 262; main `999 1 560px`,
+skip link), `PageTitle` (`title`, `lead`, `aside`,
 `eyebrow`), `StepFooter` (`back`, `next` with `primary`, `disabled` and `loading`; a disabled
 next is a real disabled button, never a dead link; its links land the next page at the top, with
 Next's scroll off and `onNavigate={requestLandAtTop}`, which the new page's `HydrationMarker`
@@ -197,7 +201,11 @@ or checked for a phone.
   `fetchClient`, through `unwrap()`, which throws an `ApiError` (`lib/api/errors.ts`): `status`,
   `code`, `error` (the body's error, so it reads like a bare body) and `retryAfterSeconds` from
   Retry-After. A mutation that throws its own class (`ResultMismatch`, `PayStubUnbalanced`) extends
-  `ApiError`, and so do `UploadError` and `DownloadError`. Turn errors into sentences with
+  `ApiError`, and so do `UploadError` and `DownloadError`. A non-2xx answer the API did not write
+  (a bare 502 with no body, a host's page) rejects from the client itself as `NoApiAnswer`
+  (`answer-middleware.ts`: an `ApiError` with the status and no code, registered before the auth
+  middleware so openapi-fetch runs it last, after a 401's refresh and retry), so a screen shows
+  its error and never an empty state (issue 289). Turn errors into sentences with
   `apiErrorMessage(error, fallback)`, never by printing the object. It shows the API's message
   only when it reads as a sentence for people (`isPersonMessage`: no word with an underscore,
   such as `emergency_fund` or a field path), else the caller's fallback (spec 008 rule 22a,
@@ -234,8 +242,14 @@ or checked for a phone.
   (`lib/accounts.ts`: its name, else "Imported CSV" or "Linked bank") everywhere: the Link
   group heading, the account's initials tile and the Spending summary (issue 183).
   An account's role select (`roleOptions`; `roleSelectName` names it "Role for Plaid Checking ··0000", issue 242)
-  offers "No role", only the roles its kind takes (`account.allowed_roles`, spec 002 rule
-  31a; the API refuses any other with 422 `role_not_allowed`) and "Not used" (issue 241). Its
+  offers "No role (counted in spending and net worth)", only the roles its kind takes
+  (`account.allowed_roles`, spec 002 rule 31a; the API refuses any other with 422
+  `role_not_allowed`) and "Not used (left out of spending and net worth)" (issue 241); an
+  investment or retirement account's two say "net worth" alone, since Spending never reads it
+  (spec 002 rule 31b, issue 265). A kind with no roles (a loan) gets no select but one `Checkbox`
+  named for it ("Count Plaid Mortgage in net worth", `is_active`; unchecked sends what "Not used"
+  sends) with `roleText` beside it ("Money owed, counted against net worth" or "Left out of net
+  worth", spec 002 rule 31d). Its
   transaction count is `account.transaction_count` and `first_posted_at`
   (`transactionCountText`), never a page of transactions read to count them.
   Documents: `invalidateDocuments` after an upload or extraction, `invalidateAfterConfirm`
@@ -524,9 +538,13 @@ or checked for a phone.
 
 ## Deleting the account
 
-The header's account menu (`UserMenu`) has Delete account under Sign out, behind a hairline and in
-the `destructive` Button style (issue 205). It closes the menu and opens `DeleteAccountConfirm`, a
-native `<dialog>` opened with `showModal()` (issue 242: the dialog role, named by its heading, the
+The header's account menu (`UserMenu`) keeps Delete account a step away from Sign out (issues 205
+and 267): under Sign out and a hairline sits a quieter "Account" item (`aria-haspopup="menu"`,
+`aria-expanded`), and only once it is unfolded does the nested menu show Delete account, small
+(`size="sm"`) and in the `destructive` Button style, so one stray click on the open menu can at most
+unfold the section. Unfolding it (a click, Enter or ArrowRight) focuses Delete account, ArrowLeft
+folds it back onto Account, and it is folded again whenever the menu reopens. Delete account closes
+the menu and opens `DeleteAccountConfirm`, a native `<dialog>` opened with `showModal()` (issue 242: the dialog role, named by its heading, the
 page behind inert so Tab stays inside, Escape closes it except while the deletion runs): what goes,
 a field labeled "Type delete to confirm" (focused; capitals and spaces around the word do not
 matter; Enter submits only once it says delete), Delete my account and Keep my account. Keep and
@@ -636,6 +654,13 @@ offer letter states).
   `/setup/confirm` with every stub confirmed are titled by their state ("Your pay stub is
   confirmed"), with the next step, never as a review (issue 209). A field opened to type starts
   without an error; what to fix shows once it is saved (issue 195).
+- **The stub the plan uses** (rule 22i, issue 263): `planPayStub` (`hooks/profile.ts`) is the
+  first of `GET /pay-stubs`, the API's order (spec 016 rule 7); the client never orders stubs.
+  `/setup/confirm` with every stub confirmed names it (`payStubSubject`), shows its values in
+  `ConfirmedPayStub` titled "The pay stub your plan uses" and links to Link to add a newer one.
+  A confirmed document's page says the plan uses what was checked only for that stub; an older
+  paycheck's (and a superseded copy's) names the plan's stub with a link to its page
+  (`PayStubConfirmed`). Until the list answers it says only that the amounts were stored.
 - **Benefits summary** (`BenefitsReview`, spec 013): `initBenefitsState` (`benefits-fields.ts`)
   lays the proposal's plans, match tiers and vesting out as reducer fields keyed
   `plans.1.deductible_cents`, `match_tiers.0.employer_pct`, `vesting_years`, each with a `group`
@@ -659,7 +684,10 @@ Spec 018. Decisions is four steps, one page per calculator, in the mockup's orde
 fund (`/setup/decisions/emergency-fund`), 401(k) (`/401k`), health plan (`/health-plan`), W-4
 (`/w4`, last because it reads the saved 401(k) and health plan). Each `page.tsx` renders
 `DecisionStepScreen` with its `calculator`: an eyebrow "Decision n of 4" with the "n of 4 saved"
-badge (every saved calculator), the step's question as the h1 (`STEP_TEXT` in
+badge (every saved calculator, with ", 2 need review" while any does; `SavedCountBadge` over
+`decisionProgress` in `lib/decisions.ts`, the same reading of `GET /decisions` as the side nav's
+done marks and the Plan's completeness badge, and the same words as `savedCountText`, with each
+count a `Num` as the chip always drew it, issue 257), the step's question as the h1 (`STEP_TEXT` in
 `lib/decision-steps.ts`, which also has the tab title, the nav label and the footer's name), the
 lead (live calculators only), the one card in its `CardErrorBoundary` in a `max-w-3xl` column,
 and a `StepFooter` from `stepFooter(calculator, live)` (`step-footer.ts`): Back to the previous
@@ -682,7 +710,8 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   indented behind a hairline, each a 44px link with an 18px `NavStep` (a dot, or a check once
   done). The current step has `aria-current="page"`; "Decisions" never does on a step. A step is
   done when its calculator is live and its saved decision needs no review (`setupProgress` over
-  `settledDecisionCalculators`, keyed by the calculator id; spec 018 rule 8, issue 222);
+  `settledDecisionCalculators`, `decisionProgress(list).settled`, keyed by the calculator id;
+  spec 018 rule 8, issue 222);
   "Decisions" when every live one is. A step that is not live is muted with "After alpha" under
   its label (its name ends ", After alpha") and still links to its placeholder page.
   `navKeyForPath` returns the calculator id for a step's path.
@@ -872,15 +901,17 @@ opens the newest open check-in, else the list (`checkInNavHref`; `/check-in` unt
   a rollback), and a polite status line says what changed. The badge
   reads `handled_count` and `finding_count`; a completed check-in shows a confirmed notice.
 - **Cash flow against your plan** (`PlanLinesCard`): `cash_flow.plan` lines as a table. Each
-  line's `status` (spec 015 rule 19a: `on_plan | over | under`, null without a plan) is the API's;
-  `planStatusTone` only decides whether that side matters for the line: `on_plan` is `confirmed`;
-  over is a `warning` on spending lines (essentials, flexible, other) and under is `confirmed`;
-  savings, retirement, income and left over are the reverse (more is not a problem); health
-  premiums warn on either side (they should match the chosen plan); null is neutral. That tone
-  colors the planned line's `Bar` and a `Badge` beside the actual saying the status in words
-  (`planStatusText`: On plan, Over plan, Under plan). The bar width is geometry (`planBarValue`:
-  actual over plan), never shown or compared. In a card under 28rem (a container query) the
-  difference moves under the plan and the badge wraps under the actual.
+  line's `status` (spec 015 rule 19a: `on_plan | ahead | behind | over | under`, null without a
+  plan) is the API's, and already says what the line's side of the plan means for it (issue 269:
+  the client used to decide by line, and labeled saving more than planned "Over plan").
+  `planStatusTone` maps it: `on_plan` and `ahead` are `confirmed`; `behind`, `over` and `under`
+  are a `warning`; null is neutral. That tone colors the planned line's `Bar` and a `Badge`
+  beside the actual saying the status in words (`planStatusText`: On plan, Ahead of plan, Behind
+  plan, Over plan, Under plan). Only savings, the 401(k) and health premiums have a plan; the
+  spending buckets read "No target" (the emergency fund's essentials input is not one). The bar
+  width is geometry (`planBarValue`: actual over plan), never shown or compared. In a card under
+  28rem (a container query) the difference moves under the plan and the badge wraps under the
+  actual.
 - **Net worth** (`NetWorthCard`) sits beside it, where the mockup puts it, and on the list of
   check-ins, so it does not wait for the first check-in: the figure, what you have and what you
   owe (the assets and liabilities), the
@@ -930,7 +961,9 @@ nav's "Plan and calendar" gets its done mark when the plan's `completeness.missi
 
 - **Completeness**: an "n of 4 decisions saved" badge (`completenessText`, counting the API's
   lists, with ", 3 need review" or ", 1 needs review" while any does; `completenessTone`:
-  `confirmed` when nothing is missing or needs review, `warning` while any needs review) and
+  `confirmed` when nothing is missing or needs review, `warning` while any needs review; both
+  word it through `savedCountText` and `savedCountTone` in `lib/decisions.ts`, as the decision
+  steps' chip does) and
   "Still to decide" linking each missing calculator to its step (`decisionKindRoute`).
 - **Needs review** (spec 016 rule 3a): a decision with `review` reasons shows a "Needs review"
   badge, the reasons in the API's words and "Review your health plan" (its step) in place of its
@@ -976,8 +1009,8 @@ for the amounts over one SVG of cubic bands. Not d3-sankey and not a chart libra
   deposited and left over; categories), every column stacked from the top (issue 201). A node is
   as tall as its own amount (at least `MIN_NODE_H`, tall enough for its words), never as the
   bands through it; each band is its cents (at least `MIN_BAND_PX`), stacked along each node in
-  the API's link order. One scale puts the largest node at 240 px, so the "1 px is about $N"
-  badge is computed; there is none only when every node is $0. A bucket with refunds is drawn
+  the API's link order. One scale puts the largest node at 240 px; there is none only when every
+  node is $0, and it is never written out (issue 268). A bucket with refunds is drawn
   before them (`refundsCents`; its popover says what the summary counts after them). Hidden: a $0
   withholding line other than the 401(k) ("401(k), not elected"), and a $0 Other bucket. Nothing
   is added or re-signed here. The legend is `legendFor(layout)`: one item per color, naming only
@@ -1033,7 +1066,9 @@ off: the guard lets every screen render and the API client sends no token (unit 
 previews without secrets).
 
 - **Sign-in** (`/sign-in`, `AuthForm`): password (`signInWithPassword`), account creation
-  (`?mode=sign-up`, `signUp`), magic link (`signInWithOtp`). Email links return through
+  (`?mode=sign-up`, `signUp`), magic link (`signInWithOtp`). The form's heading and the tab's
+  title both read `SIGN_IN_TITLE[mode]` (`sign-in-title.ts`; the page's `generateMetadata`
+  reads the mode from the query, issue 271). Email links return through
   `/auth/callback?next=`, which exchanges the PKCE code (so the link must be opened in the browser
   that asked for it) and falls back to `/sign-in?error=link`. Success is `hardNavigate(next ?? '/')`,
   a full navigation, so server components re-render with the new cookies and no client cache
@@ -1247,11 +1282,11 @@ for transactions when the stack has no Plaid keys, then run the config with `E2E
 
 `NEXT_PUBLIC_FEATURES` is a comma-separated list, parsed by `lib/features.ts`:
 
-| Flag                    | Effect                                                                                                                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `calculators=<id>+<id>` | Live calculators (`401k_match`, `emergency_fund`, `health_plan`, `w4`); the rest render as muted "After alpha" placeholders. Unset means all live. The alpha ships `calculators=401k_match`. |
-| `sankey`                | Show the cash-flow diagram on the Spending screen (`/dev/screens/spending` shows it regardless).                                                                                             |
-| `e2e`                   | Test affordances: the sandbox-link button, and no React Query devtools.                                                                                                                      |
+| Flag                    | Effect                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calculators=<id>+<id>` | Live calculators (`401k_match`, `emergency_fund`, `health_plan`, `w4`); the rest render as muted "After alpha" placeholders. Unset means all live. The alpha ships `calculators=401k_match`.                                                                                                                                              |
+| `sankey`                | Show the cash-flow diagram on the Spending screen (`/dev/screens/spending` shows it regardless).                                                                                                                                                                                                                                          |
+| `e2e`                   | Test affordances: the sandbox-link button, no React Query devtools, and no Next security-advisory check (`next.config.ts` reads the flag at config time and sets `experimental.agentUpgrade: false`), so an advisory against the pinned Next cannot draw the dev-tools badge into the smoke screenshots or stop `next dev`'s first start. |
 
 ## Gotchas
 
@@ -1267,6 +1302,13 @@ for transactions when the stack has no Plaid keys, then run the config with `E2E
   `text-ink-3` would collide.
 - jsdom is pinned to 29 because jsdom 30 needs Node 22.22+; bump it with the Node floor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
+- `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
+  something to show: a build error, or the security "Insight" it adds when the installed Next has
+  an open npm advisory. That badge failed every darwin baseline by 3,505 pixels, and under a
+  coding agent (`CLAUDECODE` and the like) the same check stops the first `next dev` with an
+  upgrade reminder, which killed Playwright's web server once per run (issue 279). The fix is the
+  upgrade: `pnpm add --save-exact next@<version> eslint-config-next@<version>` (both pinned
+  exactly), then the whole gate. The e2e flag turns the check off for the Playwright server only.
 - `pnpm e2e` should leave the `next dev` log empty. Dev prerenders each route to validate its
   instant UI, so nothing may read the clock while rendering (no `Date.now()`, no `new Date()`
   outside an effect; the sample QueryClient uses `staleTime: 'static'` and stamps its data) and
