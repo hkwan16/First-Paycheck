@@ -228,7 +228,10 @@ or checked for a phone.
   from plain reads under the same prefix, so every invalidation of `queryKeys.transactions()`
   reaches every period's list too. `null` filters read nothing (the Spending screen before it
   knows its period); when the filters change the last rows stay on screen (`isPlaceholderData`)
-  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'. After an unlink, `invalidateAfterUnlink` reads again
+  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'.
+  Its `isError` means the list itself could not be read; a failed Load more is
+  `isFetchNextPageError`, and the card keeps the loaded rows, with an inline Try again that calls
+  `fetchNextPage` for that page alone (issue 326). After an unlink, `invalidateAfterUnlink` reads again
   everything the institution's rows fed (spec 017 rules 12-14): accounts, transactions, summary,
   cash flow, check-ins (their cash flow), net worth, holdings, goals and the plan.
   `DELETE /sync/items/{id}` answers `{ recurring_job_id }`, the `recurring.detect` job it queued
