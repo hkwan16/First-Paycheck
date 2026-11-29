@@ -61,7 +61,7 @@ Every other module in the report misses four statements or fewer, and a module n
 pnpm --dir web test:coverage
 ```
 
-Result: **97.57% of statements** (4,789 of 4,908), 93.77% of branches (3,885 of 4,143), 98.23% of functions (1,506 of 1,533), 98.28% of lines (4,236 of 4,310). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Nothing runs this in CI yet.
+Result: **97.57% of statements** (4,789 of 4,908), 93.77% of branches (3,885 of 4,143), 98.23% of functions (1,506 of 1,533), 98.28% of lines (4,236 of 4,310). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Since issue 306 the config holds a floor of 95% statements, 90% branches, 95% functions and 95% lines, and CI runs `pnpm test:coverage` in both the `web-test` job of `ci.yml` and the `check` job of `web.yml`, so a drop below the floor fails the run the way the API's `--cov-fail-under=85` does.
 
 Files below 90% of statements:
 

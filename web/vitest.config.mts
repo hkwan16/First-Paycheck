@@ -29,6 +29,10 @@ export default defineConfig({
       // Tests, test support, the dev-only sample screens and the generated
       // API types are not product code.
       exclude: ['src/**/*.test.*', 'src/test/**', 'src/app/dev/**', 'src/lib/api/schema.d.ts'],
+      // The floor CI holds the web to (issue 306), a little under the numbers
+      // docs/quality.md measured (97.6% statements, 93.8% branches); the API's
+      // floor is 85% in ci.yml. A drop below fails `pnpm test:coverage`.
+      thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },
     },
   },
 });
