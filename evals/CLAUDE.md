@@ -14,8 +14,12 @@ uv run python -m evals.run --suite free --max-cost-cents 0 --report evals/result
 ```
 
 Run from the repo root (`evals` is imported as a package). Exit code 0 means
-every metric met its baseline, 1 a regression, 2 the cost cap, bad arguments or
-a suite that cannot run here and was asked for by name.
+every metric met its baseline and its floor and every LLM suite's baseline
+names the prompt versions it runs; 1 a regression (a metric under its baseline
+past the tolerance, a metric under its spec's floor, a metric or a suite with no
+baseline, or a prompt version the baseline did not measure); 2 the cost cap,
+bad arguments or a suite that cannot run here and was asked for by name.
+`make eval` runs the free suites this way, `make eval-llm` the LLM suites.
 
 A suite that cannot run here (an LLM suite without `ANTHROPIC_API_KEY`,
 `extraction-smoke` without the tesseract binary) is reported on one line,
@@ -246,7 +250,18 @@ the runner asks for before `run`, so the suite never fails inside.
   the expected findings typed in from the spec's arithmetic, only the payload
   fields the spec states. No database. `precision`, `recall` (matched by
   kind and key) and `fields_exact` (severity and the labeled payload fields).
-- `baseline.json`: the committed metrics every run is compared with.
+- `baseline.json`: the committed baseline every run is compared with. One entry
+  per suite: `metrics` (name to value) and, for an LLM suite, `prompts`, the
+  gateway prompt versions the entry was measured on (`{"categorize": "v4"}`),
+  which the suite declares in `Suite.prompts` from the gateway's constants.
+  Free suites record no prompts. `--update-baseline` writes both (spec 003 rule
+  29a). As of November 29 the `categorization`, `explain` and `explain-w4`
+  entries name `categorize/v4` and `explain/v5`, which no live run has measured
+  (the nightly has no `ANTHROPIC_API_KEY`, issue #145): their numbers were
+  measured on `categorize/v3` and `explain/v4` (the suite notes above), so the
+  version record there says what the next live run must produce, not what was
+  measured. The first `make eval-llm` with a key records the real numbers at
+  those versions with `--update-baseline`.
 - `nightly.py` and `.github/workflows/nightly.yml`: every day at 09:17 UTC
   (and on `workflow_dispatch`) the workflow runs `--suite all` when the
   `ANTHROPIC_API_KEY` secret is set, else `--suite free` with a notice, capped
@@ -283,6 +298,21 @@ the runner asks for before `run`, so the suite never fails inside.
   tolerates nothing, never in an LLM suite (why `extraction` leaves
   `redaction_recall` to `extraction-smoke`).
 - A new suite needs a registry entry and a baseline entry (a test checks both).
+  Every metric a suite reports needs a baseline value: one the baseline lacks is
+  a regression naming it, so a metric added later is never passed unchecked
+  (issue #353). An LLM suite declares the gateway prompts it calls in
+  `Suite.prompts`; a baseline version the suite has moved past is a regression
+  naming the suite and both versions, cleared only by a live run with
+  `--update-baseline`.
+- Each metric with a target in its spec has a floor in `run.FLOORS` (spec 003
+  rule 29: 0.90 and 0.80; spec 005 rules 26 and 27: 0.95, 0.70 and 1.0; spec
+  008 rules 24 and 24c: 0.8, 0.95 and 1.0; spec 013 rule 17: 0.90, 0.80 and
+  0.60; the technical spec's section 5 for `calc`, `checkin` and `recurring`).
+  A run under a floor fails even at its baseline, and `--update-baseline`
+  refuses to write under one (a test checks the committed baseline clears every
+  floor). A metric no spec sets a target for (`rules_coverage`, `concise`,
+  `whole_dollars`, the framing and judge metrics) has no floor and is checked
+  against its baseline alone.
 - Update the baseline only with `--update-baseline`, in a commit of its own, with
   the reason in the message.
 - An LLM suite's baseline is what it measures live, not its spec's target: run

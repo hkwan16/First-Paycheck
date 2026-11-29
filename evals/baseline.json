@@ -1,58 +1,97 @@
 {
   "benefits-extraction": {
-    "document_accuracy": 1.0,
-    "plan_field_accuracy": 1.0,
-    "retirement_accuracy": 1.0
+    "metrics": {
+      "document_accuracy": 1.0,
+      "plan_field_accuracy": 1.0,
+      "retirement_accuracy": 1.0
+    },
+    "prompts": {
+      "extract_benefits": "v2"
+    }
   },
   "calc": {
-    "pass_rate": 1.0
+    "metrics": {
+      "pass_rate": 1.0
+    }
   },
   "categorization": {
-    "accuracy": 1.0,
-    "llm_accuracy": 1.0
+    "metrics": {
+      "accuracy": 1.0,
+      "llm_accuracy": 1.0
+    },
+    "prompts": {
+      "categorize": "v4"
+    }
   },
   "categorization-rules": {
-    "rules_coverage": 0.7806215722120659,
-    "rules_precision": 1.0
+    "metrics": {
+      "rules_coverage": 0.7806215722120659,
+      "rules_precision": 1.0
+    }
   },
   "checkin": {
-    "fields_exact": 1.0,
-    "precision": 1.0,
-    "recall": 1.0
+    "metrics": {
+      "fields_exact": 1.0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
   },
   "explain": {
-    "cited": 1.0,
-    "concise": 1.0,
-    "first_try_verified": 1.0,
-    "judge_accuracy": 1.0,
-    "no_fallback": 1.0,
-    "rate_framing": 1.0,
-    "whole_dollars": 1.0
+    "metrics": {
+      "cited": 1.0,
+      "concise": 1.0,
+      "first_try_verified": 1.0,
+      "judge_accuracy": 1.0,
+      "no_fallback": 1.0,
+      "rate_framing": 1.0,
+      "whole_dollars": 1.0
+    },
+    "prompts": {
+      "explain": "v5",
+      "judge_rate_claim": "v1"
+    }
   },
   "explain-smoke": {
-    "flow_correct": 1.0
+    "metrics": {
+      "flow_correct": 1.0
+    }
   },
   "explain-w4": {
-    "cited": 1.0,
-    "concise": 1.0,
-    "first_try_verified": 1.0,
-    "judge_accuracy": 1.0,
-    "no_fallback": 1.0,
-    "whole_dollars": 0.5833333333333334,
-    "withholding_framing": 1.0
+    "metrics": {
+      "cited": 1.0,
+      "concise": 1.0,
+      "first_try_verified": 1.0,
+      "judge_accuracy": 1.0,
+      "no_fallback": 1.0,
+      "whole_dollars": 0.5833333333333334,
+      "withholding_framing": 1.0
+    },
+    "prompts": {
+      "explain": "v5",
+      "judge_withholding_claim": "v1"
+    }
   },
   "extraction": {
-    "document_accuracy": 1.0,
-    "field_accuracy": 1.0
+    "metrics": {
+      "document_accuracy": 1.0,
+      "field_accuracy": 1.0
+    },
+    "prompts": {
+      "extract_pay_stub": "v2"
+    }
   },
   "extraction-smoke": {
-    "pipeline_ok": 1.0,
-    "redaction_recall": 1.0,
-    "ssn_free": 1.0
+    "metrics": {
+      "pipeline_ok": 1.0,
+      "redaction_recall": 1.0,
+      "ssn_free": 1.0
+    }
   },
   "recurring": {
-    "fields_exact": 1.0,
-    "precision": 1.0,
-    "recall": 0.9545454545454546
+    "metrics": {
+      "fields_exact": 1.0,
+      "precision": 1.0,
+      "recall": 0.9545454545454546
+    }
   }
 }
