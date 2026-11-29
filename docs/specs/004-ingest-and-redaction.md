@@ -1,6 +1,6 @@
 # 004: Upload, ingest and redaction
 
-Status: Implemented, M2. Rules 24-31 (replacing a document) added after the October 29 alpha, where Replace left the old document listed beside its replacement (issue #134). Rules 32-37 (reading again after the model was unavailable) added for issue #163.
+Status: Implemented, M2. Rules 24-31 (replacing a document) added after the October 29 alpha, where Replace left the old document listed beside its replacement (issue #134). Rules 32-37 (reading again after the model was unavailable) added for issue #163. Rule 21 amended for issue #322: expiry clears the proposal, as rule 25 does on Replace.
 
 ## Goal
 
@@ -74,7 +74,7 @@ Take a document the user uploads (a pay stub, an offer letter or a benefits summ
 ### Retention
 
 20. Confirming a document deletes its blob and sets `deleted_at` in the confirm transaction (spec 005).
-21. Every scheduler tick (spec 002 rule 36) runs `store.expire_unconfirmed(now)` on the privileged connection: every document not `confirmed`, not yet deleted, and created more than 7 days before `now` loses its blob and becomes `failed` with `status_reason = 'expired'` and `deleted_at = now`. The tick reports the count as `expired`. The same tick deletes `rate_limit_counters` rows whose window started more than a day before `now` (`app/ratelimit.py:prune_counters`).
+21. Every scheduler tick (spec 002 rule 36) runs `store.expire_unconfirmed(now)` on the privileged connection: every document not `confirmed`, not yet deleted, and created more than 7 days before `now` loses its blob and becomes `failed` with `status_reason = 'expired'` and `deleted_at = now`. Its `proposal` and `review_draft` are cleared in the same statement, as rule 25 does on Replace, because nothing will review it again: the figures the model read and the redacted source lines go with the file (issue 322). The tick reports the count as `expired`. The same tick deletes `rate_limit_counters` rows whose window started more than a day before `now` (`app/ratelimit.py:prune_counters`).
 
 ### Documents table and statuses
 
