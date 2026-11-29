@@ -305,6 +305,7 @@ Route row 2 adds these statuses: `savings` and `retirement` `behind`, `health` `
 - A check-in completed by the user is not refreshed; whatever appears afterwards waits for next month's check-in (new and changed charges stay flagged until then).
 - A job that runs after its month ended is dated the period's last day, so it never judges another month's data as this one's.
 - `GET /net-worth` with no snapshots returns zeros, `as_of` null and an empty series.
+- The web check-in screen and its net worth card keep what they show when a read of `GET /check-ins/{id}`, `GET /net-worth` or `GET /holdings` fails after one has answered (a refresh after a finding is marked, a sync or a time zone change), with a compact notice that it could not refresh, the API's sentence when it wrote one, and Try again, which reads it again; only a first read that fails shows the error in their place (issue 325).
 - `POST /check-ins` while the keyed job is running queues a refresh after it, because the running job may have read the data before the change the user is checking for.
 - A date reported as coming up and then marked done, on that check-in or a later one, is settled: no overdue finding is made for it, and an unhandled one already made is retracted on the next run (rule 10.4). The plan leaves it out at once.
 - A date nobody settles is reported as overdue once, in the check-in of the month it is late in; a later month's check-in does not report it again (rule 10.1), but the plan and the dates coming up keep marking it overdue until it is settled.

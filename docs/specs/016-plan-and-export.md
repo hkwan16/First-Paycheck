@@ -177,6 +177,7 @@ The next pay date is 2026-10-31 (semimonthly, anchored on the 15th, spec 007 rul
 - A job id that is not a `plan.export` job (for example an `ingest.extract` the user owns) is 404 from the download route.
 - An export past 7 days is gone: the download is 404 and the user exports again.
 - A WeasyPrint failure fails the job, which backs off and retries (spec 002); nothing is stored.
+- The web Plan screen keeps the plan on screen when a read of `GET /plan` fails after one has answered (a refresh after a save or a time zone change), with a compact notice that it could not refresh, the API's sentence when it wrote one, and Try again, which reads it again; only a first read that fails shows the error in place of the plan (issue 325).
 
 ## Out of scope
 

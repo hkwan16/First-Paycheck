@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Money } from '@/components/ui/Money';
 import { Notice } from '@/components/ui/Notice';
+import { RefreshFailedNotice } from '@/components/ui/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ACCOUNT_KIND_LABELS, maskLabel } from '@/lib/accounts';
 import { apiErrorMessage } from '@/lib/api/errors';
@@ -78,18 +79,17 @@ function MonthlyTable({ netWorth }: { netWorth: NetWorth }) {
   );
 }
 
+/** The newest holdings; a read that fails once they are on screen keeps them (issue 325). */
 function Holdings() {
   const holdings = useHoldings();
   const data = holdings.data;
   let body;
-  if (holdings.isError) {
-    body = (
+  if (!data) {
+    body = holdings.isError ? (
       <Notice tone="warning" compact role="alert">
         {apiErrorMessage(holdings.error, 'Could not load your investments. Reload to try again.')}
       </Notice>
-    );
-  } else if (!data) {
-    body = (
+    ) : (
       <div aria-busy="true">
         <span className="sr-only">Loading your investments</span>
         <Skeleton block className="h-6 w-full" />
@@ -112,6 +112,13 @@ function Holdings() {
       <h3 id="holdings-title" className="m-0 text-small font-semibold">
         Investments
       </h3>
+      {data && holdings.isError && (
+        <RefreshFailedNotice
+          error={holdings.error}
+          onRetry={() => void holdings.refetch()}
+          retrying={holdings.isFetching}
+        />
+      )}
       {body}
     </section>
   );
@@ -122,21 +129,22 @@ function Holdings() {
  * the figure, assets and liabilities, the change over the series, the
  * monthly chart and its table, each account's balance, and the newest
  * investment holdings. Every amount is `GET /net-worth`'s or
- * `GET /holdings`'s, formatted.
+ * `GET /holdings`'s, formatted. A read that fails once the figures are on
+ * screen (a sync or a time zone change reads them again) keeps them, with a
+ * notice that it could not refresh (issue 325); only a first read that fails
+ * shows the error in their place.
  */
 export function NetWorthCard({ className }: { className?: string }) {
   const netWorth = useNetWorth(NET_WORTH_MONTHS);
   const data = netWorth.data;
 
   let body;
-  if (netWorth.isError) {
-    body = (
+  if (!data) {
+    body = netWorth.isError ? (
       <Notice tone="warning" compact role="alert">
         {apiErrorMessage(netWorth.error, 'Could not load your net worth. Reload to try again.')}
       </Notice>
-    );
-  } else if (!data) {
-    body = (
+    ) : (
       <div aria-busy="true" className="flex flex-col gap-3">
         <span className="sr-only">Loading your net worth</span>
         <Skeleton className="h-8 w-40" />
@@ -218,6 +226,13 @@ export function NetWorthCard({ className }: { className?: string }) {
           </Badge>
         )}
       </div>
+      {data && netWorth.isError && (
+        <RefreshFailedNotice
+          error={netWorth.error}
+          onRetry={() => void netWorth.refetch()}
+          retrying={netWorth.isFetching}
+        />
+      )}
       {body}
     </Card>
   );
