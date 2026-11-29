@@ -1,6 +1,6 @@
 # 001: Data model
 
-Status: Draft for M0. Tables are created by the migrations named in [Migrations](#migrations); M1 builds `0002_core` from this spec. The questions under [Open questions](#open-questions) must be settled before the migration that each one touches.
+Status: Draft for M0. Tables are created by the migrations named in [Migrations](#migrations); M1 builds `0002_core` from this spec. The questions under [Open questions](#open-questions) must be settled before the migration that each one touches. Rule 28's sentence on a database error's text (its type and the driver's first line, never the statement, its parameters or `DETAIL`) added for issue 321 on 2026-11-29.
 
 ## Goal
 
@@ -71,7 +71,7 @@ Every job handler, after the privileged dequeue, opens a user-scoped session wit
 25. **Unlinking** (`DELETE /sync/items/{id}`) deletes the `sync_items` row; `ON DELETE CASCADE` removes its `accounts` and, through them, their `transactions`, `balance_snapshots` and `holdings`. `goals.account_id` is set to null (`ON DELETE SET NULL (account_id)`, Postgres 15 column-list syntax, so `user_id` is untouched). The encrypted access token goes with the row.
 26. **Confirmed data** (`profiles`, `pay_stubs`, `benefits_plans`, `benefits_chunks`, `decisions`, `explanations`, `goals`, `calendar_events`, `check_ins`, `check_in_findings`, `recurring_charges`) is kept while the account exists.
 27. **`llm_calls`** stores counts, cost, latency and status, never prompt or output text, and is kept for cost reporting.
-28. **`jobs`** payloads and results never contain document bytes, extracted text, access tokens or account numbers; they carry ids. `last_error` is truncated and must not echo request bodies.
+28. **`jobs`** payloads and results never contain document bytes, extracted text, access tokens or account numbers; they carry ids. `last_error` is truncated and must not echo request bodies. A database error's `last_error` is the exception type and the driver's first line, never the statement, its parameters or Postgres's `DETAIL` (which carries the row's values); the worker log and Sentry drop those fragments from its traceback as well (issue 321).
 29. **Account deletion** (`DELETE /me`, spec 017) removes every user row through `ON DELETE CASCADE` from `auth.users`. The API deletes that row through `public.delete_user_account(uuid)`, a `SECURITY DEFINER` function executable only by `app_api` (migration `0014_delete_account_fn`), the third cross-user place after `jobs/queue.py` and `enqueue_sync_for_plaid_item`.
 
 ## Enums

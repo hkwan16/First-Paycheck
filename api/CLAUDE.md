@@ -568,7 +568,12 @@ explanation, `GET /calendar` shows the check it implies.
   when it is a plain token, else generated), also on unhandled 500s. The worker
   logs each run (`job_id`, `kind`, `user_id`, `attempt`, `outcome`,
   `duration_ms`) and binds them for the handler's own lines; a job that goes
-  `dead` logs at ERROR with its traceback.
+  `dead` logs at ERROR with its traceback. A database error is cut to the
+  driver's first line everywhere it shows (spec 001 rule 28, issue 321):
+  `jobs/queue.py:error_text` for `last_error` and the `error` field, the
+  formatters' tracebacks and Sentry's `before_send` through
+  `app/logs.py:scrub_database_error` (no `[SQL: ...]`, `[parameters: ...]` or
+  `DETAIL:`), and every engine has `hide_parameters=True`.
 - Sentry (`app/sentry.py`) runs only when `SENTRY_DSN` is set (Render's env
   group; blank everywhere else, and tests blank it), from `create_app` and
   `jobs.worker.main`, tagged `component=api|worker`. No PII, no request
