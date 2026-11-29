@@ -665,6 +665,39 @@ describe('SpendingScreen transactions', () => {
     expect(swatch('Transfer to Chase Savings')).toHaveClass('bg-teal');
   });
 
+  it("files each row under the bucket the summary's category_buckets gives it, not a table of its own (issue 305)", async () => {
+    // Were the API to move dining to essentials, the row's swatch and its select group follow.
+    spendingDb.cashflow.spending.category_buckets = {
+      ...spendingDb.cashflow.spending.category_buckets,
+      dining: 'essentials',
+    };
+    await renderSpending();
+    const select = categoryOf('Sweetgreen');
+    expect(select).toHaveValue('dining');
+    expect(select.parentElement!.querySelector('i')).toHaveClass('bg-blue');
+    const groupOf = (option: string) =>
+      within(select).getByRole('option', { name: option }).closest('optgroup')!.label;
+    expect(groupOf('Dining')).toBe('Essentials');
+    expect(groupOf('Shopping')).toBe('Flexible');
+    expect(groupOf('Transfer between accounts')).toBe('Not spending');
+    expect(groupOf('Fees')).toBe('Other spending');
+  });
+
+  it('still offers every category, ungrouped, when the summary that places them cannot be read', async () => {
+    server.use(
+      http.get(apiUrl('/cashflow'), () =>
+        HttpResponse.json({ error: { code: 'x', message: 'Database is busy' } }, { status: 503 }),
+      ),
+    );
+    await renderSpending();
+    const select = categoryOf('Sweetgreen');
+    expect(select).toHaveValue('dining');
+    expect(within(select).getAllByRole('option')).toHaveLength(23);
+    expect(select.querySelector('optgroup')).toBeNull();
+    // No bucket is known, so the swatch is the dashed grey of a row with no category.
+    expect(select.parentElement!.querySelector('i')).toHaveClass('border-dashed');
+  });
+
   it('loads more pages on request', async () => {
     db.transactions = Array.from({ length: 60 }, (_, i) => ({
       ...sampleTransactions[i % 16]!,

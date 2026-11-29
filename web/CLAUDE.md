@@ -349,6 +349,16 @@ or checked for a phone.
   accounts the totals read (issue 200: loan ledgers sat unmarked under totals that left them out). `SpendingScreen` picks the filters and hands them to the card, whose
   `null` means not known yet, as the hook's does. Both build the same filters, so they share one
   cached list; setup progress reads `NEWEST_TRANSACTIONS`.
+  Which bucket a category is in is the summary's `category_buckets` (spec 007 rule 20, issue
+  305), never a table of the client's: `bucketOf(category, map)` in `lib/categories.ts`, which
+  keeps only the words (`CATEGORY_LABELS`, `BUCKET_LABELS`, the bucket swatches) and groups the
+  category select by the map it is given (`categoryGroups(map)`); a category the map does not
+  name is `other`. `SpendingScreen` hands `GET /cashflow`'s `spending.category_buckets` to the
+  Transactions card (no second request), and the Sankey layout reads it from the flow it draws.
+  With no summary to read (the totals failed) the select lists every category ungrouped and the
+  row's swatch is dashed. The MSW fixtures' `CATEGORY_BUCKETS` (`fixtures/cashflow.ts`) copies
+  `api/sync/categories.py`; `categories.test.ts` holds it and the labels to the enum in
+  `api/openapi.json`.
   `useRecurring()` lists recurring charges; `useUpdateRecurring()` PATCHes `user_status` or
   `name` optimistically, with rollback.
   The summary reads only the account kinds in `account_kinds_counted` (checking, savings,
