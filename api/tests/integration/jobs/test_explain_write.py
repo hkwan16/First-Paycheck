@@ -19,12 +19,14 @@ from db.enums import JobKind
 from db.models import Decision
 from jobs import queue
 from jobs.context import Services
+from jobs.handlers import explain_write
 from jobs.worker import Worker
 from llm.gateway import REFUSAL_REPLY, ScriptedGateway, ScriptStep
 from retrieval.context import STUB_DIFFERS_NOTE
 from tests.conftest import FixtureUser
 from tests.integration.test_explain import EXAMPLE_1, ISSUE_132, confirm_stub
 from tests.rls.test_cross_user import EMERGENCY_FUND_INPUTS
+from verify.flow import Attempt
 
 Client = Callable[[FixtureUser], TestClient]
 
@@ -202,6 +204,57 @@ def test_saving_twice_quickly_writes_one_explanation(
     assert explanation_rows(empty_queue, second["decision_id"]) == [(True, False)]
     # The replaced version's page says none was written before it was replaced.
     assert client.get(f"/decisions/{first['decision_id']}/explanation").status_code == 404
+
+
+def test_a_save_during_the_model_call_does_not_explain_the_replaced_decision(
+    empty_queue: Connection,
+    client_as: Client,
+    user_a: FixtureUser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = client_as(user_a)
+    first = save(client, EXAMPLE_1)
+    worker, _ = worker_with(empty_queue, GOOD)
+    draft = explain_write.run_explain
+
+    def save_while_drafting(*args: Any, **kwargs: Any) -> list[Attempt]:
+        save(client, {**EXAMPLE_1, "contribution_pct": "5"}, supersedes_id=first["decision_id"])
+        return draft(*args, **kwargs)
+
+    monkeypatch.setattr(explain_write, "run_explain", save_while_drafting)
+    assert worker.run_once() is True
+    assert job(empty_queue, first["explain_job_id"])["result"] == {
+        "status": "skipped",
+        "reason": "replaced",
+    }
+    assert explanation_rows(empty_queue, first["decision_id"]) == []
+
+
+def test_a_manual_explanation_during_the_model_call_is_not_stored_twice(
+    empty_queue: Connection,
+    client_as: Client,
+    user_a: FixtureUser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = client_as(user_a)
+    saved = save(client, EXAMPLE_1)
+    worker, _ = worker_with(empty_queue, GOOD)
+    draft = explain_write.run_explain
+    manually_written: list[str] = []
+
+    def explain_while_drafting(*args: Any, **kwargs: Any) -> list[Attempt]:
+        response = client.post("/explain", json={"decision_id": saved["decision_id"]})
+        assert response.status_code == 200, response.text
+        manually_written.append(response.json()["id"])
+        return draft(*args, **kwargs)
+
+    monkeypatch.setattr(explain_write, "run_explain", explain_while_drafting)
+    assert worker.run_once() is True
+    assert job(empty_queue, saved["explain_job_id"])["result"] == {
+        "status": "current",
+        "explanation_id": manually_written[0],
+    }
+    assert explanation_rows(empty_queue, saved["decision_id"]) == [(True, False)]
 
 
 def test_a_refusal_ends_in_the_fallback(

@@ -79,6 +79,14 @@ def run(ctx: JobContext) -> dict[str, Any]:
     )
     ctx.progress(90)
     with ctx.user_session() as session:
+        decision = session.get(Decision, decision_id)
+        if decision is None:
+            return _skipped("decision_missing")
+        if session.scalar(select(exists().where(Decision.supersedes_id == decision.id))):
+            return _skipped("replaced")
+        existing = latest_explanation(session, decision.id, verified=True)
+        if existing is not None and not is_stale(existing, setup):
+            return {"status": "current", "explanation_id": str(existing.id)}
         rows = explanation_rows(ctx.user_id, decision_id, attempts, setup.digest)
         session.add_all(rows)
         session.flush()

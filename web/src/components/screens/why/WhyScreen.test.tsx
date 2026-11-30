@@ -286,7 +286,32 @@ describe('WhyScreen with no explanation yet', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('keeps Write busy before the saved job has answered its first poll', async () => {
+    const bodies = explainBodies();
+    const jobId = scriptJob(
+      explainJobStates('5e000000-0000-4000-8000-00000000ee03', DECISION_V1_ID),
+    );
+    db.decisions[0]!.explain_job_id = jobId;
+    let answer = () => {};
+    const firstPoll = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get(apiUrl('/jobs/:job_id'), async () => {
+        await firstPoll;
+        return undefined;
+      }),
+    );
+    const { user } = renderWhy();
+    const card = await screen.findByRole('region', { name: 'No explanation yet' });
+    const write = within(card).getByRole('button', { name: 'Write the explanation' });
+
+    expect(write).toHaveAttribute('aria-busy', 'true');
+    await user.click(write);
+    expect(bodies).toEqual([]);
+    answer();
+  });
+
   it('offers to write one once the job it followed is dead', async () => {
+    const bodies = explainBodies();
     const jobId = scriptJob([
       {
         ...explainJobStates('5e000000-0000-4000-8000-00000000ee02', DECISION_V1_ID)[0]!,
@@ -295,11 +320,29 @@ describe('WhyScreen with no explanation yet', () => {
       },
     ]);
     db.decisions[0]!.explain_job_id = jobId;
+    let answer = () => {};
+    const firstPoll = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get(apiUrl('/jobs/:job_id'), async () => {
+        await firstPoll;
+        return undefined;
+      }),
+    );
     const { user } = renderWhy();
     const card = await screen.findByRole('region', { name: 'No explanation yet' });
     const write = within(card).getByRole('button', { name: 'Write the explanation' });
-    await waitFor(() => expect(write).not.toHaveAttribute('aria-busy'));
-    await user.click(write);
+    expect(write).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      answer();
+      await firstPoll;
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Write the explanation' })).not.toHaveAttribute(
+        'aria-busy',
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Write the explanation' }));
+    await waitFor(() => expect(bodies).toEqual([{ decision_id: DECISION_V1_ID, force: false }]));
     expect(await screen.findByText(new RegExp(CHECKED))).toBeInTheDocument();
   });
 

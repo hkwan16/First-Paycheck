@@ -73,7 +73,8 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
   const explain = useExplain();
   // The write the save queued (spec 008 rule 20a), named by the decision itself.
   const explainJob = useJob(decision.data?.explain_job_id);
-  const writing = explainJob.data !== undefined && !explainJob.isTerminal && !explainJob.isFailed;
+  const writing =
+    Boolean(decision.data?.explain_job_id) && !explainJob.isTerminal && !explainJob.isFailed;
   const calendar = useCalendar();
   const employer = usePayStubs().data?.[0]?.employer_name ?? 'Your employer';
 
