@@ -62,7 +62,8 @@ baselines in that same image (mount `web/` read-only, copy it without `node_modu
 ## Layout
 
 ```
-src/app/            routes. (auth)/sign-in; (app)/setup/{link,confirm,confirm/[documentId],spending},
+src/app/            routes. page.tsx (`/`, home: sign in when signed out, else the home screen,
+                    see "Home"); (auth)/sign-in; (app)/setup/{link,confirm,confirm/[documentId],spending},
                     (app)/setup/decisions/{emergency-fund,401k,health-plan,w4} (one step each;
                     /setup/decisions itself is the proxy's redirect to the first live step),
                     (app)/why (index of saved decisions), (app)/why/[decisionId], (app)/plan,
@@ -77,7 +78,8 @@ src/proxy.ts        Next 16 proxy (formerly middleware): refreshes the Supabase 
                     /auth/sign-out alone
 src/components/ui/  design system (below)
 src/components/chrome/  app frame (below)
-src/components/screens/<screen>/  one 'use client' screen component per page
+src/components/screens/<screen>/  one 'use client' screen component per page; home/HomeScreen is
+                    the root's (see "Home")
 src/components/sankey/  the cash-flow diagram: layout.ts, popover.ts, keyboard.ts, useFlowPopover,
                     useContainerWidth, CashFlowSankey, FlowStack (see "Cash flow diagram")
 src/components/icons.tsx  the mockup's SVG glyphs, decorative, drawn in currentColor
@@ -89,7 +91,7 @@ src/lib/            api/ (schema.d.ts, types.ts, base-url.ts, auth-middleware.ts
                     documents.ts, decisions.ts, decision-steps.ts, deep-equal.ts, explanations.ts,
                     escape-cancel.ts, features.ts, focus-handoff.ts, land-at-top.ts,
                     findings.ts, periods.ts,
-                    setup-progress.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
+                    setup-progress.ts, home.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
                     page-hydration.ts, page-title.ts, log-error.ts, timeout.ts
 src/app/dev/screens/{link,account,spending,confirm,confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
                     confirm/failed,confirm/confirmed,decisions/{emergency-fund,401k,health-plan,w4,
@@ -1149,8 +1151,9 @@ previews without secrets).
   verifies the user with `getUser()` (deduped per render by React `cache`) and redirects; the path
   comes from the `x-first-paycheck-path` header the proxy sets, because layouts cannot read the
   URL. Redirect in the proxy, not while rendering: `next dev` validates each route's instant UI
-  and logs an error when a redirect stops the segment from rendering. `/` sends a signed-in person
-  to `/setup/link`.
+  and logs an error when a redirect stops the segment from rendering. `/` sends a signed-out
+  visitor to `/sign-in` (a real 307: `page.tsx` reads the session at the top level with
+  `instant = false`) and shows a signed-in person the home screen (below).
 - **Auth that does not answer the server** (issue 288): `getCurrentUser()` waits `AUTH_TIMEOUT_MS`
   for `getUser()`. When it runs out nothing says the session was revoked, and the proxy has already
   verified the request's JWT, so the screen renders for the user that JWT names instead of bouncing
@@ -1356,6 +1359,22 @@ the local stack: `uv run python -m scripts.e2e_stack up` with your own `E2E_*` p
 `NEXT_PUBLIC_FEATURES=sankey` pointing at it, `next start` on `E2E_PORT`, import a synthetic CSV
 for transactions when the stack has no Plaid keys, then run the config with `E2E_WEB_URL` and
 `E2E_API_URL` set to the stack.
+
+## Home
+
+`/` for a signed-in person is `HomeScreen` (`components/screens/home`, issue 261), under the app
+header with the account menu and no side nav, like the not-found page. It shows a neutral
+loading card (`aria-busy`) while `useSetupReads()` (the side nav's reads, `hooks/setup.ts`, with
+a `status` of pending, error or success) and `useCheckIns()` load, then `router.replace`s to
+`homeRoute(state)` (`lib/home.ts`, pure): with the Decisions step done (every live calculator
+saved and needing no review, `setupProgress().decisions`), the newest open check-in whose
+findings are not all handled, else `/plan`; otherwise the first unfinished step in the nav's
+order (Link, Confirm, Spending, then the first live decision step not done). A failed read is no
+basis for a guess: it goes to `/setup/link`, where home always went, and that screen says what
+failed. The wordmark and the not-found page's way back both link to `/`, never to a fixed step.
+In Playwright, where `/` lands depends on the e2e user's data, so `signIn` and the root tests
+wait for `SIGNED_IN_SCREEN` (`support/auth.ts`); a new user (alpha, persons-day,
+schedule-change) still lands on `/setup/link`.
 
 ## Feature flags
 
