@@ -252,16 +252,14 @@ the runner asks for before `run`, so the suite never fails inside.
   kind and key) and `fields_exact` (severity and the labeled payload fields).
 - `baseline.json`: the committed baseline every run is compared with. One entry
   per suite: `metrics` (name to value) and, for an LLM suite, `prompts`, the
-  gateway prompt versions the entry was measured on (`{"categorize": "v4"}`),
-  which the suite declares in `Suite.prompts` from the gateway's constants.
-  Free suites record no prompts. `--update-baseline` writes both (spec 003 rule
-  29a). As of November 29 the `categorization`, `explain` and `explain-w4`
-  entries name `categorize/v4` and `explain/v5`, which no live run has measured
-  (the nightly has no `ANTHROPIC_API_KEY`, issue #145): their numbers were
-  measured on `categorize/v3` and `explain/v4` (the suite notes above), so the
-  version record there says what the next live run must produce, not what was
-  measured. The first `make eval-llm` with a key records the real numbers at
-  those versions with `--update-baseline`.
+  gateway prompt versions the entry was measured on. The suite declares the
+  versions it runs now in `Suite.prompts` from the gateway's constants. Free
+  suites record no prompts. `--update-baseline` writes both (spec 003 rule
+  29a). The `categorization`, `explain` and `explain-w4` entries still name
+  `categorize/v3` and `explain/v4`, which produced their numbers. No live run
+  has measured `categorize/v4` or `explain/v5` yet (the nightly has no
+  `ANTHROPIC_API_KEY`, issue #145), so the next live run fails the prompt
+  mismatch until its real numbers are recorded with `--update-baseline`.
 - `nightly.py` and `.github/workflows/nightly.yml`: every day at 09:17 UTC
   (and on `workflow_dispatch`) the workflow runs `--suite all` when the
   `ANTHROPIC_API_KEY` secret is set, else `--suite free` with a notice, capped

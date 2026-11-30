@@ -503,6 +503,31 @@ def test_the_committed_baseline_records_each_llm_suites_prompts() -> None:
             assert "prompts" not in baseline[suite.name], suite.name
 
 
+def test_unmeasured_prompt_versions_do_not_claim_the_old_baseline() -> None:
+    """The recorded versions are the ones that produced the numbers, even when
+    the suite has moved on; a live run must fail until it remeasures them."""
+    baseline = json.loads(run.DEFAULT_BASELINE.read_text())
+    measured = {
+        "categorization": ("categorize", "v3"),
+        "explain": ("explain", "v4"),
+        "explain-w4": ("explain", "v4"),
+    }
+    for suite_name, (prompt, version) in measured.items():
+        entry = run.BaselineEntry.from_json(baseline[suite_name])
+        assert entry.prompts[prompt] == version
+        result = SuiteResult(
+            metrics=entry.metrics,
+            cases=1,
+            cost_cents=0,
+        )
+        assert any(
+            f"{prompt}: baseline measured {version}" in finding
+            for finding in run.regressions(
+                run.SUITES[suite_name], result, entry, run.tolerances(result, llm=True)
+            )
+        )
+
+
 def test_the_committed_baseline_meets_every_floor() -> None:
     """Every floor names a registered suite, and the committed numbers clear
     them, so a run at its baseline is never under a floor."""
