@@ -1,6 +1,7 @@
 """The scheduler tick deletes unconfirmed uploads after 7 days, with the
 proposal read from them, and old rate-limit counters (spec 004 rule 21), and
-plan PDFs after 7 days (spec 016 rule 15), at a frozen time."""
+plan PDFs after 7 days (spec 016 rule 15), and finished jobs after 30 days
+(spec 001 rule 30), at a frozen time."""
 
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from app.db import user_session_for
-from db.enums import JobKind
+from checkin.engine import checkin_key
+from db.enums import JobKind, JobStatus
 from export import store as export_store
 from jobs import scheduler
 from tests.conftest import FixtureUser
@@ -159,3 +161,142 @@ def test_tick_deletes_week_old_exports(
 
     kept = db_connection.execute(text("SELECT job_id FROM plan_exports")).scalars().all()
     assert kept == [jobs["six_days"]]
+
+
+def finished_job(
+    connection: Connection,
+    user: FixtureUser,
+    age: dt.timedelta,
+    *,
+    kind: JobKind = JobKind.SYNC_INCREMENTAL,
+    status: JobStatus = JobStatus.SUCCEEDED,
+    key: str | None = None,
+    now: dt.datetime = NOW,
+) -> uuid.UUID:
+    """A job of the user that finished ``age`` before ``now`` (the clock the tick runs at)."""
+    job = make_job(connection, user.id, kind=kind)
+    connection.execute(
+        text(
+            "UPDATE jobs SET status = :status, finished_at = :finished_at, idempotency_key = :key"
+            " WHERE id = :id"
+        ),
+        {"id": job, "status": status.value, "finished_at": now - age, "key": key},
+    )
+    return job
+
+
+def job_exists(connection: Connection, job_id: uuid.UUID) -> bool:
+    return bool(
+        connection.execute(
+            text("SELECT EXISTS (SELECT 1 FROM jobs WHERE id = :id)"), {"id": job_id}
+        ).scalar_one()
+    )
+
+
+def test_tick_prunes_month_old_finished_jobs(
+    db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Spec 001 rule 30, example 13: succeeded and dead jobs go 30 days after they finish."""
+    old_sync = finished_job(db_connection, user_a, 31 * DAY)
+    old_dead = finished_job(
+        db_connection, user_b, 31 * DAY, kind=JobKind.CATEGORIZE_RUN, status=JobStatus.DEAD
+    )
+    recent = finished_job(db_connection, user_a, 29 * DAY)
+
+    result = scheduler.tick(bind=db_connection, now=NOW)
+
+    assert result["pruned_jobs"] == 2
+    assert not job_exists(db_connection, old_sync)
+    assert not job_exists(db_connection, old_dead)
+    assert job_exists(db_connection, recent)
+    assert scheduler.tick(bind=db_connection, now=NOW)["pruned_jobs"] == 0
+
+
+def test_tick_keeps_the_current_months_check_in_job(
+    db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Spec 001 rule 30, example 14: the month's keyed check-in job dedupes the
+    monthly enqueue (spec 015 rule 14), so it outlives the 30 days."""
+    this_month = finished_job(
+        db_connection,
+        user_a,
+        31 * DAY,
+        kind=JobKind.CHECKIN_MONTHLY,
+        key=checkin_key(dt.date(2026, 11, 1)),
+    )
+    last_month = finished_job(
+        db_connection,
+        user_a,
+        31 * DAY,
+        kind=JobKind.CHECKIN_MONTHLY,
+        key=checkin_key(dt.date(2026, 10, 1)),
+    )
+    unkeyed = finished_job(db_connection, user_b, 31 * DAY, kind=JobKind.CHECKIN_MONTHLY)
+
+    assert scheduler.tick(bind=db_connection, now=NOW)["pruned_jobs"] == 2
+
+    assert job_exists(db_connection, this_month)
+    assert not job_exists(db_connection, last_month)
+    assert not job_exists(db_connection, unkeyed)
+
+
+def test_tick_keeps_a_check_in_job_whose_month_is_still_current_somewhere(
+    db_connection: Connection, user_a: FixtureUser
+) -> None:
+    """Spec 001 rule 30, example 15: at 06:00 UTC on November 1 a person at
+    UTC-12 is still in October, and October's job is 31 hours past 30 days."""
+    first_of_november = dt.datetime(2026, 11, 1, 6, 0, tzinfo=dt.UTC)
+    october = finished_job(
+        db_connection,
+        user_a,
+        31 * DAY + dt.timedelta(hours=1),
+        kind=JobKind.CHECKIN_MONTHLY,
+        key=checkin_key(dt.date(2026, 10, 1)),
+        now=first_of_november,
+    )
+
+    assert scheduler.tick(bind=db_connection, now=first_of_november)["pruned_jobs"] == 0
+    assert job_exists(db_connection, october)
+
+
+def test_tick_keeps_jobs_an_export_still_points_at(
+    db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Spec 001 rule 30 and spec 016 rule 15, example 16: an export within its 7
+    days keeps its job (the row cascades with it); an expired export goes with
+    its job in the same tick."""
+    kept = finished_job(db_connection, user_a, 31 * DAY, kind=JobKind.PLAN_EXPORT)
+    expired = finished_job(db_connection, user_b, 31 * DAY, kind=JobKind.PLAN_EXPORT)
+    for user, job, age in ((user_a, kept, 6 * DAY), (user_b, expired, 8 * DAY)):
+        with user_session_for(user.id, bind=db_connection) as session:
+            export_store.put(
+                session, job_id=job, user_id=user.id, data=b"%PDF-1.7", created_at=NOW - age
+            )
+
+    assert scheduler.tick(bind=db_connection, now=NOW)["pruned_jobs"] == 1
+
+    assert job_exists(db_connection, kept)
+    assert not job_exists(db_connection, expired)
+    exports = db_connection.execute(text("SELECT job_id FROM plan_exports")).scalars().all()
+    assert exports == [kept]
+
+
+def test_pruning_a_job_keeps_its_llm_calls(db_connection: Connection, user_a: FixtureUser) -> None:
+    """Spec 001 rules 27 and 30, example 17: the cost ledger outlives the job."""
+    job = finished_job(db_connection, user_a, 31 * DAY, kind=JobKind.CATEGORIZE_RUN)
+    db_connection.execute(
+        text(
+            "INSERT INTO llm_calls (user_id, purpose, model, prompt_version, cost_microcents,"
+            " latency_ms, status, job_id)"
+            " VALUES (:user, 'categorize', 'claude-haiku-5-5', 'categorize/v4', 100, 1, 'ok', :job)"
+        ),
+        {"user": user_a.id, "job": job},
+    )
+
+    assert scheduler.tick(bind=db_connection, now=NOW)["pruned_jobs"] == 1
+
+    assert not job_exists(db_connection, job)
+    calls = db_connection.execute(
+        text("SELECT job_id FROM llm_calls WHERE user_id = :user"), {"user": user_a.id}
+    ).all()
+    assert calls == [(None,)]

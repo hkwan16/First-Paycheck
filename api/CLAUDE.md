@@ -316,7 +316,11 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   (7 days): the blob goes and, in the same statement, `proposal` and
   `review_draft` (issue 322), so an expired document keeps nothing the model
   read, as a replaced one does. The tick also prunes `rate_limit_counters`
-  (`app/ratelimit.py`).
+  (`app/ratelimit.py`) and, with `scheduler.prune_finished_jobs(connection, now)`,
+  `succeeded` and `dead` jobs 30 days after `finished_at` (spec 001 rule 30,
+  result `pruned_jobs`), keeping the current month's keyed `checkin.monthly`
+  job in any zone and any job a `plan_exports` row still points at;
+  `llm_calls.job_id` goes null.
 - **Everything the model reads is redacted first** (`ingest/pipeline.py`):
   text-layer pages through `redact_text`, other pages as images through OCR and
   `redact_image` (black boxes), pages under OCR mean confidence 60 withheld.
@@ -931,7 +935,9 @@ table `plan_exports` (`enable_rls`, SELECT and INSERT only).
 - **Worker only.** `app/` never imports `export.html`, `export.pdf`, `jinja2`
   or `weasyprint`, and `import app.main` loads none of them
   (`tests/unit/test_boundaries.py`). `export/store.py` is the only module that
-  touches `plan_exports`; `expire_old` runs in the scheduler tick (7 days).
+  touches `plan_exports`; `expire_old` runs in the scheduler tick (7 days),
+  before the tick prunes finished jobs, whose DELETE keeps a job with an export
+  through the store's `still_exported(job_id)` condition (the FK cascades).
 - **Look.** Page 1 is the plan, page 2 starts with the calendar and "Why, with
   sources" (citation URLs printed in full). Ledger ink on white, hairlines, no
   fills or images, US Letter, `DejaVu Sans` first (the image installs
