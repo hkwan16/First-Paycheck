@@ -32,6 +32,7 @@ from evals.gen.transactions import DEFAULT_CSV, Row, read_csv
 from evals.suites.base import Budget, Suite, SuiteResult
 from evals.suites.live import live_gateway
 from llm.gateway import (
+    CATEGORIZE_PROMPT,
     CategorizeItem,
     LLMError,
     LLMRefused,
@@ -156,4 +157,4 @@ def run(budget: Budget) -> SuiteResult:
     return replace(result, cost_cents=live.spent_cents)
 
 
-SUITE = Suite(name="categorization", llm=True, run=run)
+SUITE = Suite(name="categorization", llm=True, run=run, prompts=dict([CATEGORIZE_PROMPT]))

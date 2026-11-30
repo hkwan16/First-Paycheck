@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from jobs.errors import RetryLater
+from jobs.errors import PermanentFailure, RetryLater, UnknownJobKind
 from jobs.queue import MAX_ATTEMPTS, backoff_seconds, error_text, retry_delay
 
 
@@ -29,6 +29,14 @@ def test_error_text_names_the_type_and_is_truncated() -> None:
     long = error_text(RuntimeError("x" * 2000))
     assert len(long) == 500
     assert long.startswith("RuntimeError: xxx")
+
+
+def test_an_unknown_kind_is_a_permanent_failure() -> None:
+    # The worker dies the job at once (spec 002 rule 34); the type still names the cause.
+    assert issubclass(UnknownJobKind, PermanentFailure)
+    assert error_text(UnknownJobKind("no handler for job kind x")) == (
+        "UnknownJobKind: no handler for job kind x"
+    )
 
 
 @pytest.mark.parametrize("after", [-1, 86_401])

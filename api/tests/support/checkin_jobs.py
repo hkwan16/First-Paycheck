@@ -30,7 +30,8 @@ def run_all(connection: Connection, now: dt.datetime = NOW) -> None:
 
 def job_row(connection: Connection, job_id: uuid.UUID) -> Row:
     row = connection.execute(
-        text("SELECT status::text, result, last_error FROM jobs WHERE id = :id"), {"id": job_id}
+        text("SELECT status::text, result, last_error, attempts FROM jobs WHERE id = :id"),
+        {"id": job_id},
     ).one()
     return dict(row._mapping)
 

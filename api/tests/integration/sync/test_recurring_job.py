@@ -85,9 +85,9 @@ def rows(connection: Connection, user: FixtureUser) -> list[dict[str, Any]]:
 
 
 def run_queued(connection: Connection, today: dt.date) -> dict[str, Any]:
-    clock: Callable[[], dt.datetime] = lambda: dt.datetime.combine(  # noqa: E731
-        today, dt.time(12), tzinfo=dt.UTC
-    )
+    def clock() -> dt.datetime:
+        return dt.datetime.combine(today, dt.time(12), tzinfo=dt.UTC)
+
     worker = Worker(
         handlers=default_handlers(),
         services=Services(clock=clock),
