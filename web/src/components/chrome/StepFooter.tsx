@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { ArrowRightIcon } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
-import { requestLandAtTop } from '@/lib/land-at-top';
+import { STEP_LINK } from '@/lib/land-at-top';
 
 export interface StepFooterProps {
   back?: { href: Route; label?: string };
@@ -31,8 +31,9 @@ export function StepFooter({ back, next, status }: StepFooterProps) {
     </>
   );
 
-  // A step change lands at the top of the next page (lib/land-at-top.ts, issue 172).
-  const step = { scroll: false, onNavigate: requestLandAtTop } as const;
+  // A step change lands at the top of the next page, focus on its title
+  // (lib/land-at-top.ts, issues 172 and 329).
+  const step = STEP_LINK;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

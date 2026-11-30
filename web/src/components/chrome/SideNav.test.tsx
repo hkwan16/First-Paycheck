@@ -1,8 +1,24 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { toneSoft } from '@/lib/design/tone';
+import { requestLandAtTop } from '@/lib/land-at-top';
 import { checkInRoute, confirmRoute, whyRoute } from '@/lib/routes';
 import { navKeyForPath, SideNav } from './SideNav';
+
+// What each Next link was given, besides what it renders.
+const given = vi.hoisted(() => [] as { href: unknown; scroll: unknown; onNavigate: unknown }[]);
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    scroll,
+    onNavigate,
+    ...rest
+  }: ComponentProps<'a'> & { scroll?: boolean; onNavigate?: () => void }) => {
+    given.push({ href, scroll, onNavigate });
+    return <a href={href} {...rest} />;
+  },
+}));
 
 describe('SideNav', () => {
   it('groups the setup steps and the plan screens', () => {
@@ -145,6 +161,21 @@ describe('SideNav decision steps (spec 018)', () => {
       ['W-4', '/setup/decisions/w4'],
     ]);
     for (const link of links) expect(link).toHaveClass('min-h-11');
+  });
+
+  it('opens a step at the top with focus on its title, as the footer does (issue 329)', () => {
+    given.length = 0;
+    render(<SideNav calculators={ALL} />);
+    const isStep = ({ href }: { href: unknown }) => String(href).startsWith('/setup/decisions/');
+    // Decisions itself and its four steps; every other link keeps Next's own scrolling.
+    expect(given.filter(isStep)).toHaveLength(5);
+    for (const link of given) {
+      expect(link).toEqual(
+        isStep(link)
+          ? { href: link.href, scroll: false, onNavigate: requestLandAtTop }
+          : { href: link.href, scroll: undefined, onNavigate: undefined },
+      );
+    }
   });
 
   it('links Decisions to the first live step', () => {
