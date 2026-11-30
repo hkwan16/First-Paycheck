@@ -1,9 +1,17 @@
 'use client';
 
-import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query';
+import {
+  hashKey,
+  hydrate,
+  QueryClient,
+  QueryClientProvider,
+  type QueryKey,
+  type QueryState,
+} from '@tanstack/react-query';
 import type { Route } from 'next';
 import { useState, type ReactNode } from 'react';
 import { Header } from '@/components/chrome/Header';
+import { LoadStatusNotice } from '@/components/chrome/LoadStatusNotice';
 import { Shell } from '@/components/chrome/Shell';
 import { UserMenu } from '@/components/chrome/UserMenu';
 import { SideNav, type NavKey } from '@/components/chrome/SideNav';
@@ -11,14 +19,18 @@ import { CheckInIndexScreen } from '@/components/screens/check-in/CheckInIndexSc
 import { CheckInScreen } from '@/components/screens/check-in/CheckInScreen';
 import { checkInWindow } from '@/components/screens/check-in/checkin-format';
 import { NET_WORTH_MONTHS } from '@/components/screens/check-in/NetWorthCard';
+import { ConfirmIndexScreen } from '@/components/screens/confirm/ConfirmIndexScreen';
 import { ConfirmScreen } from '@/components/screens/confirm/ConfirmScreen';
 import { DecisionStepScreen } from '@/components/screens/decisions/DecisionStepScreen';
+import { HomeScreen } from '@/components/screens/home/HomeScreen';
 import { LinkScreen } from '@/components/screens/link/LinkScreen';
 import { PlanScreen } from '@/components/screens/plan/PlanScreen';
 import { SpendingScreen } from '@/components/screens/spending/SpendingScreen';
 import { WhyIndexScreen } from '@/components/screens/why/WhyIndexScreen';
 import { WhyScreen } from '@/components/screens/why/WhyScreen';
+import { NoApiAnswer } from '@/lib/api/answer-middleware';
 import { $api } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/errors';
 import { periodFilters } from '@/lib/api/hooks';
 import { queryKeys } from '@/lib/api/keys';
 import type { CheckInDetail, Decision } from '@/lib/api/types';
@@ -39,6 +51,8 @@ import {
   novemberCalendar,
   novemberCheckIn,
   octoberCheckIn,
+  overdueNovemberCalendar,
+  overdueNovemberCheckIn,
   sampleHoldings,
   sampleNetWorth,
   summaryOf,
@@ -52,10 +66,12 @@ import {
   sampleExplanation,
   sampleFallbackExplanation,
   sampleK401,
+  sampleK401Inputs,
   sampleProfile,
 } from '@/test/fixtures/decisions';
 import {
   BENEFITS_DOC_ID,
+  confirmedDocument,
   manualEntryProposal,
   PAY_STUB_DOC_ID,
   sampleBenefitsDocument,
@@ -88,11 +104,16 @@ import { sampleW4Decision, sampleW4Event, W4_DECISION_ID } from '@/test/fixtures
  * (src/test/fixtures/sample.ts) with no API. The data is seeded into a
  * private QueryClient that never refetches, so the page is deterministic for
  * the Playwright visual baselines and the side-by-side check against the
- * mockup. Development only: the /dev/screens pages are 404 in production.
+ * mockup. A read can also be seeded as failed (`seed.failed`: the API's
+ * refusal, or no answer) or as still waiting (`seed.waiting`), for the states
+ * the hardening work added (issue 286). Development only: the /dev/screens
+ * pages are 404 in production.
  */
 
 export type SampleScreenName =
+  | 'home'
   | 'link'
+  | 'link-documents'
   | 'confirm'
   | 'confirm-manual'
   | 'confirm-unread'
@@ -100,10 +121,14 @@ export type SampleScreenName =
   | 'confirm-extracting'
   | 'confirm-failed'
   | 'confirm-confirmed'
+  | 'confirm-index'
+  | 'confirm-index-empty'
   | 'account'
   | 'spending'
+  | 'spending-load-more-failed'
   | 'decisions-emergency-fund'
   | 'decisions-401k'
+  | 'decisions-401k-refused'
   | 'decisions-health-plan'
   | 'decisions-w4'
   | 'decisions-after-alpha'
@@ -113,11 +138,16 @@ export type SampleScreenName =
   | 'why-emergency-fund'
   | 'why-index'
   | 'why-replaced'
+  | 'why-not-loaded'
   | 'check-in'
   | 'check-in-complete'
+  | 'check-in-overdue'
   | 'check-in-index'
   | 'plan'
-  | 'plan-empty';
+  | 'plan-empty'
+  | 'plan-waking'
+  | 'plan-unanswered'
+  | 'plan-refresh-failed';
 
 /** The manual-entry variant's document: the same stub, which the AI declined to read. */
 const MANUAL_DOC_ID = '4d000000-0000-4000-8000-0000000000aa';
@@ -127,10 +157,58 @@ const UNREAD_DOC_ID = '4d000000-0000-4000-8000-0000000000ae';
 const EXTRACTING_DOC_ID = '4d000000-0000-4000-8000-0000000000ab';
 const FAILED_DOC_ID = '4d000000-0000-4000-8000-0000000000ac';
 const CONFIRMED_DOC_ID = '4d000000-0000-4000-8000-0000000000ad';
+/** A pay stub upload that could not be opened, and two copies a newer confirm superseded (issue 316). */
+const BROKEN_DOC_ID = '4d000000-0000-4000-8000-0000000000b0';
+const OLDER_DOC_ID = '4d000000-0000-4000-8000-0000000000b1';
+const OLDEST_DOC_ID = '4d000000-0000-4000-8000-0000000000b2';
 
 const SEEDED_AT = Date.parse(SAMPLE_NOW);
 
-type Seed = (queryKey: QueryKey, data: unknown) => void;
+/** The API's 500, as `api/app/errors.py` writes it. */
+const INTERNAL_ERROR = {
+  error: {
+    code: 'internal_error',
+    message: 'Something went wrong on our side. Try again in a moment.',
+  },
+};
+
+/** The API's refusal of a pay stub dated a year it has no tables for (issue 324). */
+const NO_TABLES_FOR_2027 = {
+  error: {
+    code: 'validation_error',
+    message:
+      'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+  },
+};
+
+/** The next page's cursor in a transactions read that has one (issue 326). */
+const NEXT_PAGE_CURSOR = 'eyJvZmZzZXQiOjUwfQ';
+
+interface Seed {
+  /** A read that answered: `GET` data under its key. */
+  (queryKey: QueryKey, data: unknown): void;
+  /**
+   * A read that failed, as TanStack keeps it: the error the hook's queryFn
+   * threw (the API's body from `$api.useQuery`, an `ApiError` from `unwrap`,
+   * a `NoApiAnswer` when the API never answered), with the data it still
+   * holds from before, if any, and what the fetch was (a next page). The
+   * read stays enabled, so the chrome counts it as on screen, and nothing
+   * reads it again on mount: the page shows the failure, and Try again is the
+   * person's.
+   */
+  failed: (
+    queryKey: QueryKey,
+    error: unknown,
+    data?: unknown,
+    fetchMeta?: QueryState['fetchMeta'],
+  ) => void;
+  /**
+   * A first read the API has not answered yet: its fetch is in flight and
+   * never settles, as while the API wakes from sleep (issue 312). The hook's
+   * own read on mount joins it, so nothing goes on the network.
+   */
+  waiting: (queryKey: QueryKey) => void;
+}
 
 /** `GET /decisions` with each decision as its calculator's only version. */
 const decisionList = (decisions: readonly Decision[]) => ({
@@ -207,6 +285,34 @@ function seedCheckIns(seed: Seed, november: CheckInDetail) {
   seed(queryKeys.holdings(), sampleHoldings());
 }
 
+/** Issues 260 and 315: two dates passed, one marked done; the open one is overdue. */
+function seedOverdueCheckIn(seed: Seed) {
+  seedCheckIns(seed, overdueNovemberCheckIn());
+  const { queryKey } = $api.queryOptions('get', '/calendar', {
+    params: { query: checkInWindow(NOVEMBER_PERIOD) },
+  });
+  seed(queryKey, overdueNovemberCalendar());
+}
+
+/**
+ * Issue 324: a January 2027 pay stub confirmed after the 401(k) decision was
+ * saved from the October 2026 one. The card works its inputs out from the new
+ * stub, and the calculator refuses the year it has no tables for.
+ */
+function seedRefusedCalc(seed: Seed) {
+  seedDecided(seed);
+  seed(queryKeys.payStubs(), [
+    samplePayStub({
+      tax_year: 2027,
+      pay_date: '2027-01-15',
+      period_start: '2027-01-01',
+      period_end: '2027-01-15',
+    }),
+  ]);
+  const inputs = { ...sampleK401Inputs(4), tax_year: 2027, age: 31 };
+  seed.failed(queryKeys.calc('/calc/401k-match', inputs), new ApiError(422, NO_TABLES_FOR_2027));
+}
+
 const CHECK_IN_HREFS = { checkIn: checkInRoute(NOVEMBER_ID) };
 
 const ALPHA: readonly CalculatorId[] = ['401k_match'];
@@ -230,6 +336,8 @@ const SCREENS: Record<
   {
     nav: NavKey;
     render: () => ReactNode;
+    /** The frame `/` renders (`app/page.tsx`): the header with the account menu, no side nav. */
+    frame?: 'home';
     /** The header's account menu (UserMenu) in place of the person's name chip. */
     accountMenu?: boolean;
     seed?: (seed: Seed) => void;
@@ -241,7 +349,39 @@ const SCREENS: Record<
     calculators?: readonly CalculatorId[];
   }
 > = {
+  // Issue 313: the home screen while its reads load (the setup reads and the
+  // check-ins; here they never answer, so the card stays).
+  home: { nav: 'link', frame: 'home', accountMenu: true, render: () => <HomeScreen /> },
   link: { nav: 'link', render: () => <LinkScreen showSandboxLink={false} /> },
+  // Issue 316: a failed upload with Remove, and the copies a newer confirm
+  // superseded folded under "Show 2 earlier copies".
+  'link-documents': {
+    nav: 'link',
+    render: () => <LinkScreen showSandboxLink={false} />,
+    seed: (seed) =>
+      seed(queryKeys.documents(), [
+        sampleDocument({
+          id: BROKEN_DOC_ID,
+          status: 'failed',
+          status_reason: 'unreadable_file',
+          page_count: null,
+          redaction_count: 0,
+          uploaded_at: '2026-10-17T15:59:00Z',
+        }),
+        confirmedDocument(),
+        sampleBenefitsDocument,
+        confirmedDocument({
+          id: OLDER_DOC_ID,
+          superseded: true,
+          uploaded_at: '2026-10-17T15:55:00Z',
+        }),
+        confirmedDocument({
+          id: OLDEST_DOC_ID,
+          superseded: true,
+          uploaded_at: '2026-10-17T15:50:00Z',
+        }),
+      ]),
+  },
   // The Link screen with the header's account menu, for the account deletion flow.
   account: {
     nav: 'link',
@@ -264,15 +404,68 @@ const SCREENS: Record<
     nav: 'confirm',
     render: () => <ConfirmScreen documentId={CONFIRMED_DOC_ID} />,
   },
+  // /setup/confirm with nothing left to review (issue 263): every document
+  // confirmed, so the step shows the stub the plan uses.
+  'confirm-index': {
+    nav: 'confirm',
+    render: () => <ConfirmIndexScreen />,
+    seed: (seed) => {
+      seed(queryKeys.documents(), [
+        confirmedDocument(),
+        confirmedDocument({
+          ...sampleBenefitsDocument,
+          status: 'confirmed',
+          employer_name: null,
+          pay_date: null,
+          plan_names: ['Bronze HSA', 'Gold PPO', 'Saver HDHP'],
+        }),
+      ]);
+      seed(queryKeys.payStubs(), [samplePayStub()]);
+    },
+  },
+  // /setup/confirm before any document: where to add one.
+  'confirm-index-empty': {
+    nav: 'confirm',
+    render: () => <ConfirmIndexScreen />,
+    seed: (seed) => {
+      seed(queryKeys.documents(), []);
+      seed(queryKeys.payStubs(), []);
+    },
+  },
   spending: {
     nav: 'spending',
     render: () => <SpendingScreen showSankey initialPeriod={SAMPLE_PERIOD} />,
     // The picker counts its months from the profile's today (spec 019 rule 6).
     seed: (seed) => seed(queryKeys.profile(), sampleProfile),
   },
+  // Issue 326: the list's first page is on screen and the next one failed to
+  // load; the rows stay and the error sits under them with its own Try again.
+  'spending-load-more-failed': {
+    nav: 'spending',
+    render: () => <SpendingScreen showSankey initialPeriod={SAMPLE_PERIOD} />,
+    seed: (seed) => {
+      seed(queryKeys.profile(), sampleProfile);
+      seed.failed(
+        queryKeys.transactionPages(periodFilters(SAMPLE_PERIOD)),
+        new ApiError(500, INTERNAL_ERROR),
+        {
+          pages: [{ items: [...sampleTransactions], next_cursor: NEXT_PAGE_CURSOR }],
+          pageParams: [null],
+        },
+        { fetchMore: { direction: 'forward' } },
+      );
+    },
+  },
   // Every calculator live and saved: one sample per step.
   'decisions-emergency-fund': decisionStep('emergency_fund'),
   'decisions-401k': decisionStep('401k_match'),
+  // Issue 324: the calculator refuses a pay stub dated a year it has no tables for.
+  'decisions-401k-refused': {
+    nav: '401k_match',
+    render: () => <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+    seed: seedRefusedCalc,
+    done: { '401k_match': true, decisions: true },
+  },
   'decisions-health-plan': decisionStep('health_plan'),
   'decisions-w4': decisionStep('w4'),
   // The alpha (calculators=401k_match) with its 401(k) saved: a step that is off.
@@ -371,10 +564,27 @@ const SCREENS: Record<
       seed(queryKeys.explanation(DECISION_V1_ID), sampleExplanation());
     },
   },
+  // Issue 327: the decision could not be read (the API's 500), said with Try again.
+  'why-not-loaded': {
+    nav: 'why',
+    render: () => <WhyScreen decisionId={DECISION_V1_ID} />,
+    seed: (seed) => {
+      seedDecided(seed);
+      seed.failed(queryKeys.decision(DECISION_V1_ID), INTERNAL_ERROR);
+    },
+  },
   'check-in': {
     nav: 'checkIn',
     render: () => <CheckInScreen checkInId={NOVEMBER_ID} />,
     seed: (seed) => seedCheckIns(seed, novemberCheckIn()),
+    hrefs: CHECK_IN_HREFS,
+  },
+  // Issues 260 and 315: an Overdue card apart from Coming up, and a handled
+  // date finding worded by what the person did.
+  'check-in-overdue': {
+    nav: 'checkIn',
+    render: () => <CheckInScreen checkInId={NOVEMBER_ID} />,
+    seed: seedOverdueCheckIn,
     hrefs: CHECK_IN_HREFS,
   },
   'check-in-complete': {
@@ -399,6 +609,26 @@ const SCREENS: Record<
     nav: 'plan',
     render: () => <PlanScreen />,
     seed: (seed) => seed(queryKeys.plan(), emptyPlan()),
+  },
+  // Issue 312: the API is waking from sleep, so the plan's first read has not
+  // answered; after SLOW_LOAD_MS the chrome says so above the skeletons.
+  'plan-waking': {
+    nav: 'plan',
+    render: () => <PlanScreen />,
+    seed: (seed) => seed.waiting(queryKeys.plan()),
+  },
+  // Issue 312: the first read came back as the host's 502 page, not the API's
+  // answer; the chrome offers Try again and the plan shows its own fallback.
+  'plan-unanswered': {
+    nav: 'plan',
+    render: () => <PlanScreen />,
+    seed: (seed) => seed.failed(queryKeys.plan(), new NoApiAnswer(502)),
+  },
+  // Issue 325: a refresh of the plan failed; what loaded before stays, under a notice.
+  'plan-refresh-failed': {
+    nav: 'plan',
+    render: () => <PlanScreen />,
+    seed: (seed) => seed.failed(queryKeys.plan(), INTERNAL_ERROR, samplePlan()),
   },
 };
 
@@ -425,8 +655,65 @@ export function seededClient(screen: SampleScreenName = 'link') {
       mutations: { retry: 0 },
     },
   });
-  const seed: Seed = (queryKey, data) =>
-    client.setQueryData(queryKey, data, { updatedAt: SEEDED_AT });
+  const seed: Seed = Object.assign(
+    (queryKey: QueryKey, data: unknown) =>
+      client.setQueryData(queryKey, data, { updatedAt: SEEDED_AT }),
+    {
+      failed: (
+        queryKey: QueryKey,
+        error: unknown,
+        data?: unknown,
+        fetchMeta: QueryState['fetchMeta'] = null,
+      ) => {
+        // Enabled, so the read counts as on screen (the chrome's Try again, the
+        // card's state); never read again on mount, focus or reconnect, since
+        // the sample has no API to answer.
+        client.setQueryDefaults(queryKey, {
+          enabled: true,
+          retryOnMount: false,
+          refetchOnWindowFocus: false,
+          refetchOnReconnect: false,
+        });
+        // A seed of the same read answered (the shared seeds below) would keep
+        // its data over this older failure: the failure takes its place.
+        client.removeQueries({ queryKey, exact: true });
+        // TanStack types a query's error as Error; `$api.useQuery` throws the
+        // API's body, which the screens read through `apiErrorMessage`.
+        const thrown = error as Error;
+        const state: QueryState = {
+          data,
+          dataUpdateCount: data === undefined ? 0 : 1,
+          dataUpdatedAt: data === undefined ? 0 : SEEDED_AT,
+          error: thrown,
+          errorUpdateCount: 1,
+          errorUpdatedAt: SEEDED_AT,
+          fetchFailureCount: 1,
+          fetchFailureReason: thrown,
+          fetchMeta,
+          isInvalidated: false,
+          status: 'error',
+          fetchStatus: 'idle',
+        };
+        hydrate(client, {
+          mutations: [],
+          queries: [
+            {
+              queryKey,
+              queryHash: hashKey(queryKey),
+              state,
+              dehydratedAt: SEEDED_AT,
+              ...(fetchMeta?.fetchMore ? { queryType: 'infinite' } : {}),
+            },
+          ],
+        });
+      },
+      waiting: (queryKey: QueryKey) => {
+        client.setQueryDefaults(queryKey, { enabled: true });
+        // The hook's read on mount joins this one, which never settles.
+        void client.prefetchQuery({ queryKey, queryFn: () => new Promise<never>(() => undefined) });
+      },
+    },
+  );
 
   seed(queryKeys.accounts(), [...sampleAccounts]);
   seed(queryKeys.documents(), [sampleDocument(), sampleBenefitsDocument]);
@@ -477,20 +764,31 @@ export function seededClient(screen: SampleScreenName = 'link') {
 
 export function SampleScreen({ screen }: { screen: SampleScreenName }) {
   const [client] = useState(() => seededClient(screen));
-  const { nav, render, hrefs, done, calculators, accountMenu = false } = SCREENS[screen];
+  const { nav, render, frame, hrefs, done, calculators, accountMenu = false } = SCREENS[screen];
   const context = `${SAMPLE_USER.employer} · ${SAMPLE_USER.frequency}`;
+  const header = accountMenu ? (
+    <Header chips={[context]} account={<UserMenu label={SAMPLE_USER.name} />} />
+  ) : (
+    <Header chips={[context, SAMPLE_USER.name]} />
+  );
+  if (frame === 'home') {
+    return (
+      <QueryClientProvider client={client}>
+        <div className="flex min-h-screen flex-col">
+          {header}
+          {render()}
+        </div>
+      </QueryClientProvider>
+    );
+  }
   return (
     <QueryClientProvider client={client}>
       <Shell
-        header={
-          accountMenu ? (
-            <Header chips={[context]} account={<UserMenu label={SAMPLE_USER.name} />} />
-          ) : (
-            <Header chips={[context, SAMPLE_USER.name]} />
-          )
-        }
+        header={header}
         nav={<SideNav current={nav} hrefs={hrefs} done={done} calculators={calculators} />}
       >
+        {/* As the (app) layout places it: the app is waking up, or a load the API never answered (issue 258). */}
+        <LoadStatusNotice />
         {render()}
       </Shell>
     </QueryClientProvider>

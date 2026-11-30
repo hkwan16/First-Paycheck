@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useCheckIns, useSetupReads } from '@/lib/api/hooks';
@@ -17,6 +17,7 @@ import { setupProgress } from '@/lib/setup-progress';
  */
 export function HomeScreen() {
   const router = useRouter();
+  const titleId = useId();
   const setup = useSetupReads();
   const checkIns = useCheckIns();
 
@@ -39,9 +40,13 @@ export function HomeScreen() {
     if (route) router.replace(route);
   }, [route, router]);
 
+  // The page's one heading names what it is doing; the card wears it (issue 286).
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 p-6">
-      <Card aria-label="Opening First Paycheck" aria-busy="true">
+      <Card aria-labelledby={titleId} aria-busy="true">
+        <h1 id={titleId} className="sr-only">
+          Opening First Paycheck
+        </h1>
         <Skeleton className="w-1/2" />
         <Skeleton className="w-2/3" />
       </Card>

@@ -441,6 +441,36 @@ export function completedNovemberCheckIn(): CheckInDetail {
   });
 }
 
+/**
+ * Finder row 7's overdue case for the election check: the 2026-11-15 date
+ * passed the day before the run with nothing settling it (spec 015 rule 24).
+ */
+export const electionOverdueFinding = (): Finding =>
+  finding(10, 'alert', 'overdue_deadline:election_check:2026-11-15', DECISION_V1_ID, {
+    kind: 'overdue_deadline',
+    affects: 'k401_match',
+    calendar_event_id: 'ca000000-0000-4000-8000-000000000032',
+    calendar_kind: 'election_check',
+    title: 'Check that your next pay stub shows your new 401(k) contribution',
+    due_at: '2026-11-15',
+    days_until: -1,
+  });
+
+/**
+ * November with two dates that passed (issues 260 and 315): the W-4 hand-in,
+ * marked done, and the election check, still open. The handled one's event is
+ * settled (spec 015 rule 24), so `overdueNovemberCalendar` lists only the
+ * other as overdue.
+ */
+export function overdueNovemberCheckIn(): CheckInDetail {
+  const findings = [
+    ...novemberFindings(),
+    { ...overdueFinding(), user_action: 'done' as const, user_action_at: HANDLED_AT },
+    electionOverdueFinding(),
+  ];
+  return novemberCheckIn({ findings, finding_count: findings.length, handled_count: 1 });
+}
+
 /** October, completed: two findings, both handled. */
 export function octoberCheckIn(): CheckInDetail {
   const findings: Finding[] = [
@@ -513,6 +543,18 @@ export const novemberCalendar = (): CalendarEvent[] => [
     overdue: false,
   },
 ];
+
+/**
+ * `GET /calendar` for `overdueNovemberCheckIn`: the election check fell due on
+ * 2026-11-15 and is overdue; the W-4 date, marked done, is settled and left
+ * out (spec 015 rule 24); the rest is `novemberCalendar`.
+ */
+export const overdueNovemberCalendar = (): CalendarEvent[] =>
+  novemberCalendar()
+    .map((event) =>
+      event.kind === 'election_check' ? { ...event, due_at: '2026-11-15', overdue: true } : event,
+    )
+    .sort((a, b) => a.due_at.localeCompare(b.due_at));
 
 const balance = (
   account: Omit<AccountBalance, 'balance_as_of' | 'institution_name'> & {
