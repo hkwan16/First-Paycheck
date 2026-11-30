@@ -108,7 +108,7 @@ class DocumentOut(BaseModel):
     replaced_by_id: uuid.UUID | None
     # POST /docs/{id}/extract would read it again: manual entry because the
     # model was unavailable (no model, a spent budget, failed attempts), not
-    # because of the document (spec 004 rule 33).
+    # because of the document, or a reading whose job died (spec 004 rule 33).
     can_read_again: bool
     # A newer confirm of the same paycheck superseded the stub confirmed from this
     # document (spec 005 rule 22f), so that copy no longer counts.
@@ -202,6 +202,9 @@ class _Confirmations:
 
     stubs: dict[uuid.UUID, PayStub]
     plans: dict[uuid.UUID, list[BenefitsPlan]]
+    # The status of each document's extract job, for can_read_again on one
+    # still extracting (spec 004 rule 33).
+    jobs: dict[uuid.UUID, JobStatus]
     successors: dict[uuid.UUID, uuid.UUID]
     claimed_targets: set[uuid.UUID]
 
@@ -209,6 +212,16 @@ class _Confirmations:
     def of(cls, session: UserSession, documents: Sequence[Document]) -> _Confirmations:
         ids = [document.id for document in documents]
         plans: dict[uuid.UUID, list[BenefitsPlan]] = defaultdict(list)
+        jobs: dict[uuid.UUID, JobStatus] = {}
+        job_ids = [
+            document.extract_job_id
+            for document in documents
+            if document.status is DocumentStatus.EXTRACTING and document.extract_job_id is not None
+        ]
+        if job_ids:
+            jobs = dict(
+                session.execute(select(Job.id, Job.status).where(Job.id.in_(job_ids))).all()
+            )
         if ids:
             for plan in session.scalars(
                 select(BenefitsPlan)
@@ -234,6 +247,7 @@ class _Confirmations:
         return cls(
             stubs=stubs,
             plans=dict(plans),
+            jobs=jobs,
             successors=successors,
             claimed_targets=claimed_targets,
         )
@@ -251,6 +265,8 @@ class _Confirmations:
     def out(self, document: Document) -> DocumentOut:
         stub = self.stubs.get(document.id)
         superseded = stub is not None and stub.superseded_by_id is not None
+        job_id = document.extract_job_id
+        job_status = self.jobs.get(job_id) if job_id is not None else None
         return DocumentOut(
             id=document.id,
             type=document.type,
@@ -262,7 +278,7 @@ class _Confirmations:
             confirmed_at=document.confirmed_at,
             deleted_at=document.deleted_at,
             replaced_by_id=document.replaced_by_id,
-            can_read_again=can_read_again(document),
+            can_read_again=can_read_again(document, job_status=job_status),
             superseded=superseded,
             can_remove=self.removable(document),
             employer_name=stub.employer_name if stub is not None else None,
@@ -275,15 +291,27 @@ def _out_one(session: UserSession, document: Document) -> DocumentOut:
     return _Confirmations.of(session, [document]).out(document)
 
 
-def can_read_again(document: Document) -> bool:
-    """Spec 004 rule 33: manual entry the model's absence caused, on a current document."""
-    return (
-        document.status is DocumentStatus.MANUAL_ENTRY_REQUIRED
-        and document.status_reason in READ_AGAIN_REASONS
-        and document.type in EXTRACTABLE
-        and document.replaced_by_id is None
-        and document.deleted_at is None
-    )
+def can_read_again(document: Document, *, job_status: JobStatus | None = None) -> bool:
+    """Spec 004 rule 33: manual entry the model's absence caused, or a reading
+    whose job is no longer queued or running, on a current document.
+
+    ``job_status`` is the status of the document's extract job; None means it
+    has none (no row, or a job this caller did not look up because the document
+    is not extracting).
+    """
+    if (
+        document.type not in EXTRACTABLE
+        or document.replaced_by_id is not None
+        or document.deleted_at is not None
+    ):
+        return False
+    if document.status is DocumentStatus.MANUAL_ENTRY_REQUIRED:
+        return document.status_reason in READ_AGAIN_REASONS
+    if document.status is DocumentStatus.EXTRACTING:
+        # The job died (issue 330) or its row is gone: nothing will write an
+        # outcome, so a new reading is the way forward (spec 005 rule 9 queues it).
+        return job_status not in ACTIVE_JOB
+    return False
 
 
 def can_remove(
