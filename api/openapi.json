@@ -2949,6 +2949,18 @@
             "title": "Git Sha",
             "type": "string"
           },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tick At"
+          },
           "plaid": {
             "$ref": "#/components/schemas/PlaidHealth"
           },
@@ -2971,6 +2983,7 @@
           "git_sha",
           "alembic_revision",
           "worker",
+          "last_tick_at",
           "plaid"
         ],
         "title": "Health",
@@ -9136,7 +9149,7 @@
     },
     "/health": {
       "get": {
-        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last 5 minutes and whether Plaid is configured\n(setting names only). No auth.",
+        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last three minutes and when its scheduler last\nticked, and whether Plaid is configured (setting names only). No auth.",
         "operationId": "health",
         "responses": {
           "200": {

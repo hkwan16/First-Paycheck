@@ -355,6 +355,14 @@ def upload_document(
     ] = None,
 ) -> DocumentCreated:
     """Store an uploaded document for extraction, retiring the one it replaces."""
+    if document_type not in EXTRACTABLE:
+        # Spec 004 rule 2a (issue 310): the type stays in the enum for stored rows,
+        # but a new file of it would go nowhere, so it is refused before it counts.
+        raise AppError(
+            "Offer letters cannot be read yet. Upload a pay stub or a benefits summary.",
+            code="unsupported_document_type",
+            status_code=422,
+        )
     ratelimit.consume(session, user.id, ratelimit.UPLOADS, now=now)
     replaced = _replaceable(session, replaces, document_type) if replaces is not None else None
     data = file.file.read(MAX_UPLOAD_BYTES + 1)

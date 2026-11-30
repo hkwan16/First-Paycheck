@@ -532,8 +532,8 @@ export interface paths {
     /**
      * Health
      * @description The running commit, the database's migration revision, whether the
-     *     worker was active in the last 5 minutes and whether Plaid is configured
-     *     (setting names only). No auth.
+     *     worker was active in the last three minutes and when its scheduler last
+     *     ticked, and whether Plaid is configured (setting names only). No auth.
      */
     get: operations['health'];
     put?: never;
@@ -2151,6 +2151,8 @@ export interface components {
       alembic_revision: string | null;
       /** Git Sha */
       git_sha: string;
+      /** Last Tick At */
+      last_tick_at: string | null;
       plaid: components['schemas']['PlaidHealth'];
       /**
        * Status

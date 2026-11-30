@@ -8,9 +8,11 @@
 # app.serve requests KEEPALIVE_URL (its own /health) every 10 minutes while it
 # is up, and .github/workflows/keepalive.yml wakes an instance that did sleep.
 #
-# Deploys are triggered only by deploy.yml after CI passes on main
-# (autoDeploy: false). Secrets are `sync: false`: Render asks for them when the
-# Blueprint is first applied and never reads them from this file.
+# Deploys are triggered only by deploy.yml after CI, e2e and web pass on main
+# (autoDeploy: false); it then polls /health until git_sha and
+# alembic_revision match the deployed commit. Secrets are `sync: false`:
+# Render asks for them when the Blueprint is first applied and never reads
+# them from this file.
 
 envVarGroups:
   - name: first-paycheck
