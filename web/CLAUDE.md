@@ -861,7 +861,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   the saved numbers (`CalculatorResultCard`) and the sources.
 - **None yet** (404): offers "Write the explanation". A 503 `llm_unavailable` is a calm blue
   notice, with the calculator result still shown. An unknown decision is "Decision not found"
-  with a link back to `/why`.
+  with a link back to `/why`. Any other failed decision read (a 500, no answer) is "Could not
+  load this decision" with the API's sentence, Try again (`refetch`) and the same link, never a
+  skeleton title left on screen (issue 327).
 - **Out of date** (`explanation.stale`, spec 008 rules 19a and 19b, issue 161): the API compares
   what the row was written from with what the decision would be explained from now. A stale
   verified row keeps its text and its note becomes `StaleNote`, a calm blue "Written <date>.
