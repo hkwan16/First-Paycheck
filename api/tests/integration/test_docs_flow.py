@@ -511,6 +511,7 @@ def test_list_is_newest_first(
         "replaced_by_id",
         "can_read_again",
         "superseded",
+        "can_remove",
         "employer_name",
         "pay_date",
         "plan_names",

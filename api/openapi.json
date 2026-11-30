@@ -1538,6 +1538,10 @@
             "title": "Can Read Again",
             "type": "boolean"
           },
+          "can_remove": {
+            "title": "Can Remove",
+            "type": "boolean"
+          },
           "confirmed_at": {
             "anyOf": [
               {
@@ -1700,6 +1704,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names",
@@ -1715,6 +1720,10 @@
         "properties": {
           "can_read_again": {
             "title": "Can Read Again",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "title": "Can Remove",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -1842,6 +1851,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names"
@@ -8532,6 +8542,76 @@
       }
     },
     "/docs/{document_id}": {
+      "delete": {
+        "description": "Remove a failed upload's row and file, or retire a confirmed copy a newer\nconfirm superseded, which keeps its stub (spec 005 rule 22j).",
+        "operationId": "remove_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Document",
+        "tags": [
+          "docs"
+        ]
+      },
       "get": {
         "description": "One document, with its proposal while it is being reviewed.",
         "operationId": "get_document",

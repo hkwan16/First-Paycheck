@@ -74,6 +74,35 @@ export function documentSubject(
 
 export const SUPERSEDED_TEXT = 'You confirmed this paycheck again, so the newer copy counts.';
 
+/** The superseded copies folded under one control on Link (spec 005 rule 22k): "2 earlier copies". */
+export function earlierCopiesText(count: number): string {
+  return `${formatNumber(count)} earlier ${count === 1 ? 'copy' : 'copies'}`;
+}
+
+type Removable = Pick<
+  DocumentSummary,
+  'type' | 'status' | 'superseded' | 'employer_name' | 'pay_date' | 'plan_names'
+>;
+
+/**
+ * The Remove control's name, its own for each row (spec 005 rule 22j): "Remove
+ * failed pay stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026".
+ */
+export function removeLabel(document: Removable): string {
+  const type = documentTypeLabel(document.type).toLowerCase();
+  if (document.superseded) return `Remove earlier copy of ${type}: ${documentSubject(document)}`;
+  return `Remove failed ${type}`;
+}
+
+/** The notice where a removed row was: what left, and that the newer copy still counts. */
+export function removedText(document: Removable): string {
+  const type = documentTypeLabel(document.type).toLowerCase();
+  if (document.superseded) {
+    return `Removed an earlier copy of your ${type} (${documentSubject(document)}). The newer copy still counts.`;
+  }
+  return `Removed the failed ${type}.`;
+}
+
 /** "2 numbers hidden": what redaction blacked out before the document was read. */
 export function hiddenText(count: number): string {
   if (count === 0) return 'No numbers hidden';

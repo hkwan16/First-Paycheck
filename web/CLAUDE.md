@@ -427,6 +427,15 @@ or checked for a phone.
   newer confirm of the same paycheck superseded, `superseded` from the API, reads "Replaced by a
   newer copy" and offers no Replace, issue 199); `isReviewable`/`newestReviewable` pick what
   Confirm opens: a pay stub first, else a benefits summary that was read.
+  A row the API marks `can_remove` (a failed upload, or a superseded copy; spec 005 rule
+  22j, issue 264) offers Remove, named for its row by `removeLabel` ("Remove failed pay
+  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026"), through
+  `useRemoveDocument` (`DELETE /docs/{id}`, not optimistic, owned by `DocumentsCard` since
+  the row leaves with it). It asks nothing first: nothing the person confirmed is deleted
+  (a superseded copy's stub stays). The notice that takes the row's place (`removedText`)
+  gets focus, as an unlink's does. The superseded copies are folded under one control at
+  the end of the list, "Show 2 earlier copies" (`earlierCopiesText`, `aria-expanded`),
+  closed by default (rule 22k), with View and Remove on each once opened.
 - **Money** is formatted only. Transactions keep Plaid's sign (positive is money out):
   `formatTransactionAmount` and `transactionFlow` in `lib/money.ts` turn that into "-$84.12" and
   "+$1,996.04". Counting rows (the source badges) is fine; summing amounts is not.

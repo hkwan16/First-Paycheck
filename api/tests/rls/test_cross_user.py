@@ -322,6 +322,19 @@ def save_review(connection: Connection, client_as: Callable[[FixtureUser], TestC
     return Case("PUT", f"/docs/{document}/review", 404, json=draft, after=after)
 
 
+def remove_document(connection: Connection, client_as: Callable[[FixtureUser], TestClient]) -> Case:
+    document = a_document(connection, status="failed", status_reason="unreadable_file")
+
+    def after(conn: Connection) -> None:
+        assert count(conn, "documents", USER_A) == 1
+        blobs = conn.execute(
+            text("SELECT count(*) FROM document_blobs WHERE document_id = :id"), {"id": document}
+        ).scalar_one()
+        assert blobs == 1
+
+    return Case("DELETE", f"/docs/{document}", 404, after=after)
+
+
 def list_benefits_plans(
     connection: Connection, client_as: Callable[[FixtureUser], TestClient]
 ) -> Case:
@@ -859,6 +872,7 @@ ROUTE_CASES: dict[tuple[str, str], Builder] = {
     ("POST", "/docs/{document_id}/extract"): extract_document,
     ("POST", "/docs/{document_id}/confirm"): confirm_document,
     ("PUT", "/docs/{document_id}/review"): save_review,
+    ("DELETE", "/docs/{document_id}"): remove_document,
     ("GET", "/pay-stubs"): list_pay_stubs,
     ("GET", "/benefits-plans"): list_benefits_plans,
     ("GET", "/profile"): get_profile,

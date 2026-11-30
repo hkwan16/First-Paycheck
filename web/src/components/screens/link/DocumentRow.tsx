@@ -18,6 +18,7 @@ import {
   documentSubject,
   documentTypeLabel,
   hiddenText,
+  removeLabel,
   statusReasonText,
   SUPERSEDED_TEXT,
 } from '@/lib/documents';
@@ -75,6 +76,9 @@ export interface DocumentRowProps {
   starting: boolean;
   onRead: (doc: DocumentSummary) => void;
   onReplace: (doc: DocumentSummary, file: File) => void;
+  /** Remove the row (`can_remove`); the card owns the request, since the row leaves with it. */
+  onRemove: (doc: DocumentSummary) => void;
+  removing: boolean;
 }
 
 /**
@@ -83,8 +87,18 @@ export interface DocumentRowProps {
  * next. A confirmed document is named by what was confirmed from it and opens
  * its values (issue 243). A confirmed copy a newer confirm of the same paycheck
  * replaced says so and offers no Replace: the newer copy is the one that counts.
+ * A failed upload and such a copy offer Remove (spec 005 rule 22j), with no
+ * confirmation: removing them deletes nothing the person confirmed.
  */
-export function DocumentRow({ doc, jobId, starting, onRead, onReplace }: DocumentRowProps) {
+export function DocumentRow({
+  doc,
+  jobId,
+  starting,
+  onRead,
+  onReplace,
+  onRemove,
+  removing,
+}: DocumentRowProps) {
   const titleId = useId();
   const subjectId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -212,6 +226,16 @@ export function DocumentRow({ doc, jobId, starting, onRead, onReplace }: Documen
                 onChange={onFile}
               />
             </>
+          )}
+          {doc.can_remove && (
+            <Button
+              size="sm"
+              onClick={() => onRemove(doc)}
+              loading={removing}
+              aria-label={removeLabel(doc)}
+            >
+              Remove
+            </Button>
           )}
         </div>
       </div>
