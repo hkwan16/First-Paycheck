@@ -4903,6 +4903,22 @@
             "title": "Label",
             "type": "string"
           },
+          "standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standing"
+          },
           "value": {
             "anyOf": [
               {
@@ -4922,7 +4938,8 @@
           "key",
           "label",
           "kind",
-          "value"
+          "value",
+          "standing"
         ],
         "title": "PlanFigure",
         "type": "object"

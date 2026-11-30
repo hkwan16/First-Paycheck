@@ -150,7 +150,7 @@ def test_the_job_writes_a_verified_explanation(
         False,
         False,
     )
-    assert body["prompt_version"] == "explain/v5"
+    assert body["prompt_version"] == "explain/v6"
     assert body["citations"]
     # Written from what the newest stub shows (rule 7a), as the route's run is.
     [content] = gateway.contents
@@ -269,7 +269,7 @@ def test_a_refusal_ends_in_the_fallback(
     assert (finished["result"]["status"], finished["result"]["fallback"]) == ("written", True)
     assert explanation_rows(empty_queue, saved["decision_id"]) == [(False, True)]
     body = client.get(f"/decisions/{saved['decision_id']}/explanation").json()
-    assert (body["fallback"], body["prompt_version"]) == (True, "fallback/v5")
+    assert (body["fallback"], body["prompt_version"]) == (True, "fallback/v6")
     # The refusal is in the ledger, as on the route.
     statuses = empty_queue.execute(
         text("SELECT status::text FROM llm_calls WHERE user_id = :u AND purpose = 'explain'"),

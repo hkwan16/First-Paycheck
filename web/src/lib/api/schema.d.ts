@@ -2958,6 +2958,8 @@ export interface components {
       kind: 'money' | 'net_cost' | 'refund' | 'percent' | 'count' | 'text';
       /** Label */
       label: string;
+      /** Standing */
+      standing: ('refund' | 'due' | 'about_even') | null;
       /** Value */
       value: number | string | null;
     };

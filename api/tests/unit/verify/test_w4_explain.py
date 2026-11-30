@@ -15,7 +15,10 @@ from db.enums import CalculatorKind
 from llm.schemas import ExplanationDraft
 from retrieval.citations import Citation
 from retrieval.context import (
+    ABOUT_EVEN_NOTE,
     BENEFITS_QUERIES,
+    STUB_ABOUT_EVEN_NOTE,
+    SUGGESTED_ABOUT_EVEN_NOTE,
     W4_NO_STUB_NOTE,
     W4_STUB_DIFFERS_NOTE,
     W4_STUB_SAME_NOTE,
@@ -183,7 +186,10 @@ def test_w4_context_for_example_5() -> None:
     assert facts["Withholding table rate"] == "12%"
     assert facts["Other jobs' wages per year"] == "$20,000.00"
     assert facts["Suggested Step 4(c) extra withholding per paycheck"] == "$91.00"
-    assert facts["Projected refund with the suggested entries"] == "$5.92"
+    # The suggested entries land at $5.92, inside the band (spec 014 rule 10b): no figure.
+    assert result["suggested_standing"] == "about_even"
+    assert "Projected refund with the suggested entries" not in facts
+    assert SUGGESTED_ABOUT_EVEN_NOTE in context.notes
     assert facts["Paychecks per year"] == "26"
     assert facts["Tax year"] == "2026"
     assert context.calculator == "w4"
@@ -198,7 +204,8 @@ def test_w4_context_for_example_5() -> None:
 
 def test_w4_context_shows_only_entries_that_are_set() -> None:
     facts = facts_of("1")
-    assert "Projected balance due with these entries" in facts
+    # Example 1 lands 10 cents short, inside the band: about even, so no refund fact.
+    assert not any("with these entries" in label for label in facts)
     assert not any("Step 3" in label or "Step 4" in label for label in facts)
     assert not any("401(k)" in label for label in facts)
     facts = facts_of("3")
@@ -207,7 +214,72 @@ def test_w4_context_shows_only_entries_that_are_set() -> None:
     facts = facts_of("7")
     assert facts["Step 4(a) other income per year"] == "$2,000.00"
     assert facts["Step 4(b) deductions per year"] == "$5,000.00"
+
+
+def test_w4_context_says_about_even_inside_the_rounding_band() -> None:
+    """Spec 014 rule 10b (issue 284): example 7's 8 cents at 24 paychecks is about even
+    on the W-4 card, so the context gives no refund figure for the entries and says so
+    in a note; the cents stay allowed (they are the decision's) but no fact states them."""
+    inputs, result = w4_decision("7")
+    assert (result["projected_refund_cents"], result["projected_standing"]) == (8, "about_even")
+    context = explain_context("w4", inputs, result, SEEDED, [])
+    facts = {fact.label: fact.value for fact in context.facts}
+    assert "Projected refund with these entries" not in facts
+    assert "Projected balance due with these entries" not in facts
+    assert context.notes[1] == ABOUT_EVEN_NOTE
+    assert not extract_numbers(ABOUT_EVEN_NOTE)
+
+
+def test_w4_context_follows_the_sign_for_a_result_stored_before_the_standing() -> None:
+    inputs, result = w4_decision("7")
+    stored = {
+        key: value
+        for key, value in result.items()
+        if key not in ("projected_standing", "current_standing", "suggested_standing")
+    }
+    context = explain_context("w4", inputs, stored, SEEDED, [])
+    facts = {fact.label: fact.value for fact in context.facts}
     assert facts["Projected refund with these entries"] == "$0.08"
+    assert context.notes[1].startswith("With these entries the projection is a refund")
+    draft = fallback_draft("w4", inputs, stored, set())
+    assert "you would get a refund of about $0.08" in draft.text
+
+
+def test_w4_fallback_says_about_even_for_the_entries() -> None:
+    inputs, result = w4_decision("7")
+    draft = fallback_draft("w4", inputs, result, set())
+    assert "so with these entries you would come out about even at tax time." in draft.text
+    assert "$0.08" not in draft.text
+    assert "refund of about" not in draft.text
+
+
+def test_w4_fallback_and_context_say_about_even_for_the_suggested_entries() -> None:
+    """Example 5's suggestion lands at $5.92 back, inside the band: the fallback says
+    where the suggestion leads in the W-4 card's words, with no cents."""
+    inputs, result = w4_decision("5")
+    draft = fallback_draft("w4", inputs, result, set())
+    assert (
+        "Entering $91.00 a paycheck in Step 4(c) changes the projection to about even at tax time."
+    ) in draft.text
+    assert "$5.92" not in draft.text
+
+
+def test_w4_fallback_and_context_say_about_even_at_the_stub() -> None:
+    """A stub at $423.00 against entries at $423.16 (example 11): $4.16 due over the year,
+    inside the 26-paycheck band, so the year ends about even at the stub too."""
+    inputs, result = w4_decision("11")
+    stub = 42_300
+    context = explain_context("w4", inputs, result, SEEDED, [], pay_stub_withholding_cents=stub)
+    facts = {fact.label: fact.value for fact in context.facts}
+    assert facts[STUB_PER_YEAR] == "$10,998.00"
+    assert not any("pay stub's withholding" in label for label in facts)
+    assert context.notes[:3] == [W4_STUB_DIFFERS_NOTE, ABOUT_EVEN_NOTE, STUB_ABOUT_EVEN_NOTE]
+    draft = fallback_draft("w4", inputs, result, set(), pay_stub_withholding_cents=stub)
+    assert (
+        "If every paycheck this year withholds that, $10,998.00 in all, you would come out"
+        " about even at tax time."
+    ) in draft.text
+    assert "$4.14" not in draft.text
 
 
 def test_w4_notes() -> None:
@@ -298,16 +370,17 @@ def test_context_for_issue_181_when_the_stub_withholds_another_amount() -> None:
         (STUB_PER_YEAR, "$7,083.44"),
     ]
     facts = {fact.label: fact.value for fact in context.facts}
-    assert facts["Projected refund with these entries"] == "$0.02"
+    # The 2-cent refund is inside the band (spec 014 rule 10b, issue 284): about even.
+    assert result["projected_standing"] == "about_even"
+    assert "Projected refund with these entries" not in facts
     assert facts["Projected balance due at your pay stub's withholding"] == "$3,918.70"
     labels = [fact.label for fact in context.facts]
-    assert labels.index("Projected refund with these entries") + 1 == labels.index(
-        "Projected balance due at your pay stub's withholding"
+    assert labels.index("Projected federal income tax for the year after credits") + 1 == (
+        labels.index("Projected balance due at your pay stub's withholding")
     )
     assert context.notes[:3] == [
         W4_STUB_DIFFERS_NOTE,
-        "With these entries the projection is a refund: they would withhold more than the"
-        " year's tax.",
+        ABOUT_EVEN_NOTE,
         "At what the latest pay stub withholds, the year ends in a balance due: less is"
         " withheld than the year's tax.",
     ]
@@ -344,10 +417,20 @@ def test_stub_outcome_notes() -> None:
         "At what the latest pay stub withholds, the year ends in a refund: more is withheld"
         " than the year's tax."
     ) in notes
-    # A tax that 26 paychecks of $272.44 cover exactly.
+    # A tax that 26 paychecks of $272.44 cover exactly: about even (spec 014 rule 10b).
     inputs, result = w4_decision("11")
     even = {**result, "projected_tax_after_credits_cents": 27_244 * 26}
     notes = explain_context("w4", inputs, even, SEEDED, [], pay_stub_withholding_cents=27_244).notes
+    assert STUB_ABOUT_EVEN_NOTE in notes
+    # The same on a result stored before the standings: the sign alone, as before.
+    before = {
+        key: value
+        for key, value in even.items()
+        if key not in ("projected_standing", "current_standing", "suggested_standing")
+    }
+    notes = explain_context(
+        "w4", inputs, before, SEEDED, [], pay_stub_withholding_cents=27_244
+    ).notes
     assert (
         "At what the latest pay stub withholds, what is withheld matches the projected tax for"
         " the year."
@@ -385,7 +468,7 @@ def test_issue_181_drafts(stub: int | None, text: str, unmatched: tuple[str, ...
 ISSUE_181_OPENING = (
     "These Form W-4 entries would withhold $423.16 of federal income tax from each paycheck,"
     " $11,002.16 over the year. Your projected federal income tax for 2026 is $11,002.14, so"
-    " with these entries you would get a refund of about $0.02."
+    " with these entries you would come out about even at tax time."
 )
 
 

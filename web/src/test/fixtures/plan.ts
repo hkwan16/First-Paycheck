@@ -7,6 +7,7 @@ import type {
   PlanDecision,
   PlanExplanation,
   PlanFigure,
+  W4Result,
 } from '@/lib/api/types';
 import {
   sampleCalendarEvent,
@@ -24,6 +25,9 @@ import {
 } from './planning';
 import { sampleJob, SAMPLE_NOW } from './sample';
 import { sampleW4Decision, sampleW4Event } from './w4';
+
+/** A saved W-4 decision's result, as stored (the sample's comes from `w4-results.json`). */
+const asW4Result = (result: Decision['result']) => result as unknown as W4Result;
 
 /*
  * `GET /plan` (spec 016) for the sample user, built from the fixtures the
@@ -53,16 +57,24 @@ function valueAt(decision: Decision, key: string): PlanFigure['value'] {
   return value as PlanFigure['value'];
 }
 
-const figure = (decision: Decision, key: string, label: string, kind: FigureKind): PlanFigure => ({
+const figure = (
+  decision: Decision,
+  key: string,
+  label: string,
+  kind: FigureKind,
+  standing: PlanFigure['standing'] = null,
+): PlanFigure => ({
   key,
   label,
   kind,
   value: valueAt(decision, key),
+  standing,
 });
 
 /** Rule 3's figures for one decision, in the API's order and with its labels. */
 function figuresOf(decision: Decision): PlanFigure[] {
-  const f = (key: string, label: string, kind: FigureKind) => figure(decision, key, label, kind);
+  const f = (key: string, label: string, kind: FigureKind, standing?: PlanFigure['standing']) =>
+    figure(decision, key, label, kind, standing);
   switch (decision.calculator) {
     case 'emergency_fund':
       return [
@@ -101,7 +113,13 @@ function figuresOf(decision: Decision): PlanFigure[] {
           `Federal income tax for ${String(decision.inputs.tax_year)}`,
           'money',
         ),
-        f('result.projected_refund_cents', 'At tax time with your new W-4', 'refund'),
+        // The refund figure carries the stored standing (spec 014 rule 10b, issue 284).
+        f(
+          'result.projected_refund_cents',
+          'At tax time with your new W-4',
+          'refund',
+          asW4Result(decision.result).projected_standing,
+        ),
       ];
       const suggestion = decision.result.suggestion;
       if (

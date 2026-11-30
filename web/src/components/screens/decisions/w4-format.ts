@@ -1,7 +1,7 @@
 import type { Decision, W4Input, W4Result } from '@/lib/api/types';
 import { asHealthPlansInputs, asK401Inputs } from '@/lib/decisions';
 import type { Tone } from '@/lib/design/tone';
-import { formatMoney, formatRate } from '@/lib/money';
+import { formatMoney, formatRate, formatRefund } from '@/lib/money';
 import type { ReadAmount } from './decision-format';
 
 /*
@@ -44,6 +44,16 @@ export function refundHeadline(cents: number, standing: Standing | null = null):
     case 'about_even':
       return 'About even at tax time';
   }
+}
+
+/**
+ * A refund in a row of the plan (spec 016 rule 3, issue 284): "$0.08 refund",
+ * "$3,918.70 due", or "About even" with no figure where the API's standing says so,
+ * as the W-4 card's headline does. Without a standing (a result stored before rule
+ * 10b) the sign alone picks the words, as `formatRefund` does.
+ */
+export function refundText(cents: number, standing: Standing | null): string {
+  return standing === 'about_even' ? 'About even' : formatRefund(cents);
 }
 
 /** What the suggestion leads to: "get a $2,018.24 refund", "owe $110.10", "come out about even". */

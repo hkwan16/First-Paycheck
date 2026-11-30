@@ -15,11 +15,13 @@ const fig = (
   kind: PlanFigure['kind'],
   value: PlanFigure['value'],
   key = 'result.x',
+  standing: PlanFigure['standing'] = null,
 ): PlanFigure => ({
   key,
   label: 'X',
   kind,
   value,
+  standing,
 });
 
 describe('figureText', () => {
@@ -33,6 +35,11 @@ describe('figureText', () => {
     expect(figureText(fig('refund', 8))).toBe('$0.08 refund');
     expect(figureText(fig('refund', -391_870))).toBe('$3,918.70 due');
     expect(figureText(fig('refund', 0))).toBe('Nothing due, no refund');
+    // Inside payroll's rounding band the API's standing is about even, and the figure
+    // names no cents, as the W-4 card's headline does (spec 014 rule 10b, issue 284).
+    expect(figureText(fig('refund', 8, 'result.x', 'about_even'))).toBe('About even');
+    expect(figureText(fig('refund', 240_008, 'result.x', 'refund'))).toBe('$2,400.08 refund');
+    expect(figureText(fig('refund', -391_870, 'result.x', 'due'))).toBe('$3,918.70 due');
     expect(figureText(fig('percent', '39.12'))).toBe('39.12%');
     expect(figureText(fig('percent', '4.00'))).toBe('4%');
     expect(figureText(fig('count', 12))).toBe('12');

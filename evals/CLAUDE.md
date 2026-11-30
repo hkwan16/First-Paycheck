@@ -203,7 +203,15 @@ the runner asks for before `run`, so the suite never fails inside.
   amount than the entries (issue 181's decision, example 11 at stub-01's
   $272.44, among them; one more, one nothing, one within a dollar), 3 the
   entries' own amount, 3 no stub. The first one, example 9 with no stub, is the
-  smoke suite's W-4 decision.
+  smoke suite's W-4 decision. Since issue 284 (spec 014 rule 10b) eight of the
+  twelve project about even (within 10 cents of zero: `issue-181-stub-01`,
+  `stub-withholds-more`, `stub-withholds-nothing`, `stub-holds-the-entries`,
+  `credits-cover-the-tax-stub-holds-nothing`, `no-stub-even`,
+  `capped-401k-stub-withholds-less`, `other-income-stub-holds-the-entries`), and
+  every suggestion lands about even, so their contexts carry no refund fact for
+  that case and `explain/v6` asks for "about even" there; the judge's items and
+  `withholding_framing` are unchanged. The two balance-due and two refund
+  decisions still exercise the figures.
 - `suites/explain_w4.py` (`explain-w4`, LLM): the explain flow and model over
   those decisions; `first_try_verified`, `no_fallback`, `cited` as in
   `explain`, and `withholding_framing` (issue 181): over the 9 decisions whose
@@ -257,7 +265,7 @@ the runner asks for before `run`, so the suite never fails inside.
   suites record no prompts. `--update-baseline` writes both (spec 003 rule
   29a). The `categorization`, `explain` and `explain-w4` entries still name
   `categorize/v3` and `explain/v4`, which produced their numbers. No live run
-  has measured `categorize/v4` or `explain/v5` yet (the nightly has no
+  has measured `categorize/v4`, `explain/v5` or `explain/v6` yet (the nightly has no
   `ANTHROPIC_API_KEY`, issue #145), so the next live run fails the prompt
   mismatch until its real numbers are recorded with `--update-baseline`.
 - `nightly.py` and `.github/workflows/nightly.yml`: every day at 09:17 UTC

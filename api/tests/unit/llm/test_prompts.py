@@ -350,7 +350,26 @@ def test_explain_v5_prices_each_move_and_never_calls_a_cost_zero() -> None:
     assert "by the part of the rate you chose above the full-match rate" in costs
     assert "Never say a 401(k) choice costs nothing, no extra, no more or $0 per paycheck" in costs
     assert "a label of a few plain words in sentence case" in v5
-    assert EXPLAIN_PROMPT == ("explain", "v5")
+
+
+def test_explain_v6_says_about_even_and_works_out_no_refund() -> None:
+    """Spec 008 rule 8 and spec 014 rule 10b (issue 284): v5 asked for "the refund or
+    balance due they lead to" for every W-4 decision, so inside payroll's rounding band
+    it named cents the W-4 card calls about even. v6 is v5 with the about-even case
+    added to the W-4 rules and nothing else changed, and is the version sent."""
+    v5 = load_prompt("explain", "v5").system
+    v6 = load_prompt("explain", "v6").system
+    for heading in (RATE_SECTION, COST_SECTION, "Rules for numbers."):
+        assert _section(v6, heading) == _section(v5, heading), heading
+    for line in _section(v5, WITHHOLDING_SECTION).splitlines():
+        if line.startswith("- "):
+            assert line in v6, line
+    withholding = _section(v6, WITHHOLDING_SECTION)
+    assert "about even at tax time" in withholding
+    assert "no refund or balance due figure" in withholding
+    assert "not one worked out from the withholding and the tax" in withholding
+    assert "or that they come out about even when a note says so" in v6
+    assert EXPLAIN_PROMPT == ("explain", "v6")
 
 
 def test_judge_rate_claim() -> None:

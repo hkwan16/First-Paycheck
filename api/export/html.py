@@ -86,7 +86,7 @@ def figure_value(figure: PlanFigure) -> str:
     if figure.kind == "net_cost" and isinstance(value, int):
         return net_cost(value)
     if figure.kind == "refund" and isinstance(value, int):
-        return refund(value)
+        return refund(value, figure.standing)
     if figure.kind == "percent" and isinstance(value, str):
         return percent(Decimal(value))
     if figure.kind == "count" and (value is None or isinstance(value, int)):

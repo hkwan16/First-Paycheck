@@ -8,6 +8,7 @@ import {
   hasMoreEntries,
   methodText,
   refundHeadline,
+  refundText,
   refundTone,
   suggestionText,
   W4_CONTEXT_INPUTS,
@@ -56,6 +57,31 @@ describe('refund wording and tone', () => {
     expect(refundTone(-10, 'about_even')).toBe('neutral');
     // A result stored before the rule has no standing: the sign alone.
     expect(refundHeadline(8, null)).toBe('A $0.08 refund at tax time');
+  });
+});
+
+describe('refundText', () => {
+  it("words a row's figure by the API's standing: about even names no cents (spec 016 rule 3, issue 284)", () => {
+    // The sample's 8 cents: a refund by sign, about even by standing, as the W-4 card's headline says.
+    expect(refundText(even.result.projected_refund_cents, even.result.projected_standing)).toBe(
+      'About even',
+    );
+    expect(refundText(-10, 'about_even')).toBe('About even');
+    expect(
+      refundText(
+        overWithheld.result.projected_refund_cents,
+        overWithheld.result.projected_standing,
+      ),
+    ).toBe('$2,400.08 refund');
+    expect(
+      refundText(secondJob.result.projected_refund_cents, secondJob.result.projected_standing),
+    ).toBe('$3,449.92 due');
+  });
+
+  it('follows the sign alone for a result stored before the standing', () => {
+    expect(refundText(8, null)).toBe('$0.08 refund');
+    expect(refundText(-391_870, null)).toBe('$3,918.70 due');
+    expect(refundText(0, null)).toBe('Nothing due, no refund');
   });
 });
 
