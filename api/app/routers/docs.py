@@ -202,6 +202,8 @@ class _Confirmations:
 
     stubs: dict[uuid.UUID, PayStub]
     plans: dict[uuid.UUID, list[BenefitsPlan]]
+    successors: dict[uuid.UUID, uuid.UUID]
+    claimed_targets: set[uuid.UUID]
 
     @classmethod
     def of(cls, session: UserSession, documents: Sequence[Document]) -> _Confirmations:
@@ -215,7 +217,36 @@ class _Confirmations:
             ):
                 if plan.document_id is not None:
                     plans[plan.document_id].append(plan)
-        return cls(stubs=pay_stubs.confirmed_from(session, ids), plans=dict(plans))
+        stubs = pay_stubs.confirmed_from(session, ids)
+        successors = pay_stubs.superseding_documents(session, stubs.values())
+        targets = set(ids) | set(successors.values())
+        claimed_targets = (
+            {
+                target
+                for target in session.scalars(
+                    select(Document.replaced_by_id).where(Document.replaced_by_id.in_(targets))
+                )
+                if target is not None
+            }
+            if targets
+            else set()
+        )
+        return cls(
+            stubs=stubs,
+            plans=dict(plans),
+            successors=successors,
+            claimed_targets=claimed_targets,
+        )
+
+    def removable(self, document: Document) -> bool:
+        stub = self.stubs.get(document.id)
+        successor = self.successors.get(document.id)
+        return can_remove(
+            document,
+            superseded=stub is not None and stub.superseded_by_id is not None,
+            referenced=document.id in self.claimed_targets,
+            successor_claimed=successor in self.claimed_targets,
+        )
 
     def out(self, document: Document) -> DocumentOut:
         stub = self.stubs.get(document.id)
@@ -233,7 +264,7 @@ class _Confirmations:
             replaced_by_id=document.replaced_by_id,
             can_read_again=can_read_again(document),
             superseded=superseded,
-            can_remove=can_remove(document, superseded=superseded),
+            can_remove=self.removable(document),
             employer_name=stub.employer_name if stub is not None else None,
             pay_date=stub.pay_date if stub is not None else None,
             plan_names=[plan.name for plan in self.plans.get(document.id, [])],
@@ -255,11 +286,16 @@ def can_read_again(document: Document) -> bool:
     )
 
 
-def can_remove(document: Document, *, superseded: bool) -> bool:
+def can_remove(
+    document: Document, *, superseded: bool, referenced: bool, successor_claimed: bool
+) -> bool:
     """Spec 005 rule 22j: a failed upload, or a confirmed copy a newer confirm
-    superseded, that no upload or earlier remove has replaced."""
-    return document.replaced_by_id is None and (
-        document.status is DocumentStatus.FAILED or superseded
+    superseded, when no other replacement link would be broken or duplicated."""
+    return (
+        document.replaced_by_id is None
+        and not referenced
+        and not successor_claimed
+        and (document.status is DocumentStatus.FAILED or superseded)
     )
 
 
@@ -428,8 +464,14 @@ def remove_document(document_id: uuid.UUID, session: UserSession, now: Now) -> N
     """Remove a failed upload's row and file, or retire a confirmed copy a newer
     confirm superseded, which keeps its stub (spec 005 rule 22j)."""
     document = _for_update(session, document_id)
+    confirmations = _Confirmations.of(session, [document])
     if document.status is DocumentStatus.FAILED:
-        # Nothing was confirmed from it, so nothing references it (rule 22j (1)).
+        if not confirmations.removable(document):
+            raise AppError(
+                "An earlier upload still points to this document, so it stays.",
+                code="document_in_use",
+                status_code=409,
+            )
         store.delete(session, document.id)
         session.delete(document)
         session.flush()
@@ -441,7 +483,7 @@ def remove_document(document_id: uuid.UUID, session: UserSession, now: Now) -> N
             code="document_in_progress",
             status_code=409,
         )
-    stub = pay_stubs.confirmed_from(session, [document.id]).get(document.id)
+    stub = confirmations.stubs.get(document.id)
     if stub is None or stub.superseded_by_id is None:
         raise AppError(
             "Your plan uses what you confirmed from this document, so it stays."
@@ -449,10 +491,14 @@ def remove_document(document_id: uuid.UUID, session: UserSession, now: Now) -> N
             code="document_in_use",
             status_code=409,
         )
+    if not confirmations.removable(document):
+        raise AppError(
+            "Another copy already points to the newer document, so this one stays.",
+            code="document_in_use",
+            status_code=409,
+        )
     # Rule 22j (2): the newer copy takes its place, as a Replace would; the stub stays.
-    _retire(
-        session, document, replaced_by_id=pay_stubs.superseding_document(session, stub), now=now
-    )
+    _retire(session, document, replaced_by_id=confirmations.successors[document.id], now=now)
 
 
 @router.post(

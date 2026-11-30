@@ -31,7 +31,7 @@ __all__ = [
     "paid_between_count",
     "paid_months",
     "paycheck_ids",
-    "superseding_document",
+    "superseding_documents",
 ]
 
 # GET /pay-stubs order (spec 005 rule 24); id breaks a tie inside one transaction.
@@ -87,14 +87,23 @@ def find_pay_stub(session: Session, stub_id: uuid.UUID) -> PayStub | None:
     return session.get(PayStub, stub_id)
 
 
-def superseding_document(session: Session, stub: PayStub) -> uuid.UUID:
-    """The document of the stub that superseded ``stub`` (rule 22b): what a
-    removed superseded copy's document is retired as replaced by (rule 22j).
-    ``stub`` must be superseded; the newer stub is the same user's (the deferred
-    same-user reference), so row-level security shows it."""
-    return session.scalars(
-        select(PayStub.document_id).where(PayStub.id == stub.superseded_by_id)
-    ).one()
+def superseding_documents(
+    session: Session, stubs: Collection[PayStub]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Document id to its superseding stub's document, for a list of copies."""
+    successors = {stub.superseded_by_id for stub in stubs if stub.superseded_by_id is not None}
+    if not successors:
+        return {}
+    documents = dict(
+        session.execute(
+            select(PayStub.id, PayStub.document_id).where(PayStub.id.in_(successors))
+        ).all()
+    )
+    return {
+        stub.document_id: documents[stub.superseded_by_id]
+        for stub in stubs
+        if stub.superseded_by_id is not None
+    }
 
 
 def known_employer_name(session: Session, name: str | None) -> str | None:
