@@ -61,6 +61,7 @@ function decision(overrides: Partial<Decision> = {}): Decision {
     result,
     created_at: '2026-10-20T19:12:00Z',
     is_current: true,
+    explain_job_id: null,
     review: [],
     ...overrides,
   };

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { e2eApiUrl, NO_E2E_API } from './support/api';
-import { e2eUser, NO_E2E_USER, waitForHydration } from './support/auth';
+import { e2eUser, NO_E2E_USER, SIGNED_IN_SCREEN, waitForHydration } from './support/auth';
 
 /*
  * Addresses that name nothing, with the saved session (issue 237): an id that
@@ -60,5 +60,6 @@ test('an unknown page is the app’s not-found page with a way back', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
   await expect(page.getByRole('banner').getByText('First Paycheck')).toBeVisible();
   await page.getByRole('link', { name: 'Go to First Paycheck' }).click();
-  await expect(page).toHaveURL('/setup/link');
+  // Home takes the person to where they are (issue 261), which depends on the e2e user's data.
+  await expect(page).toHaveURL(SIGNED_IN_SCREEN);
 });

@@ -66,7 +66,10 @@ export function SpendingScreen({
         <RecurringCard />
       </CardErrorBoundary>
       <CardErrorBoundary title="Transactions">
-        <TransactionsCard filters={transactions} />
+        <TransactionsCard
+          filters={transactions}
+          categoryBuckets={flow?.spending.category_buckets}
+        />
       </CardErrorBoundary>
       <StepFooter
         // Spending is step 3; Confirm pay stub is the step before it.

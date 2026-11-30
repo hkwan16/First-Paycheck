@@ -19,7 +19,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from calc.brackets import marginal_rate
-from calc.data import FilingStatus, K401Limits, UnknownTaxYear, tax_year
+from calc.data import FilingStatus, K401Limits, UnknownTaxYear, covered_years_message, tax_year
 from calc.money import CONTEXT, pct_of, per_period, round_half_up
 from calc.types import (
     Cents,
@@ -139,7 +139,7 @@ class K401MatchInput(BaseModel):
         try:
             tax_year(value)
         except UnknownTaxYear as exc:
-            raise ValueError(f"We do not have the federal tax figures for {value} yet") from exc
+            raise ValueError(covered_years_message(value)) from exc
         return value
 
     @model_validator(mode="after")

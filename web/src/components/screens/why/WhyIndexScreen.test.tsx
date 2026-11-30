@@ -7,13 +7,28 @@ import {
 } from '@/test/fixtures/decisions';
 import { EMERGENCY_DECISION_ID } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
+import { http, HttpResponse } from 'msw';
 import { db, replacedDecision, savedDecision } from '@/test/msw/db';
 import { savedEmergencyFund } from '@/test/msw/planning-handlers';
+import { apiUrl } from '@/test/msw/handlers';
+import { server } from '@/test/msw/server';
 import { renderWithProviders, screen, waitFor, within } from '@/test/render';
 import { WhyIndexScreen } from './WhyIndexScreen';
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(SAMPLE_NOW) }));
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  server.events.removeAllListeners();
+});
+
+/** Each `POST /explain` body, in order. */
+function explainBodies() {
+  const bodies: unknown[] = [];
+  server.events.on('request:start', async ({ request }) => {
+    if (new URL(request.url).pathname === '/explain') bodies.push(await request.clone().json());
+  });
+  return bodies;
+}
 
 describe('WhyIndexScreen', () => {
   it('lists each current decision with a link to why', async () => {
@@ -67,20 +82,27 @@ describe('WhyIndexScreen', () => {
     }
 
     it.each([
-      ['up to date', () => sampleExplanation(), 'Explanation up to date'],
-      ['out of date', () => sampleExplanation({ stale: true }), 'Explanation out of date'],
+      ['up to date', () => sampleExplanation(), 'Explanation up to date', ''],
+      [
+        'out of date',
+        () => sampleExplanation({ stale: true }),
+        'Explanation out of date',
+        // Its update sits with the badge (rule 19b, issue 266).
+        'Update the 401(k) match explanation',
+      ],
       [
         'could not be written',
         () => sampleFallbackExplanation(),
         'Explanation could not be written',
+        '',
       ],
-    ])('says one is %s', async (_, explanation, text) => {
+    ])('says one is %s', async (_, explanation, text, action) => {
       savedDecision();
       db.explanations = new Map([[DECISION_V1_ID, [explanation()]]]);
       renderWithProviders(<WhyIndexScreen />);
       const row = await k401Row();
       await waitFor(() => expect(row).toHaveTextContent(text));
-      expect(row).toHaveTextContent(`Saved Oct 17, 2026${text}`);
+      expect(row).toHaveTextContent(`Saved Oct 17, 2026${action}${text}`);
     });
 
     it('says one is not written yet', async () => {
@@ -123,6 +145,86 @@ describe('WhyIndexScreen', () => {
     const [item] = within(list).getAllByRole('listitem');
     await waitFor(() => expect(item).toHaveTextContent('Saved Oct 16, 2026'));
     expect(item).not.toHaveTextContent('Oct 17');
+  });
+
+  describe('an out-of-date explanation offers its update (spec 008 rule 19b, issue 266)', () => {
+    const k401Row = async () => {
+      const list = await screen.findByRole('list', { name: 'Saved decisions' });
+      return within(list)
+        .getAllByRole('listitem')
+        .find((item) => item.textContent?.includes('401(k) match'))!;
+    };
+    const update = (row: HTMLElement) =>
+      within(row).getByRole('button', { name: 'Update the 401(k) match explanation' });
+
+    it('writes it again, without force, and the badge reads the new state', async () => {
+      savedDecision();
+      db.explanations = new Map([[DECISION_V1_ID, [sampleExplanation({ stale: true })]]]);
+      const bodies = explainBodies();
+      const { user } = renderWithProviders(<WhyIndexScreen />, {
+        advanceTimers: vi.advanceTimersByTime,
+      });
+      const row = await k401Row();
+      await waitFor(() => expect(row).toHaveTextContent('Explanation out of date'));
+      await user.click(update(row));
+      await waitFor(() => expect(row).toHaveTextContent('Explanation up to date'));
+      expect(bodies).toEqual([{ decision_id: DECISION_V1_ID, force: false }]);
+      expect(
+        within(row).queryByRole('button', { name: 'Update the 401(k) match explanation' }),
+      ).toBeNull();
+    });
+
+    it('is busy while the run lasts', async () => {
+      savedDecision();
+      db.explanations = new Map([[DECISION_V1_ID, [sampleExplanation({ stale: true })]]]);
+      let release: () => void = () => {};
+      server.use(
+        http.post(apiUrl('/explain'), async () => {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          return HttpResponse.json(
+            sampleExplanation({ id: 'e0000000-0000-4000-8000-00000000feed' }),
+          );
+        }),
+      );
+      const { user } = renderWithProviders(<WhyIndexScreen />, {
+        advanceTimers: vi.advanceTimersByTime,
+      });
+      const row = await k401Row();
+      await waitFor(() => expect(row).toHaveTextContent('Explanation out of date'));
+      await user.click(update(row));
+      await waitFor(() => expect(update(row)).toHaveAttribute('aria-busy', 'true'));
+      release();
+      await waitFor(() => expect(row).toHaveTextContent('Explanation up to date'));
+    });
+
+    it("shows the API's sentence when the run fails", async () => {
+      savedDecision();
+      db.explanations = new Map([[DECISION_V1_ID, [sampleExplanation({ stale: true })]]]);
+      db.llmConfigured = false;
+      const { user } = renderWithProviders(<WhyIndexScreen />, {
+        advanceTimers: vi.advanceTimersByTime,
+      });
+      const row = await k401Row();
+      await waitFor(() => expect(row).toHaveTextContent('Explanation out of date'));
+      await user.click(update(row));
+      const alert = await within(row).findByRole('alert');
+      expect(alert).toHaveTextContent('Explanations are not available right now.');
+      expect(row).toHaveTextContent('Explanation out of date');
+    });
+
+    it.each([
+      ['up to date', () => sampleExplanation()],
+      ['could not be written', () => sampleFallbackExplanation()],
+    ])('offers no update for one that is %s', async (_, explanation) => {
+      savedDecision();
+      db.explanations = new Map([[DECISION_V1_ID, [explanation()]]]);
+      renderWithProviders(<WhyIndexScreen />);
+      const row = await k401Row();
+      await waitFor(() => expect(row).toHaveTextContent(/Explanation (up to date|could not)/));
+      expect(within(row).queryByRole('button')).toBeNull();
+    });
   });
 
   it('sends someone with nothing saved to the decisions', async () => {
