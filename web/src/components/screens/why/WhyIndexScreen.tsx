@@ -9,7 +9,7 @@ import { IconTile } from '@/components/ui/IconTile';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
-import { useDecisions, useExplain, useExplanation } from '@/lib/api/hooks';
+import { useDecisions, useExplain, useExplanation, useJob } from '@/lib/api/hooks';
 import type { CalculatorKind } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
 import { calculatorIdOf, CALCULATOR_LABELS } from '@/lib/decisions';
@@ -30,17 +30,31 @@ const STATE_BADGES: Record<ExplanationState, { text: string; tone: Tone }> = {
  * The state of a decision's latest explanation; nothing until it is known. An
  * out-of-date one offers its update here (spec 008 rule 19b, issue 266): the
  * same `POST /explain` without `force` as the Why page's "Write it again", so
- * a row another tab already wrote comes back instead of a second run.
+ * a row another tab already wrote comes back instead of a second run. While
+ * the job the save or the scheduler queued is still writing it (rule 20a), the
+ * row says so and offers nothing (rule 19b, issue 283); `useJob` reads the
+ * explanation again when the job ends.
  */
 function ExplanationState({
   decisionId,
   calculator,
+  explainJobId,
 }: {
   decisionId: string;
   calculator: CalculatorKind;
+  explainJobId: string | null;
 }) {
   const explanation = useExplanation(decisionId);
   const explain = useExplain();
+  const job = useJob(explainJobId);
+  const writing = Boolean(explainJobId) && !job.isTerminal && !job.isFailed;
+  if (writing) {
+    return (
+      <div role="status" aria-busy="true" className="ml-auto">
+        <Badge tone="blue">Writing the explanation</Badge>
+      </div>
+    );
+  }
   const missing = apiErrorCode(explanation.error) === 'not_found';
   if (!explanation.data && !missing) return null;
   const state = explanationState(explanation.data ?? null);
@@ -70,10 +84,10 @@ function ExplanationState({
 
 /**
  * `/why`: every current decision, each linking to its page and saying what
- * state its explanation is in (spec 008 rule 19c, issue 227), with the way to
- * update one that is out of date (rule 19b, issue 266), or for an emergency
- * fund, which is never explained, linking to its saved numbers (spec 011 rule
- * 18).
+ * state its explanation is in (spec 008 rule 19c, issue 227), that it is being
+ * written while its job runs (rule 19b, issue 283), with the way to update one
+ * that is out of date (rule 19b, issue 266), or for an emergency fund, which is
+ * never explained, linking to its saved numbers (spec 011 rule 18).
  */
 export function WhyIndexScreen() {
   const decisions = useDecisions();
@@ -127,7 +141,11 @@ export function WhyIndexScreen() {
                     </div>
                   </div>
                   {isExplained(calculator) && (
-                    <ExplanationState decisionId={current.id} calculator={calculator} />
+                    <ExplanationState
+                      decisionId={current.id}
+                      calculator={calculator}
+                      explainJobId={current.explain_job_id}
+                    />
                   )}
                 </li>
               );
