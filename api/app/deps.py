@@ -162,13 +162,14 @@ def get_queue_bind() -> Engine | Connection | None:
 
 def worker_state(
     bind: Annotated[Engine | Connection | None, Depends(get_queue_bind)],
-) -> scheduler.WorkerStatus:
-    """``ok`` or ``stale`` (spec 002 rule 38); never an error, so /health stays 200."""
+) -> scheduler.WorkerHealth:
+    """``ok`` or ``stale`` plus the last tick's time (spec 002 rule 38); never
+    an error, so /health stays 200."""
     try:
-        return scheduler.worker_status(bind=bind)
+        return scheduler.worker_health(bind=bind)
     except (SQLAlchemyError, DatabaseNotConfigured) as exc:
         logger.warning("health check could not read the worker's activity: %s", exc)
-        return "stale"
+        return scheduler.WorkerHealth("stale", None)
 
 
 def get_service_session(bind: DbBind) -> Iterator[Session]:

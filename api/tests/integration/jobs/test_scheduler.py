@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import datetime as dt
+import threading
 import uuid
 
 import pytest
 from sqlalchemy import Connection, Engine, text
 
+from db.enums import JobKind
 from jobs import scheduler
-from jobs.context import Services
+from jobs.context import JobContext, Services
 from jobs.registry import default_handlers
 from jobs.worker import Worker
 from tests.conftest import FixtureUser
@@ -57,6 +60,7 @@ def test_tick_requeues_stale_running_jobs(empty_queue: Connection, user_a: Fixtu
         "expired": 0,
         "checkins_queued": 1,
         "skipped": False,
+        "errors": {},
     }
     assert status(empty_queue, stale) == ("queued", "StaleJob: no heartbeat for 10 minutes")
     assert status(empty_queue, fresh) == ("running", None)
@@ -90,7 +94,7 @@ def test_worker_is_stale_without_any_activity(empty_queue: Connection) -> None:
     assert scheduler.worker_status(bind=empty_queue) == "stale"
 
 
-@pytest.mark.parametrize(("minutes", "expected"), [(0, "ok"), (4, "ok"), (6, "stale")])
+@pytest.mark.parametrize(("minutes", "expected"), [(0, "ok"), (2, "ok"), (4, "stale")])
 def test_worker_status_follows_the_newest_heartbeat(
     empty_queue: Connection, user_a: FixtureUser, minutes: int, expected: str
 ) -> None:
@@ -116,7 +120,9 @@ def finished(
     )
 
 
-@pytest.mark.parametrize(("minutes", "expected"), [(1, "ok"), (6, "stale")])
+@pytest.mark.parametrize(
+    ("minutes", "expected"), [(1, "ok"), (2, "ok"), (4, "stale"), (6, "stale")]
+)
 def test_worker_status_follows_the_last_tick(
     empty_queue: Connection, minutes: int, expected: str
 ) -> None:
@@ -146,9 +152,137 @@ def test_a_ticking_worker_is_ok(empty_queue: Connection) -> None:
     assert scheduler.worker_status(bind=empty_queue) == "ok"
 
 
+def test_worker_health_reports_the_last_tick(empty_queue: Connection) -> None:
+    before = scheduler.worker_health(bind=empty_queue)
+    assert (before.status, before.last_tick_at) == ("stale", None)
+
+    finished(empty_queue, "schedule.tick", "succeeded", 1)
+    after = scheduler.worker_health(bind=empty_queue)
+    assert after.status == "ok"
+    assert after.last_tick_at is not None
+    age = empty_queue.execute(text("SELECT now()")).scalar_one() - after.last_tick_at
+    assert dt.timedelta(seconds=59) < age < dt.timedelta(seconds=61)
+
+
 def test_ensure_tick_starts_the_chain_only_once(empty_queue: Connection) -> None:
     assert scheduler.ensure_tick(bind=empty_queue) is True
     assert scheduler.ensure_tick(bind=empty_queue) is False
+
+
+class StopAfterJobs(threading.Event):
+    """Stop after a fixed number of jobs without relying on an idle poll."""
+
+    def __init__(self, jobs: int) -> None:
+        super().__init__()
+        self.jobs = jobs
+        self.polls = 0
+
+    def is_set(self) -> bool:
+        self.polls += 1
+        return self.polls > self.jobs
+
+    def wait(self, timeout: float | None = None) -> bool:
+        raise AssertionError("the worker idled before handling all jobs")
+
+
+def tick_rows(connection: Connection) -> list[tuple[str, int, str | None]]:
+    """Every tick's (status, attempts, last_error), sorted: rows written in one
+    transaction share a ``created_at``, so that order would be arbitrary."""
+    return sorted(
+        (row.status, row.attempts, row.last_error)
+        for row in connection.execute(
+            text("SELECT status, attempts, last_error FROM jobs WHERE kind = 'schedule.tick'")
+        )
+    )
+
+
+def test_a_dead_tick_is_rearmed_after_its_failed_attempt(empty_queue: Connection) -> None:
+    """Issue 323: the chain used to end with a dead tick until the worker restarted."""
+    empty_queue.execute(text("INSERT INTO jobs (kind, attempts) VALUES ('schedule.tick', 4)"))
+
+    def broken_tick(ctx: JobContext) -> dict[str, int]:
+        raise RuntimeError("the scheduler is broken")
+
+    worker = Worker(
+        handlers={JobKind.SCHEDULE_TICK: broken_tick},
+        services=Services(),
+        queue_bind=empty_queue,
+        user_bind=empty_queue,
+    )
+    # The tick's fifth attempt dies, and another is queued without an idle poll.
+    worker.run(StopAfterJobs(1), poll_seconds=0)
+
+    assert tick_rows(empty_queue) == [
+        ("dead", 5, "RuntimeError: the scheduler is broken"),
+        ("queued", 0, None),
+    ]
+
+
+def test_a_dead_tick_is_rearmed_while_other_jobs_keep_worker_busy(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    empty_queue.execute(
+        text(
+            "INSERT INTO jobs (kind, attempts, run_after)"
+            " VALUES ('schedule.tick', 4, now() - interval '1 minute')"
+        )
+    )
+    empty_queue.execute(
+        text(
+            "INSERT INTO jobs (user_id, kind) VALUES"
+            " (:user_id, 'categorize.run'), (:user_id, 'categorize.run')"
+        ),
+        {"user_id": user_a.id},
+    )
+
+    def broken_tick(ctx: JobContext) -> dict[str, int]:
+        raise RuntimeError("the scheduler is broken")
+
+    worker = Worker(
+        handlers={
+            JobKind.SCHEDULE_TICK: broken_tick,
+            JobKind.CATEGORIZE_RUN: lambda ctx: {},
+        },
+        services=Services(),
+        queue_bind=empty_queue,
+        user_bind=empty_queue,
+    )
+    worker.run(StopAfterJobs(3), poll_seconds=0)
+
+    assert tick_rows(empty_queue) == [
+        ("dead", 5, "RuntimeError: the scheduler is broken"),
+        ("queued", 0, None),
+    ]
+
+
+def test_a_failing_step_does_not_stop_the_tick(
+    empty_queue: Connection, user_a: FixtureUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One step raising rolls back that step alone: the others land and the tick goes on."""
+    stale = running_job(empty_queue, user_a, stale_minutes=11)
+
+    def broken_retention(connection: Connection, *, now: dt.datetime) -> int:
+        raise RuntimeError("retention is down")
+
+    monkeypatch.setattr(scheduler.store, "expire_unconfirmed", broken_retention)
+    scheduler.ensure_tick(bind=empty_queue)
+    Worker(
+        handlers=default_handlers(),
+        services=Services(),
+        queue_bind=empty_queue,
+        user_bind=empty_queue,
+    ).run_once()
+
+    row = empty_queue.execute(
+        text("SELECT status, result FROM jobs WHERE kind = 'schedule.tick' AND status <> 'queued'")
+    ).one()
+    assert row.status == "succeeded"
+    assert row.result["errors"] == {"expire_uploads": "RuntimeError: retention is down"}
+    # The step before it (the requeue) and the one after it (the check-ins) both landed.
+    assert row.result["requeued"] == 1
+    assert row.result["checkins_queued"] == 1
+    assert status(empty_queue, stale)[0] == "queued"
+    assert [row[0] for row in tick_rows(empty_queue)] == ["queued", "succeeded"]
 
 
 def test_tick_skips_when_another_scheduler_holds_the_lock(
@@ -165,4 +299,5 @@ def test_tick_skips_when_another_scheduler_holds_the_lock(
             "expired": 0,
             "checkins_queued": 0,
             "skipped": True,
+            "errors": {},
         }
