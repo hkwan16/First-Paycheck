@@ -20,7 +20,7 @@
       "llm_accuracy": 1.0
     },
     "prompts": {
-      "categorize": "v4"
+      "categorize": "v3"
     }
   },
   "categorization-rules": {
@@ -47,7 +47,7 @@
       "whole_dollars": 1.0
     },
     "prompts": {
-      "explain": "v5",
+      "explain": "v4",
       "judge_rate_claim": "v1"
     }
   },
@@ -67,7 +67,7 @@
       "withholding_framing": 1.0
     },
     "prompts": {
-      "explain": "v5",
+      "explain": "v4",
       "judge_withholding_claim": "v1"
     }
   },
