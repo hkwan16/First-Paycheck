@@ -68,12 +68,15 @@ describe('the Link screen when the session read never answers (issue 225)', () =
     expect(within(documents).getByText('Loading your documents')).toBeInTheDocument();
     expect(screen.queryByRole('alert', { name: NAME })).toBeNull();
 
-    // Still waiting on the session a moment before the timeout.
-    await act(() => vi.advanceTimersByTimeAsync(SESSION_READ_TIMEOUT_MS - 1));
+    // Still waiting on the session halfway to the timeout. The fake clock also
+    // moves with real time (shouldAdvanceTime), so a check one millisecond
+    // before the line fired early on a slow run (CI under coverage, seven
+    // suites at once); halfway leaves it seconds of room either way.
+    await act(() => vi.advanceTimersByTimeAsync(SESSION_READ_TIMEOUT_MS / 2));
     expect(within(accounts).getByText('Loading your accounts')).toBeInTheDocument();
     expect(within(documents).getByText('Loading your documents')).toBeInTheDocument();
 
-    await act(() => vi.advanceTimersByTimeAsync(1));
+    await act(() => vi.advanceTimersByTimeAsync(SESSION_READ_TIMEOUT_MS / 2));
     expect(within(accounts).queryByText('Loading your accounts')).toBeNull();
     expect(within(documents).queryByText('Loading your documents')).toBeNull();
     expect(within(accounts).getByRole('alert')).toHaveTextContent(

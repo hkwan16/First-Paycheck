@@ -1,9 +1,11 @@
-"""The check-in engine (spec 015 rules 8-15 and 23).
+"""The check-in engine (spec 015 rules 8-15, 23 and 25).
 
 ``reconcile`` is pure: given what a check-in holds, what the finders found and
 which keys other check-ins already reported, it says what to insert, update,
 retract and drop. ``run_check_in`` is the thin writer the ``checkin.monthly``
-job calls in one user session, under RLS. ``queue_refresh`` is how a finished
+job calls in one user session, under RLS. ``refresh_dates`` is the smaller
+writer ``POST /decisions`` calls in its own transaction: rule 7's finders only,
+over the open check-in's date findings. ``queue_refresh`` is how a finished
 recurring detection asks for a refresh, and ``queue_check_in_now`` how the
 user does (``POST /check-ins``). ``settle_status`` keeps a check-in's
 status in step with its findings, for the engine and ``PATCH``.
@@ -14,15 +16,16 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
-from checkin.facts import load_facts
-from checkin.findings import Finding, all_findings
+from checkin.facts import load_events, load_facts
+from checkin.findings import Facts, Finding, all_findings, overdue_deadline, upcoming_deadline
+from db.calendar import DATE_FINDINGS
 from db.enums import (
     CheckinStatus,
     CheckinTrigger,
@@ -40,6 +43,7 @@ __all__ = [
     "CONDITIONS",
     "Changes",
     "CheckInRun",
+    "DateRefresh",
     "Existing",
     "Subjects",
     "Trigger",
@@ -50,6 +54,7 @@ __all__ = [
     "queue_check_in_now",
     "queue_refresh",
     "reconcile",
+    "refresh_dates",
     "run_check_in",
     "run_date",
     "settle_status",
@@ -236,6 +241,39 @@ def _row(user_id: uuid.UUID, check_in_id: uuid.UUID, finding: Finding) -> CheckI
     )
 
 
+def _reported_elsewhere(
+    session: Session, check_in_id: uuid.UUID, candidates: Sequence[Finding]
+) -> set[str]:
+    """Rule 10.1: the candidates' keys another of the user's check-ins already holds."""
+    return set(
+        session.scalars(
+            select(CheckInFinding.key).where(
+                CheckInFinding.check_in_id != check_in_id,
+                CheckInFinding.key.in_([finding.key for finding in candidates]),
+            )
+        )
+    )
+
+
+def _write(
+    session: Session,
+    user_id: uuid.UUID,
+    check_in_id: uuid.UUID,
+    rows: Mapping[uuid.UUID, CheckInFinding],
+    changes: Changes,
+) -> None:
+    """Rules 10.2-10.4 on the rows: insert, update in place (the action stays), delete."""
+    for finding in changes.insert:
+        session.add(_row(user_id, check_in_id, finding))
+    for row_id, finding in changes.update:
+        row = rows[row_id]
+        row.severity = finding.severity
+        row.decision_id = finding.decision_id
+        row.payload = finding.payload.model_dump(mode="json")
+    if changes.retract:
+        session.execute(delete(CheckInFinding).where(CheckInFinding.id.in_(changes.retract)))
+
+
 def settle_status(session: Session, check_in: CheckIn, now: dt.datetime) -> None:
     """Rule 13: completed when every finding (at least one) has a user action."""
     total, handled = session.execute(
@@ -294,14 +332,7 @@ def run_check_in(
             select(CheckInFinding).where(CheckInFinding.check_in_id == check_in.id)
         )
     }
-    elsewhere = set(
-        session.scalars(
-            select(CheckInFinding.key).where(
-                CheckInFinding.check_in_id != check_in.id,
-                CheckInFinding.key.in_([finding.key for finding in candidates]),
-            )
-        )
-    )
+    elsewhere = _reported_elsewhere(session, check_in.id, candidates)
     subjects = Subjects(
         charge_ids=set(session.scalars(select(RecurringCharge.id))),
         current_stub_ids=paychecks.keys(),
@@ -320,15 +351,7 @@ def run_check_in(
         candidates,
         elsewhere,
     )
-    for finding in changes.insert:
-        session.add(_row(user_id, check_in.id, finding))
-    for row_id, finding in changes.update:
-        row = rows[row_id]
-        row.severity = finding.severity
-        row.decision_id = finding.decision_id
-        row.payload = finding.payload.model_dump(mode="json")
-    if changes.retract:
-        session.execute(delete(CheckInFinding).where(CheckInFinding.id.in_(changes.retract)))
+    _write(session, user_id, check_in.id, rows, changes)
 
     # Rule 11: surfacing consumes the new and changed flags.
     surfaced = [
@@ -360,6 +383,66 @@ def run_check_in(
         retracted=len(changes.retract),
         dropped=len(changes.dropped),
         marked_active=marked,
+    )
+
+
+@dataclass(frozen=True)
+class DateRefresh:
+    """What a saved decision's date refresh did to the open check-in (rule 25)."""
+
+    check_in_id: uuid.UUID
+    inserted: int = 0
+    updated: int = 0
+    retracted: int = 0
+
+
+def refresh_dates(session: Session, user_id: uuid.UUID, *, now: dt.datetime) -> DateRefresh | None:
+    """Rule 25: a saved decision moved or dismissed dates, so the open check-in of
+    the person's month judges its dates again, as of their today.
+
+    Only rule 7's finders run, over the open events as they stand after the
+    save, and only the check-in's date findings are reconciled (rule 10): the
+    new version's date is inserted, or updates the same day's finding in place;
+    the old version's date, whose event the save dismissed, is a cleared
+    condition and goes unless handled. ``as_of`` moves to the day the dates
+    were judged; ``last_run_at`` stays, because no pay stubs or spending were
+    compared (rule 9a). None when the month has no open check-in (rule 8).
+    """
+    day = person_day(session, user_id, now)
+    period = day.month
+    _lock(session, f"checkin:{user_id}")
+    check_in = _scheduled(session, period)
+    if check_in is None or check_in.status is not CheckinStatus.OPEN:
+        return None
+    today = run_date(period, day.today)
+    facts = Facts(period=period, today=today, events=load_events(session, today))
+    candidates = [*upcoming_deadline(facts), *overdue_deadline(facts)]
+    rows = {
+        row.id: row
+        for row in session.scalars(
+            select(CheckInFinding).where(
+                CheckInFinding.check_in_id == check_in.id,
+                CheckInFinding.kind.in_(DATE_FINDINGS),
+            )
+        )
+    }
+    changes = reconcile(
+        [
+            Existing(id=row.id, key=row.key, kind=row.kind, handled=row.user_action is not None)
+            for row in rows.values()
+        ],
+        candidates,
+        _reported_elsewhere(session, check_in.id, candidates),
+    )
+    _write(session, user_id, check_in.id, rows, changes)
+    check_in.as_of = today
+    session.flush()
+    settle_status(session, check_in, now)
+    return DateRefresh(
+        check_in_id=check_in.id,
+        inserted=len(changes.insert),
+        updated=len(changes.update),
+        retracted=len(changes.retract),
     )
 
 

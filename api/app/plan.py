@@ -18,8 +18,9 @@ from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
 from app.decision_review import ReviewContext, ReviewReason, load_context, review
+from app.explanations import current_setup, is_explainable, is_stale
 from app.routers.calendar import CalendarEventOut, event_out
-from app.routers.explain import CitationOut, current_setup, is_explainable, is_stale
+from app.routers.explain import CitationOut
 from app.routers.goals import GoalOut, goal_out
 from app.types import UtcDateTime
 from calc.registry import calculator

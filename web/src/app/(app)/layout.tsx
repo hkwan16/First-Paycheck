@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import { AppSideNav } from '@/components/chrome/AppSideNav';
 import { Header } from '@/components/chrome/Header';
 import { HeaderAccount } from '@/components/chrome/HeaderAccount';
+import { LoadStatusNotice } from '@/components/chrome/LoadStatusNotice';
 import { SessionProblemNotice } from '@/components/chrome/SessionProblemNotice';
 import { Shell } from '@/components/chrome/Shell';
 import { SideNav } from '@/components/chrome/SideNav';
@@ -39,6 +40,8 @@ export default function AppLayout({ children }: Readonly<{ children: ReactNode }
     >
       {/* Why nothing loads, when the browser cannot read its session (issue 225). */}
       <SessionProblemNotice />
+      {/* The app is waking up, or a load the API never answered, with Try again (issue 258). */}
+      <LoadStatusNotice />
       {/* The person's day is the browser's zone's (spec 019 rule 5). */}
       <TimeZoneSync />
       <Suspense fallback={null}>

@@ -15,6 +15,7 @@ from app.config import Settings
 from app.deps import alembic_revision, worker_state
 from app.logs import JsonFormatter
 from app.main import create_app
+from jobs.scheduler import WorkerHealth
 from tests.support.tokens import make_token
 
 USER_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
@@ -24,7 +25,7 @@ ORIGIN = "https://first-paycheck.example"
 def build_app() -> FastAPI:
     app = create_app(Settings(_env_file=None, cors_origins=[ORIGIN]))
     app.dependency_overrides[alembic_revision] = lambda: "0001_roles"
-    app.dependency_overrides[worker_state] = lambda: "ok"
+    app.dependency_overrides[worker_state] = lambda: WorkerHealth("ok", None)
     router = APIRouter()
 
     @router.post("/whoami")

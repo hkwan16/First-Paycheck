@@ -178,6 +178,25 @@ const SURFACES: readonly Surface[] = [
     lead: 'Could not start reading the pay stub.',
   },
   {
+    name: 'removing a failed upload',
+    route: ['delete', '/docs/:id'],
+    arrange: () => {
+      db.documents = [
+        sampleDocument({
+          status: 'failed',
+          status_reason: 'unreadable_file',
+          page_count: null,
+          redaction_count: 0,
+        }),
+      ];
+    },
+    ui: () => <LinkScreen />,
+    act: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Remove failed pay stub' }));
+    },
+    lead: 'Could not remove the pay stub.',
+  },
+  {
     name: 'reading a document again from Confirm',
     route: ['post', '/docs/:id/extract'],
     arrange: () => {

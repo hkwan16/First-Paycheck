@@ -176,11 +176,19 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
       page.getByRole('heading', { level: 1, name: 'Why contribute 6% to your 401(k)' }),
     ).toBeVisible();
 
+    // The save queued the explanation (spec 008 rule 20a): the page says it is
+    // being written, or already shows it. The local stack runs LLM_FAKE=true:
+    // the fake drafts from the facts it is given and cites the first passage,
+    // so the verifier accepts it. The button is clicked only when nothing is
+    // writing it.
     const none = page.getByRole('region', { name: 'No explanation yet' });
-    await none.getByRole('button', { name: 'Write the explanation' }).click();
-    // The local stack runs LLM_FAKE=true: the fake drafts from the facts it is
-    // given and cites the first passage, so the verifier accepts it.
-    await expect(page.getByText(/^We checked every number here/)).toBeVisible({ timeout: 90_000 });
+    const verified = page.getByText(/^We checked every number here/);
+    await expect(verified.or(none)).toBeVisible({ timeout: 30_000 });
+    if (await none.isVisible()) {
+      const write = none.getByRole('button', { name: 'Write the explanation' });
+      if (await write.isEnabled()) await write.click();
+    }
+    await expect(verified).toBeVisible({ timeout: 90_000 });
     const sources = page.getByRole('region', { name: 'Sources' });
     await expect(sources.getByRole('link').first()).toHaveAttribute(
       'href',
