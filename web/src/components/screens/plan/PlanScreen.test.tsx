@@ -22,6 +22,7 @@ import {
 } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { W4_DECISION_ID } from '@/test/fixtures/w4';
+import { queryKeys } from '@/lib/api/keys';
 import { apiUrl, scriptJob } from '@/test/msw/handlers';
 import { planDb } from '@/test/msw/plan-handlers';
 import { server } from '@/test/msw/server';
@@ -352,6 +353,44 @@ describe('PlanScreen when the plan cannot be read', () => {
     );
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+});
+
+describe('PlanScreen when the plan cannot be read again (issue 325)', () => {
+  it('keeps the plan on screen, says it could not refresh, and Try again reads it again', async () => {
+    let refused = false;
+    server.use(
+      http.get(apiUrl('/plan'), () =>
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    const seen = requests();
+    const { user, queryClient } = await open();
+
+    // A save or a time zone change reads the plan again while the page is open.
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.plan() }));
+    const notice = await screen.findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent(
+      'Could not refresh. Showing what loaded before. Something went wrong.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
+    expect(region('401(k) match')).toBeInTheDocument();
+    expect(region('Next 90 days')).toBeInTheDocument();
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(seen.filter((r) => r === 'GET /plan')).toHaveLength(3);
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
   });
 });
 

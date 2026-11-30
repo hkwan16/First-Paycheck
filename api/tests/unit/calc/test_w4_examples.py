@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from calc.data import available_years
 from calc.w4 import AtWithholding, W4Input, W4Result, at_withholding, w4
 
 BASE_KEYS = [
@@ -576,7 +577,8 @@ def test_premiums_and_deferral_above_salary_are_invalid() -> None:
 
 
 def test_tax_year_without_constants_is_invalid() -> None:
-    with pytest.raises(ValidationError, match="2027"):
+    """Issue 324: the refusal names the year and the years the calculators cover."""
+    with pytest.raises(ValidationError, match="2027") as caught:
         W4Input.model_validate(
             {
                 "salary_cents": 5_000_000,
@@ -585,6 +587,9 @@ def test_tax_year_without_constants_is_invalid() -> None:
                 "tax_year": 2027,
             }
         )
+    message = str(caught.value)
+    assert "This calculator has the federal tax figures for" in message
+    assert all(str(year) in message for year in available_years())
 
 
 @pytest.mark.parametrize(

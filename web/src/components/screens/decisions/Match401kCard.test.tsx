@@ -51,6 +51,9 @@ const result = () => within(card()).getByRole('group', { name: 'Your numbers' })
 const slider = () => within(card()).getByRole('slider', { name: /Your contribution/ });
 const saveButton = () => within(card()).getByRole('button', { name: /^Save|^Saved/ });
 const settle = () => act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+/** The API's refusal of a pay stub dated a year it has no tables for (issue 324). */
+const NO_TABLES_FOR_2027 =
+  'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.';
 
 function renderCard() {
   return renderWithProviders(<Match401kCard />, { advanceTimers: vi.advanceTimersByTime });
@@ -784,24 +787,18 @@ describe('Match401kCard before it can calculate', () => {
   });
 
   it("shows the calculator's refusal as a sentence", async () => {
+    // Issue 324: the API's sentence for a pay stub dated a year it has no tables for.
     savedDecision();
     server.use(
       http.post(apiUrl('/calc/401k-match'), () =>
         HttpResponse.json(
-          {
-            error: {
-              code: 'validation_error',
-              message: 'We do not have the federal tax figures for 2026 yet',
-            },
-          },
+          { error: { code: 'validation_error', message: NO_TABLES_FOR_2027 } },
           { status: 422 },
         ),
       ),
     );
     renderCard();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We do not have the federal tax figures for 2026 yet',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_TABLES_FOR_2027);
     expect(result()).not.toHaveTextContent('You capture');
     drag(6);
     await settle();

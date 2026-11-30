@@ -200,6 +200,7 @@ export function sampleDecision(overrides: Partial<Decision> = {}): Decision {
     result: { ...result },
     created_at: SAMPLE_SAVED_AT,
     is_current: true,
+    explain_job_id: null,
     review: [],
     ...overrides,
   };

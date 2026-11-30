@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -14,6 +15,8 @@ from sqlalchemy import Connection, text
 from app import ratelimit
 from app.db import user_session_for
 from app.deps import get_now
+from db.enums import JobKind
+from jobs import queue
 from jobs.context import Services
 from jobs.registry import default_handlers
 from jobs.worker import Worker
@@ -166,6 +169,75 @@ def test_a_replaced_document_is_not_read_again(
     response = client.post(f"/docs/{document_id}/extract")
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "document_replaced"
+
+
+def reading_job(
+    connection: Connection, user: FixtureUser, document_id: uuid.UUID, *, status: str
+) -> uuid.UUID:
+    """The job an ``extracting`` document is under, left in ``status`` by hand."""
+    with user_session_for(user.id, bind=connection) as session:
+        job_id = queue.enqueue(
+            session,
+            user_id=user.id,
+            kind=JobKind.INGEST_EXTRACT,
+            payload={"document_id": str(document_id)},
+        )
+    connection.execute(
+        text(
+            "UPDATE jobs SET status = CAST(:status AS job_status), attempts = 5,"
+            " last_error = 'RuntimeError: the image library gave up',"
+            " finished_at = CASE WHEN :status = 'dead' THEN now() END WHERE id = :id"
+        ),
+        {"id": job_id, "status": status},
+    )
+    connection.execute(
+        text("UPDATE documents SET extract_job_id = :job WHERE id = :id"),
+        {"job": job_id, "id": document_id},
+    )
+    return job_id
+
+
+@pytest.mark.parametrize("job", ["dead", "missing"])
+def test_a_document_whose_reading_died_is_read_again(
+    frozen: Connection, client_as: Client, user_a: FixtureUser, job: str
+) -> None:
+    """Example 9 (issue 330): the worker crashed on its last attempt before it
+    wrote an outcome, or the job row is gone; the document must not stay stuck."""
+    document_id = make_document(frozen, user_a.id, data=STUB_PDF, status="extracting")
+    dead_job = reading_job(frozen, user_a, document_id, status="dead") if job == "dead" else None
+    jobs = job_count(frozen)
+    client = client_as(user_a)
+    assert listed(client, str(document_id))["can_read_again"] is True
+    assert client.get(f"/docs/{document_id}").json()["can_read_again"] is True
+
+    response = client.post(f"/docs/{document_id}/extract")
+
+    assert response.status_code == 202, response.text
+    new_job = response.json()["job_id"]
+    assert new_job != str(dead_job)
+    assert job_count(frozen) == jobs + 1
+    detail = client.get(f"/docs/{document_id}").json()
+    assert (detail["status"], detail["status_reason"], detail["can_read_again"]) == (
+        "extracting",
+        None,
+        False,
+    )
+
+
+def test_a_reading_in_flight_is_not_read_again(
+    frozen: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    """Example 10: a queued job is the reading; asking again returns it (spec 005 rule 9)."""
+    document_id = make_document(frozen, user_a.id, data=STUB_PDF, status="extracting")
+    job_id = reading_job(frozen, user_a, document_id, status="queued")
+    client = client_as(user_a)
+    assert listed(client, str(document_id))["can_read_again"] is False
+
+    response = client.post(f"/docs/{document_id}/extract")
+
+    assert response.status_code == 202, response.text
+    assert response.json()["job_id"] == str(job_id)
+    assert job_count(frozen) == 1
 
 
 def test_reading_again_counts_against_the_extract_limit(

@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from jobs.handlers.ingest_extract import DocumentExtractor
     from sync.categorize import CategoryLabeler
     from sync.pipeline import ProviderFactory
+    from verify.flow import Drafter
 
 
 def utc_now() -> dt.datetime:
@@ -36,6 +37,8 @@ class Services:
     provider_for: ProviderFactory | None = None
     labeler: CategoryLabeler | None = None
     extractor: DocumentExtractor | None = None
+    # Drafts explanations (spec 008 rule 20a); None means no model, and nothing is written.
+    explainer: Drafter | None = None
     # The jobs' clock (UTC); tests pass a fixed one.
     clock: Callable[[], dt.datetime] = utc_now
 

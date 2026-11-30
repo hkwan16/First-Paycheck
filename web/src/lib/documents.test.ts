@@ -4,8 +4,11 @@ import {
   documentStatusBadge,
   documentSubject,
   documentTypeLabel,
+  earlierCopiesText,
   hiddenText,
   payStubSubject,
+  removedText,
+  removeLabel,
   statusReasonText,
 } from './documents';
 
@@ -132,5 +135,74 @@ describe('documentSubject', () => {
 
   it('names nothing for a document nothing was confirmed from', () => {
     expect(documentSubject(nothing)).toBeNull();
+  });
+});
+
+describe('earlierCopiesText', () => {
+  it('counts the superseded copies folded under one control (spec 005 rule 22k)', () => {
+    expect(earlierCopiesText(1)).toBe('1 earlier copy');
+    expect(earlierCopiesText(2)).toBe('2 earlier copies');
+  });
+});
+
+describe('removeLabel', () => {
+  it('names each Remove for its own row (spec 005 rule 22j)', () => {
+    expect(
+      removeLabel({
+        type: 'pay_stub',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove failed pay stub');
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove failed benefits summary');
+    expect(
+      removeLabel({
+        type: 'pay_stub',
+        status: 'confirmed',
+        superseded: true,
+        employer_name: 'Acme Corp',
+        pay_date: '2026-10-15',
+        plan_names: [],
+      }),
+    ).toBe('Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026');
+  });
+});
+
+describe('removedText', () => {
+  it('says what left the list, and that a copy still counts', () => {
+    expect(
+      removedText({
+        type: 'pay_stub',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Removed the failed pay stub.');
+    expect(
+      removedText({
+        type: 'pay_stub',
+        status: 'confirmed',
+        superseded: true,
+        employer_name: 'Acme Corp',
+        pay_date: '2026-10-15',
+        plan_names: [],
+      }),
+    ).toBe(
+      'Removed an earlier copy of your pay stub (Acme Corp, paid Oct 15, 2026). The newer copy still counts.',
+    );
   });
 });

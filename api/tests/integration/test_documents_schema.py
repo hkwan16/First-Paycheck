@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import Connection, func, select, table, text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import IntegrityError
 
 from app.db import user_session_for
 from db.enums import CORE_ENUMS, DOCUMENT_ENUMS
@@ -223,10 +223,21 @@ def test_deleting_a_user_removes_replaced_documents(
     assert remaining == 0
 
 
-def test_users_cannot_delete_documents(db_connection: Connection, user_a: FixtureUser) -> None:
+def test_users_delete_only_their_own_documents(
+    db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Migration 0027 lets the owner delete a document (spec 005 rule 22j); the
+    owner policy hides everyone else's rows, so B's delete of A's row touches
+    nothing and A's own delete takes the blob with it."""
     document = make_document(db_connection, user_a.id)
-    with pytest.raises(DBAPIError, match="permission denied"):
-        as_user(db_connection, user_a, "DELETE FROM documents WHERE id = :id", id=document)
+    gone = as_user(db_connection, user_b, "DELETE FROM documents WHERE id = :id", id=document)
+    assert gone.rowcount == 0
+    assert visible(db_connection, user_a, "documents") == 1
+
+    gone = as_user(db_connection, user_a, "DELETE FROM documents WHERE id = :id", id=document)
+    assert gone.rowcount == 1
+    assert visible(db_connection, user_a, "documents") == 0
+    assert visible(db_connection, user_a, "document_blobs") == 0
 
 
 def test_benefits_chunks_are_searchable(db_connection: Connection, user_a: FixtureUser) -> None:

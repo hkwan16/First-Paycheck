@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from calc.data import covered_years_message
 from tests.support.tokens import make_token
 from tests.unit.calc.test_health_plans_examples import A, B, payload
 
@@ -278,3 +279,25 @@ def test_w4_invalid_input_is_422(client: TestClient, change: dict[str, Any], fra
 def test_w4_requires_a_signed_in_user() -> None:
     response = TestClient(create_app()).post("/calc/w4", json=W4_EXAMPLE_5)
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/calc/401k-match", EXAMPLE_1),
+        ("/calc/health-plans", payload([A, B], 6_500_000, 0)),
+        ("/calc/w4", W4_EXAMPLE_5),
+    ],
+)
+def test_a_year_without_tables_names_the_covered_years(
+    client: TestClient, path: str, body: dict[str, Any]
+) -> None:
+    """Issue 324: a 2027 stub gets the sentence the card shows, not a bare 422."""
+    response = client.post(path, json={**body, "tax_year": 2027})
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["message"] == covered_years_message(2027)
+    assert error["details"]["errors"] == [
+        {"path": ["tax_year"], "message": covered_years_message(2027)}
+    ]

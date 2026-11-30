@@ -92,9 +92,14 @@ describe('saveErrorText', () => {
     );
     expect(
       saveErrorText(
-        apiError('validation_error', 'We do not have the federal tax figures for 2027 yet'),
+        apiError(
+          'validation_error',
+          'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+        ),
       ),
-    ).toBe('We do not have the federal tax figures for 2027 yet');
+    ).toBe(
+      'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+    );
     // A field path is for developers (spec 008 rule 22a): the card's own sentence instead.
     expect(saveErrorText(apiError('validation_error', 'inputs.tax_year: Field required'))).toBe(
       'Could not save this decision. Try again.',

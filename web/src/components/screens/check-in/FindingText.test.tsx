@@ -148,6 +148,24 @@ describe('FindingText', () => {
     expect(show(overdue, true).body).toBe('It was due Nov 6, 2026, and was not marked done.');
   });
 
+  it('overdue_deadline: a handled date says what the person did, not to do it (issue 260)', () => {
+    // Spec 015 rule 26: the action is read now, so the words are the same on a record.
+    const at = '2026-11-18T09:00:00Z';
+    const done = { ...overdueFinding(), user_action: 'done' as const, user_action_at: at };
+    const dismissed = {
+      ...overdueFinding(),
+      user_action: 'dismissed' as const,
+      user_action_at: at,
+    };
+    for (const past of [false, true]) {
+      expect(show(done, past).body).toBe('It was due Nov 6, 2026. You marked it done.');
+      expect(show(dismissed, past).body).toBe('It was due Nov 6, 2026. You dismissed it.');
+    }
+    // A date still ahead reads the same whatever was done about it.
+    const upcomingDone = { ...deadlineFinding(), user_action: 'done' as const, user_action_at: at };
+    expect(show(upcomingDone).body).toBe('Due Nov 20, 2026.');
+  });
+
   it('words a past check-in’s findings in the past (spec 015 rule 9b)', () => {
     expect(show(electionFinding(), true)).toEqual({
       title: 'Your pay stub put 2% in your 401(k). You had chosen 4%.',

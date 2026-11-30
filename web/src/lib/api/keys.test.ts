@@ -72,6 +72,7 @@ describe('invalidateForJob', () => {
       [
         'categorize.run',
         'checkin.monthly',
+        'explain.write',
         'ingest.extract',
         'plan.export',
         'recurring.detect',
@@ -196,6 +197,10 @@ describe('plan keys', () => {
 
   it('a finished export changes no cached read', () => {
     expect(JOB_INVALIDATES['plan.export']).toEqual([]);
+  });
+
+  it('a written explanation refreshes every explanation read and the plan (spec 008 rule 20a)', () => {
+    expect(JOB_INVALIDATES['explain.write']).toEqual([queryKeys.explanation(), queryKeys.plan()]);
   });
 });
 

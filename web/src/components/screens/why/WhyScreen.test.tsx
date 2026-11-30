@@ -1,4 +1,4 @@
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DECISION_V1_ID,
@@ -11,9 +11,10 @@ import { EMERGENCY_DECISION_ID } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { db, replacedDecision, savedDecision } from '@/test/msw/db';
 import { savedEmergencyFund } from '@/test/msw/planning-handlers';
-import { apiUrl } from '@/test/msw/handlers';
+import { apiUrl, explainJobStates, scriptJob } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
-import { renderWithProviders, screen, waitFor, within } from '@/test/render';
+import { act, renderWithProviders, screen, waitFor, within } from '@/test/render';
+import { JOB_POLL_MS } from '@/lib/api/hooks';
 import { WhyScreen } from './WhyScreen';
 
 function explainBodies() {
@@ -62,6 +63,14 @@ describe('WhyScreen, verified', () => {
     // Issue 204: no prompt version, retry count or check tiles.
     expect(container).not.toHaveTextContent(INTERNALS);
     expect(screen.queryByText(/Retries/)).not.toBeInTheDocument();
+  });
+
+  it('links back to the list of saved decisions (issue 266)', async () => {
+    renderWhy();
+    expect(await screen.findByRole('link', { name: 'All saved decisions' })).toHaveAttribute(
+      'href',
+      '/why',
+    );
   });
 
   it('shows the explanation, its numbers and what would change it', async () => {
@@ -254,6 +263,89 @@ describe('WhyScreen with no explanation yet', () => {
     expect(bodies).toEqual([{ decision_id: DECISION_V1_ID, force: false }]);
   });
 
+  it('says it is being written when a save queued its job, then shows it (spec 008 rule 20a)', async () => {
+    const bodies = explainBodies();
+    const jobId = scriptJob(
+      explainJobStates('5e000000-0000-4000-8000-00000000ee01', DECISION_V1_ID),
+      () => db.explanations.set(DECISION_V1_ID, [sampleExplanation()]),
+    );
+    db.decisions[0]!.explain_job_id = jobId;
+    renderWhy();
+
+    const card = await screen.findByRole('region', { name: 'No explanation yet' });
+    const write = within(card).getByRole('button', { name: 'Write the explanation' });
+    await waitFor(() => expect(write).toHaveAttribute('aria-busy', 'true'));
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      'Writing the explanation and checking its numbers. This can take up to half a minute.',
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+    await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+    expect(await screen.findByText(new RegExp(CHECKED))).toBeInTheDocument();
+    // The worker wrote it; the page asked for nothing.
+    expect(bodies).toEqual([]);
+  });
+
+  it('keeps Write busy before the saved job has answered its first poll', async () => {
+    const bodies = explainBodies();
+    const jobId = scriptJob(
+      explainJobStates('5e000000-0000-4000-8000-00000000ee03', DECISION_V1_ID),
+    );
+    db.decisions[0]!.explain_job_id = jobId;
+    let answer = () => {};
+    const firstPoll = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get(apiUrl('/jobs/:job_id'), async () => {
+        await firstPoll;
+        return undefined;
+      }),
+    );
+    const { user } = renderWhy();
+    const card = await screen.findByRole('region', { name: 'No explanation yet' });
+    const write = within(card).getByRole('button', { name: 'Write the explanation' });
+
+    expect(write).toHaveAttribute('aria-busy', 'true');
+    await user.click(write);
+    expect(bodies).toEqual([]);
+    answer();
+  });
+
+  it('offers to write one once the job it followed is dead', async () => {
+    const bodies = explainBodies();
+    const jobId = scriptJob([
+      {
+        ...explainJobStates('5e000000-0000-4000-8000-00000000ee02', DECISION_V1_ID)[0]!,
+        status: 'dead',
+        last_error: 'OperationalError: connection lost',
+      },
+    ]);
+    db.decisions[0]!.explain_job_id = jobId;
+    let answer = () => {};
+    const firstPoll = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get(apiUrl('/jobs/:job_id'), async () => {
+        await firstPoll;
+        return undefined;
+      }),
+    );
+    const { user } = renderWhy();
+    const card = await screen.findByRole('region', { name: 'No explanation yet' });
+    const write = within(card).getByRole('button', { name: 'Write the explanation' });
+    expect(write).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      answer();
+      await firstPoll;
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Write the explanation' })).not.toHaveAttribute(
+        'aria-busy',
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Write the explanation' }));
+    await waitFor(() => expect(bodies).toEqual([{ decision_id: DECISION_V1_ID, force: false }]));
+    expect(await screen.findByText(new RegExp(CHECKED))).toBeInTheDocument();
+  });
+
   it('says calmly that explanations are off, and still shows the numbers saved', async () => {
     db.llmConfigured = false;
     const { user } = renderWhy();
@@ -403,6 +495,10 @@ describe('WhyScreen, a replaced decision (spec 008 rule 19c, issue 227)', () => 
     expect(screen.queryByRole('button', { name: 'Write the explanation' })).not.toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Your saved numbers' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Change this decision' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All saved decisions' })).toHaveAttribute(
+      'href',
+      '/why',
+    );
   });
 
   it('says an emergency fund was replaced, above its saved numbers', async () => {
@@ -451,5 +547,58 @@ describe('WhyScreen for a decision that is not there', () => {
       'href',
       '/why',
     );
+  });
+});
+
+describe('WhyScreen when the decision cannot be read (issue 327)', () => {
+  const decisionUrl = apiUrl('/decisions/:id');
+  const failedPage = async () => {
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Could not load this decision',
+    });
+    // One titled h1, not a nameless skeleton; nothing of an explanation without its decision.
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
+    expect(screen.queryByRole('region', { name: 'What this means' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See your saved decisions' })).toHaveAttribute(
+      'href',
+      '/why',
+    );
+    return screen.getByRole('alert');
+  };
+
+  it("says so with the API's sentence on a 500, and Try again reads the decision again", async () => {
+    server.use(
+      http.get(
+        decisionUrl,
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Database is busy' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { user } = renderWhy();
+    const alert = await failedPage();
+    expect(alert).toHaveTextContent('Database is busy');
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Why contribute 4% to your 401(k)' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says to check the connection when the read got no answer, and Try again reads it again', async () => {
+    server.use(http.get(decisionUrl, () => HttpResponse.error(), { once: true }));
+    const { user } = renderWhy();
+    const alert = await failedPage();
+    expect(alert).toHaveTextContent('Check your connection and try again.');
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Why contribute 4% to your 401(k)' }),
+    ).toBeInTheDocument();
   });
 });

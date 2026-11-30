@@ -1,13 +1,16 @@
 import { waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { samplePayStub } from '@/test/fixtures/documents';
 import { db, emptyDb, emptyDocuments, savedDecision } from '@/test/msw/db';
+import { apiUrl } from '@/test/msw/handlers';
+import { server } from '@/test/msw/server';
 import { spendingDb } from '@/test/msw/spending-handlers';
 import { emptyPlan, partialPlan } from '@/test/fixtures/plan';
 import { planDb } from '@/test/msw/plan-handlers';
 import { renderHookWithClient } from '@/test/render';
 import { useDecisions } from './decisions';
-import { useSetupFacts, useSetupProgress } from './setup';
+import { useSetupFacts, useSetupProgress, useSetupReads } from './setup';
 
 describe('useSetupFacts', () => {
   it('reads accounts, transactions, documents, pay stubs and the summary, and counts pending routes as nothing yet', async () => {
@@ -130,5 +133,31 @@ describe('useSetupProgress with the plan', () => {
     }));
     await waitFor(() => expect(result.current.facts.planNeedsReviewCount).toBe(2));
     expect(result.current.progress.plan).toBe(false);
+  });
+});
+
+describe('useSetupReads', () => {
+  it('is pending until every read has answered, then success', async () => {
+    const { result } = renderHookWithClient(() => useSetupReads());
+    expect(result.current.status).toBe('pending');
+    expect(result.current.facts.accounts).toBe(0);
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.facts).toMatchObject({ accounts: 2, documents: 1, transactions: 16 });
+  });
+
+  it('is an error once any read has failed, whatever the others answered', async () => {
+    server.use(
+      http.get(apiUrl('/plan'), () =>
+        HttpResponse.json(
+          { error: { code: 'internal_error', message: 'Something went wrong.' } },
+          { status: 500 },
+        ),
+      ),
+    );
+    const { result } = renderHookWithClient(() => useSetupReads());
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    // The facts still read what did answer, as the side nav's marks do.
+    await waitFor(() => expect(result.current.facts.accounts).toBe(2));
+    expect(result.current.facts.planMissingCount).toBeNull();
   });
 });

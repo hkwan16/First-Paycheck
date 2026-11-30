@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JOB_POLL_MS } from '@/lib/api/hooks';
+import { queryKeys } from '@/lib/api/keys';
 import { toneSoft } from '@/lib/design/tone';
 import { dynamicCashflow } from '@/test/fixtures/cashflow';
 import {
@@ -278,7 +279,7 @@ describe('CheckInScreen', () => {
     expect(await within(card).findByRole('table', { name: 'Investments' })).toBeInTheDocument();
   });
 
-  it('lists the open dates due by the end of next month, overdue ones first', async () => {
+  it('lists the overdue dates under their own heading, above the ones coming up (issue 260)', async () => {
     db.calendar = [
       {
         ...novemberCalendar()[0]!,
@@ -301,17 +302,43 @@ describe('CheckInScreen', () => {
       if (url.pathname === '/calendar') asked.push(url.search);
     });
     await open();
-    const card = await screen.findByRole('region', { name: 'Coming up' });
-    await within(card).findByText('Health plan enrollment deadline');
-    const items = within(card).getAllByRole('listitem');
-    expect(items).toHaveLength(4);
-    // Issue 233: a date that passed with nothing done says so.
-    expect(items[0]).toHaveTextContent('Give your employer your updated Form W-4');
-    expect(within(items[0]!).getByText('Overdue')).toBeVisible();
-    expect(items[0]).toHaveTextContent('Was due Oct 31, 2026');
-    expect(items[1]).not.toHaveTextContent('Overdue');
-    expect(items[1]).toHaveTextContent('Due Nov 20, 2026');
+    const comingUp = await screen.findByRole('region', { name: 'Coming up' });
+    await within(comingUp).findByText('Health plan enrollment deadline');
+    // Issue 233: a date that passed with nothing done says so; issue 260: it is
+    // not headed "Coming up".
+    const overdue = screen.getByRole('region', { name: 'Overdue' });
+    const late = within(overdue).getAllByRole('listitem');
+    expect(late).toHaveLength(1);
+    expect(late[0]).toHaveTextContent('Give your employer your updated Form W-4');
+    expect(late[0]).toHaveTextContent('Was due Oct 31, 2026');
+    const ahead = within(comingUp).getAllByRole('listitem');
+    expect(ahead).toHaveLength(3);
+    expect(comingUp).not.toHaveTextContent('Form W-4');
+    expect(comingUp).not.toHaveTextContent(/Overdue|Was due/);
+    expect(ahead[0]).toHaveTextContent('Due Nov 20, 2026');
+    expect(
+      overdue.compareDocumentPosition(comingUp) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // One read of the calendar serves both.
     expect(asked).toEqual(['?to=2026-12-31']);
+  });
+
+  it('has no Overdue heading when every date is still ahead', async () => {
+    db.calendar = novemberCalendar();
+    await open();
+    const comingUp = await screen.findByRole('region', { name: 'Coming up' });
+    await within(comingUp).findByText('Health plan enrollment deadline');
+    expect(screen.queryByRole('region', { name: 'Overdue' })).toBeNull();
+  });
+
+  it('says nothing else is due when only overdue dates remain', async () => {
+    db.calendar = [{ ...novemberCalendar()[0]!, due_at: '2026-10-31', overdue: true }];
+    await open();
+    const comingUp = await screen.findByRole('region', { name: 'Coming up' });
+    expect(await within(comingUp).findByText('Nothing else is due by Dec 31, 2026.')).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Overdue' })).getAllByRole('listitem'),
+    ).toHaveLength(1);
   });
 
   it('calls the deposits Income deposited, as Spending does (issue 235)', async () => {
@@ -370,6 +397,42 @@ describe('CheckInScreen', () => {
     expect(card).not.toHaveTextContent('up to today');
     // The dates coming up are today's, not the record's.
     expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull();
+  });
+
+  it('keeps the check-in on screen when it cannot be read again, and Try again reads it again (issue 325)', async () => {
+    let refused = false;
+    server.use(
+      http.get(apiUrl('/check-ins/:id'), () =>
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    const { user, queryClient, findings } = await open();
+
+    // Marking a finding, a sync or a time zone change reads the check-in again while it is open.
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.checkIn(NOVEMBER_ID) }));
+    const notice = await screen.findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent(
+      'Could not refresh. Showing what loaded before. Something went wrong.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'November check-in' }),
+    ).toBeInTheDocument();
+    expect(handledBadge(findings)).toHaveTextContent('0 of 7 handled');
+    expect(within(findings).getAllByRole('listitem')).toHaveLength(7);
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(handledBadge(findings)).toHaveTextContent('0 of 7 handled');
   });
 
   it('says a check-in it cannot find is not there, and links to the list', async () => {

@@ -40,7 +40,8 @@ def put(connection: Connection, user: FixtureUser, job_id: uuid.UUID, data: byte
 
 def test_job_kind_has_plan_export(db_connection: Connection) -> None:
     labels = db_connection.execute(text("SELECT enum_range(NULL::job_kind)::text[]")).scalar_one()
-    assert labels[-1] == "plan.export"
+    # 0013 added plan.export after 0002's seven labels; 0028 added explain.write after it.
+    assert labels[-2:] == ["plan.export", "explain.write"]
     assert labels == [kind.value for kind in JobKind]
 
 

@@ -386,7 +386,12 @@ export interface paths {
     get: operations['get_document'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Remove Document
+     * @description Remove a failed upload's row and file, or retire a confirmed copy a newer
+     *     confirm superseded, which keeps its stub (spec 005 rule 22j).
+     */
+    delete: operations['remove_document'];
     options?: never;
     head?: never;
     patch?: never;
@@ -527,8 +532,8 @@ export interface paths {
     /**
      * Health
      * @description The running commit, the database's migration revision, whether the
-     *     worker was active in the last 5 minutes and whether Plaid is configured
-     *     (setting names only). No auth.
+     *     worker was active in the last three minutes and when its scheduler last
+     *     ticked, and whether Plaid is configured (setting names only). No auth.
      */
     get: operations['health'];
     put?: never;
@@ -1517,6 +1522,8 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /**
        * Id
        * Format: uuid
@@ -1554,6 +1561,8 @@ export interface components {
        * Format: uuid
        */
       decision_id: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /** Goal Id */
       goal_id: string | null;
       /** Supersedes Id */
@@ -1616,6 +1625,8 @@ export interface components {
     DocumentDetail: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -1657,6 +1668,8 @@ export interface components {
     DocumentOut: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -2142,6 +2155,8 @@ export interface components {
       alembic_revision: string | null;
       /** Git Sha */
       git_sha: string;
+      /** Last Tick At */
+      last_tick_at: string | null;
       plaid: components['schemas']['PlaidHealth'];
       /**
        * Status
@@ -2308,7 +2323,8 @@ export interface components {
       | 'recurring.detect'
       | 'checkin.monthly'
       | 'schedule.tick'
-      | 'plan.export';
+      | 'plan.export'
+      | 'explain.write';
     /** JobOut */
     JobOut: {
       /**
@@ -4855,6 +4871,62 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_document: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

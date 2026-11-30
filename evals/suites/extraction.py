@@ -32,6 +32,7 @@ from evals.suites.live import live_gateway
 from ingest.pipeline import prepare_document
 from ingest.proposal import pay_stub_proposal
 from llm.gateway import (
+    EXTRACT_PAY_STUB_PROMPT,
     LLMError,
     ModelPage,
 )
@@ -106,4 +107,4 @@ def run(budget: Budget) -> SuiteResult:
     return replace(result, cost_cents=live.spent_cents)
 
 
-SUITE = Suite(name="extraction", llm=True, run=run)
+SUITE = Suite(name="extraction", llm=True, run=run, prompts=dict([EXTRACT_PAY_STUB_PROMPT]))

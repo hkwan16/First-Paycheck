@@ -112,6 +112,39 @@ def test_before_send_matches_the_authorization_header_in_any_case() -> None:
     assert scrubbed["request"]["headers"] == {}
 
 
+SQL_ERROR = (
+    "(psycopg.errors.UniqueViolation) duplicate key value violates unique constraint"
+    ' "category_rules_key"\nDETAIL:  Key (merchant_norm)=(SECRET-MERCHANT-42) already exists.\n'
+    "[SQL: INSERT INTO category_rules (merchant_norm)\n  VALUES (%(merchant)s)]\n"
+    "[parameters: {'merchant': 'SECRET-MERCHANT-42'}]\n"
+    "(Background on this error at: https://sqlalche.me/e/21/gkpj)"
+)
+
+
+def test_before_send_drops_sql_parameters_and_detail_from_exception_values() -> None:
+    """A dead job's IntegrityError reaches Sentry as the driver's first line (issue 321)."""
+    event: Event = {
+        "exception": {
+            "values": [
+                {"type": "IntegrityError", "value": SQL_ERROR},
+                {"type": "RuntimeError", "value": "plain"},
+            ]
+        },
+        "logentry": {"message": "job failed: %s", "formatted": f"job failed: {SQL_ERROR}"},
+    }
+    scrubbed = sentry.scrubber("worker")(event, {})
+    assert scrubbed is not None
+    values = scrubbed["exception"]["values"]
+    assert values[0]["value"] == (
+        "(psycopg.errors.UniqueViolation) duplicate key value violates unique constraint"
+        ' "category_rules_key"\n(Background on this error at: https://sqlalche.me/e/21/gkpj)'
+    )
+    assert values[1]["value"] == "plain"
+    sent = json.dumps(scrubbed)
+    for leak in ("INSERT", "[SQL", "[parameters", "DETAIL", "SECRET-MERCHANT-42"):
+        assert leak not in sent
+
+
 # Runs in a child process: sentry_sdk.init installs a process-wide client.
 REAL_SDK_PROBE = """
 import json, sys

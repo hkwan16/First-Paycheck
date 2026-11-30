@@ -21,10 +21,19 @@ Deterministic suites may not drop below their baseline at all (tolerance 0).
 An LLM metric may drop by 2 points or by one case's worth, whichever is larger
 (``tolerances``), so one answer the model gets wrong on one run and right on the
 next does not fail a metric measured over few cases. A metric above its
-baseline passes. ``--update-baseline`` rewrites the baseline from this run;
-commit that change on its own. ``--report`` is written even when the cost cap
-stops the run, with the reason under ``stopped``; the suites that could not run
-are under ``unavailable`` with what each is missing.
+baseline passes.
+
+The baseline holds, per suite, ``metrics`` and, for an LLM suite, ``prompts``:
+the gateway prompt versions the suite ran on when the entry was recorded (spec
+003 rule 29a). A prompt the suite has since moved past is a regression (the
+numbers were measured on other words), a metric the suite reports with no
+baseline value is one too, and each metric with a target in its spec has a
+floor (``FLOORS``) a run may not go under even at its baseline.
+``--update-baseline`` rewrites the baseline from this run, prompts included, and
+refuses to write a value under its floor; commit that change on its own.
+``--report`` is written even when the cost cap stops the run, with the reason
+under ``stopped``; the suites that could not run are under ``unavailable`` with
+what each is missing.
 """
 
 from __future__ import annotations
@@ -33,6 +42,7 @@ import argparse
 import json
 import os
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +53,63 @@ DEFAULT_BASELINE = Path(__file__).resolve().parent / "baseline.json"
 DETERMINISTIC_TOLERANCE = 0.0
 LLM_TOLERANCE = 0.02
 ALIASES = {"free", "llm", "all"}
+# The target each spec sets for a metric, by suite then metric: a floor a run may
+# not go under even when it equals its baseline, and that ``--update-baseline``
+# refuses to write under (spec 003 rule 29a). A metric no spec sets a target for
+# (rules_coverage, concise, whole_dollars, the framing and judge metrics) has no
+# floor and is checked against its baseline alone.
+FLOORS: Mapping[str, Mapping[str, float]] = {
+    # Spec 013 rule 17: plan_field_accuracy 0.90, retirement_accuracy 0.80,
+    # document_accuracy 0.60, cleared before the baseline records a measurement.
+    "benefits-extraction": {
+        "plan_field_accuracy": 0.90,
+        "retirement_accuracy": 0.80,
+        "document_accuracy": 0.60,
+    },
+    # Technical spec section 5: calculator correctness 100% against the
+    # hand-worked IRS and plan examples.
+    "calc": {"pass_rate": 1.0},
+    # Spec 003 rule 29: accuracy at least 0.90 (the technical spec's 90% over 500
+    # labeled transactions), llm_accuracy at least 0.80.
+    "categorization": {"accuracy": 0.90, "llm_accuracy": 0.80},
+    # Technical spec section 5: check-in findings correctness 100% against the
+    # seeded scenarios (spec 015's finder table).
+    "checkin": {"precision": 1.0, "recall": 1.0, "fields_exact": 1.0},
+    # Spec 008 rule 24: first_try_verified >= 0.8, no_fallback >= 0.95 (the
+    # technical spec's fallback rate of at most 5%), cited = 1.0 (every displayed
+    # explanation cites a source).
+    "explain": {"first_try_verified": 0.8, "no_fallback": 0.95, "cited": 1.0},
+    # Spec 008 rule 24c: first_try_verified, no_fallback and cited as in rule 24.
+    "explain-w4": {"first_try_verified": 0.8, "no_fallback": 0.95, "cited": 1.0},
+    # Spec 005 rule 26: field accuracy at least 0.95 on the 34-stub set, document
+    # accuracy 0.70.
+    "extraction": {"field_accuracy": 0.95, "document_accuracy": 0.70},
+    # Spec 005 rule 27: redaction_recall target 1.0 (every stub labeled with an
+    # SSN is redacted before the model sees it).
+    "extraction-smoke": {"redaction_recall": 1.0},
+    # Technical spec section 5: at least 90% precision and recall on the seeded
+    # sandbox accounts.
+    "recurring": {"precision": 0.90, "recall": 0.90},
+}
+
+
+@dataclass(frozen=True)
+class BaselineEntry:
+    """One suite's committed baseline: the metrics it measured and, for an LLM
+    suite, the gateway prompt versions it measured them on."""
+
+    metrics: dict[str, float]
+    prompts: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> BaselineEntry:
+        return cls(metrics=dict(data["metrics"]), prompts=dict(data.get("prompts", {})))
+
+    def to_json(self) -> dict[str, Any]:
+        data: dict[str, Any] = {"metrics": self.metrics}
+        if self.prompts:
+            data["prompts"] = self.prompts
+        return data
 
 
 def select_suites(names: Sequence[str], registry: Mapping[str, Suite]) -> list[Suite]:
@@ -78,10 +145,30 @@ def tolerances(result: SuiteResult, *, llm: bool) -> dict[str, float]:
 
 
 def regressions(
-    result: SuiteResult, baseline: Mapping[str, float], allowed: Mapping[str, float]
+    suite: Suite, result: SuiteResult, baseline: BaselineEntry, allowed: Mapping[str, float]
 ) -> list[str]:
+    """How ``result`` falls short of ``baseline``: a prompt version the suite has
+    moved past, a metric under its baseline past the tolerance, a metric the
+    baseline has that the suite no longer reports, and a metric the suite
+    reports that the baseline never recorded (spec 003 rule 29a)."""
     found = []
-    for metric, expected in baseline.items():
+    update = "--update-baseline"
+    for prompt in sorted({*baseline.prompts, *suite.prompts}):
+        measured, current = baseline.prompts.get(prompt), suite.prompts.get(prompt)
+        if measured == current:
+            continue
+        if current is None:
+            found.append(
+                f"{prompt}: baseline measured {measured}, {suite.name} no longer calls it "
+                f"({update})"
+            )
+        else:
+            was = f"measured {measured}" if measured is not None else "names no version"
+            found.append(
+                f"{prompt}: baseline {was}, {suite.name} runs {current} now "
+                f"(measure it live and {update})"
+            )
+    for metric, expected in baseline.metrics.items():
         actual = result.metrics.get(metric)
         if actual is None:
             found.append(f"{metric} missing (baseline {expected:.4f})")
@@ -91,7 +178,19 @@ def regressions(
             found.append(
                 f"{metric} {actual:.4f} < baseline {expected:.4f} (tolerance {tolerance:.4f})"
             )
+    for metric, actual in result.metrics.items():
+        if metric not in baseline.metrics:
+            found.append(f"{metric} {actual:.4f} has no baseline (run with {update} and commit it)")
     return found
+
+
+def under_floors(suite_name: str, metrics: Mapping[str, float]) -> list[str]:
+    """The metrics of ``suite_name`` under the floor their spec sets (``FLOORS``)."""
+    return [
+        f"{metric} {metrics[metric]:.4f} < floor {floor:.4f} (the spec's target)"
+        for metric, floor in FLOORS.get(suite_name, {}).items()
+        if metric in metrics and metrics[metric] < floor - 1e-12
+    ]
 
 
 def run_suite(suite: Suite, budget: Budget) -> SuiteResult:
@@ -121,7 +220,7 @@ def _parser(registry: Mapping[str, Suite]) -> argparse.ArgumentParser:
     parser.add_argument(
         "--update-baseline",
         action="store_true",
-        help="write this run's metrics into the baseline instead of comparing",
+        help="write this run's metrics and prompt versions into the baseline instead of comparing",
     )
     return parser
 
@@ -137,9 +236,12 @@ def main(argv: Sequence[str] | None = None, *, registry: Mapping[str, Suite] = S
         print(f"no registered suites match {args.suite}; nothing to run")
         return 0
 
-    baseline: dict[str, dict[str, float]] = (
-        json.loads(args.baseline.read_text()) if args.baseline.exists() else {}
-    )
+    baseline: dict[str, BaselineEntry] = {
+        name: BaselineEntry.from_json(data)
+        for name, data in (
+            json.loads(args.baseline.read_text()).items() if args.baseline.exists() else ()
+        )
+    }
     named = {name for name in args.suite if name not in ALIASES}
     budget = Budget(args.max_cost_cents)
     report: dict[str, Any] = {"suites": {}, "unavailable": {}}
@@ -160,13 +262,14 @@ def main(argv: Sequence[str] | None = None, *, registry: Mapping[str, Suite] = S
             unavailable = unavailable or suite.name in named or bool(os.environ.get("CI"))
             continue
         allowed = tolerances(result, llm=suite.llm)
+        found = under_floors(suite.name, result.metrics)
         if args.update_baseline:
-            baseline[suite.name] = dict(result.metrics)
-            found: list[str] = []
+            if not found:
+                baseline[suite.name] = BaselineEntry(dict(result.metrics), dict(suite.prompts))
         elif suite.name not in baseline:
-            found = [f"no baseline for {suite.name}: run with --update-baseline and commit it"]
+            found.append(f"no baseline for {suite.name}: run with --update-baseline and commit it")
         else:
-            found = regressions(result, baseline[suite.name], allowed)
+            found.extend(regressions(suite, result, baseline[suite.name], allowed))
         failed = failed or bool(found)
         metrics = ", ".join(f"{k}={v:.4f}" for k, v in sorted(result.metrics.items()))
         status = "REGRESSED" if found else "ok"
@@ -184,8 +287,11 @@ def main(argv: Sequence[str] | None = None, *, registry: Mapping[str, Suite] = S
             "cost_cents": result.cost_cents,
             "regressions": found,
         }
-    if args.update_baseline:
-        args.baseline.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
+    if args.update_baseline and failed:
+        print(f"baseline not written: a metric is under its floor, {args.baseline} is unchanged")
+    elif args.update_baseline:
+        data = {name: entry.to_json() for name, entry in baseline.items()}
+        args.baseline.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
         print(f"baseline written to {args.baseline}")
     _write_report(args.report, report, budget)
     if unavailable:

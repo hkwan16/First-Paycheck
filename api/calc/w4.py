@@ -29,6 +29,7 @@ from calc.data import (
     TaxYearData,
     UnknownTaxYear,
     WithholdingRow,
+    covered_years_message,
     pub15t,
     tax_year,
 )
@@ -167,7 +168,7 @@ class W4Input(BaseModel):
             tax_year(value)
             pub15t(value)
         except UnknownTaxYear as exc:
-            raise ValueError(f"We do not have the federal tax figures for {value} yet") from exc
+            raise ValueError(covered_years_message(value)) from exc
         return value
 
     @model_validator(mode="after")
