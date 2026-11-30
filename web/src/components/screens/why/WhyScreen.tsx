@@ -60,7 +60,8 @@ const taxYearOf = (decision: Decision | undefined): number | null => {
  * (spec 011 rule 18): its page shows the saved result and offers no
  * explanation. A version a newer one replaced says so in place of that note,
  * links to the current one and offers nothing that acts on it (spec 008 rule
- * 19c).
+ * 19c). A decision that is not there is "Decision not found"; one that could
+ * not be read for any other reason says so with Try again (issue 327).
  */
 export function WhyScreen({ decisionId }: { decisionId: string }) {
   const decision = useDecision(decisionId);
@@ -78,6 +79,27 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
           <Button href="/why" variant="primary">
             See your saved decisions
           </Button>
+        </div>
+      </>
+    );
+  }
+
+  // Issue 327: any other failed read (a 500, no answer) is said, with a way to
+  // read again, instead of a skeleton title that never fills in.
+  if (decision.isError) {
+    return (
+      <>
+        <PageTitle title="Could not load this decision" lead="Nothing you saved has changed." />
+        <Notice tone="warning" role="alert" className="items-center">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{apiErrorMessage(decision.error, 'Check your connection and try again.')}</span>
+            <Button size="sm" onClick={() => void decision.refetch()}>
+              Try again
+            </Button>
+          </div>
+        </Notice>
+        <div>
+          <Button href="/why">See your saved decisions</Button>
         </div>
       </>
     );

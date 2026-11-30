@@ -20,10 +20,15 @@ env:
 
 # Steps that need web/ are guarded with hashFiles('web/package.json') so the
 # workflow stays green before the frontend exists.
+#
+# Every job has a timeout of about twice its usual run (api-test takes 7 to 9
+# minutes, the rest under 3), so a hung step such as apt-get waiting on a
+# mirror fails the job instead of holding the runner for hours.
 
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
@@ -61,6 +66,7 @@ jobs:
 
   migrations:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
@@ -101,6 +107,7 @@ jobs:
 
   api-test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -138,6 +145,7 @@ jobs:
 
   ingest-in-docker:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
@@ -172,6 +180,7 @@ jobs:
 
   types-drift:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
@@ -203,6 +212,7 @@ jobs:
 
   evals-free:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
@@ -218,6 +228,7 @@ jobs:
 
   web-test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: hashFiles('web/package.json') == ''

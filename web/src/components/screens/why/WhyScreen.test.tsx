@@ -1,4 +1,4 @@
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DECISION_V1_ID,
@@ -451,5 +451,58 @@ describe('WhyScreen for a decision that is not there', () => {
       'href',
       '/why',
     );
+  });
+});
+
+describe('WhyScreen when the decision cannot be read (issue 327)', () => {
+  const decisionUrl = apiUrl('/decisions/:id');
+  const failedPage = async () => {
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Could not load this decision',
+    });
+    // One titled h1, not a nameless skeleton; nothing of an explanation without its decision.
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
+    expect(screen.queryByRole('region', { name: 'What this means' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See your saved decisions' })).toHaveAttribute(
+      'href',
+      '/why',
+    );
+    return screen.getByRole('alert');
+  };
+
+  it("says so with the API's sentence on a 500, and Try again reads the decision again", async () => {
+    server.use(
+      http.get(
+        decisionUrl,
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Database is busy' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { user } = renderWhy();
+    const alert = await failedPage();
+    expect(alert).toHaveTextContent('Database is busy');
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Why contribute 4% to your 401(k)' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says to check the connection when the read got no answer, and Try again reads it again', async () => {
+    server.use(http.get(decisionUrl, () => HttpResponse.error(), { once: true }));
+    const { user } = renderWhy();
+    const alert = await failedPage();
+    expect(alert).toHaveTextContent('Check your connection and try again.');
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Why contribute 4% to your 401(k)' }),
+    ).toBeInTheDocument();
   });
 });

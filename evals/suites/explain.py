@@ -49,6 +49,7 @@ from evals.suites.base import Budget, Suite, SuiteResult
 from evals.suites.claim_judge import ClaimJudge
 from evals.suites.live import live_gateway
 from evals.suites.readability import Readability
+from llm.gateway import EXPLAIN_PROMPT, JUDGE_RATE_CLAIM_PROMPT
 from llm.schemas import ClaimDraft, ExplanationDraft, RateClaimRequest, RateClaimVerdict
 from retrieval.benefits_search import BenefitsPassage
 from retrieval.citations import Citation
@@ -333,4 +334,6 @@ def run(budget: Budget) -> SuiteResult:
     return replace(result, cost_cents=live.spent_cents)
 
 
-SUITE = Suite(name="explain", llm=True, run=run)
+SUITE = Suite(
+    name="explain", llm=True, run=run, prompts=dict([EXPLAIN_PROMPT, JUDGE_RATE_CLAIM_PROMPT])
+)

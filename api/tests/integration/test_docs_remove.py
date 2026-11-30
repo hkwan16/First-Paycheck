@@ -18,9 +18,17 @@ from sqlalchemy import Connection, text
 
 from db.enums import DocumentStatus, DocumentStatusReason
 from tests.conftest import FixtureUser
+from tests.integration.test_docs_replace import uploaded
 from tests.integration.test_pay_stub_supersede import ONE_ACME, listed, october
 from tests.support.factories import make_document
-from tests.support.pay_stub_copies import confirm_stub, document_of
+from tests.support.pay_stub_copies import (
+    LATE_OCTOBER,
+    confirm,
+    confirm_stub,
+    document_of,
+    proposed_document,
+    replace,
+)
 
 Client = Callable[[FixtureUser], TestClient]
 
@@ -89,6 +97,31 @@ def test_an_expired_upload_is_removed(
     assert rows(db_connection, document) == (0, 0)
 
 
+def test_a_failed_replacement_with_an_older_row_is_in_use(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    older = make_document(
+        db_connection,
+        user_a.id,
+        status=DocumentStatus.FAILED,
+        status_reason=DocumentStatusReason.UNREADABLE_FILE,
+    )
+    failed = uuid.UUID(uploaded(client, replaces=older))
+    db_connection.execute(
+        text(
+            "UPDATE documents SET status = 'failed', status_reason = 'unreadable_file'"
+            " WHERE id = :id"
+        ),
+        {"id": failed},
+    )
+    assert client.get(f"/docs/{failed}").json()["can_remove"] is False
+
+    refused(client.delete(f"/docs/{failed}"), "document_in_use")
+    assert rows(db_connection, failed) == (1, 1)
+    assert client.get(f"/docs/{older}").json()["replaced_by_id"] == str(failed)
+
+
 def two_copies(
     client: TestClient, connection: Connection, user: FixtureUser
 ) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
@@ -121,6 +154,29 @@ def test_a_superseded_copy_is_retired_and_its_stub_stays(
     assert october(client) == ONE_ACME
 
 
+def test_a_superseded_copy_is_removable_even_when_an_older_upload_points_to_it(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    failed = make_document(
+        db_connection,
+        user_a.id,
+        status=DocumentStatus.FAILED,
+        status_reason=DocumentStatusReason.UNREADABLE_FILE,
+    )
+    first, older, _, newer = two_copies(client, db_connection, user_a)
+    replace(db_connection, user_a, failed, older)
+    assert client.get(f"/docs/{older}").json()["can_remove"] is True
+
+    response = client.delete(f"/docs/{older}")
+
+    assert response.status_code == 204, response.text
+    assert listed_documents(client) == [newer]
+    assert client.get(f"/docs/{failed}").json()["replaced_by_id"] == str(older)
+    assert client.get(f"/docs/{older}").json()["replaced_by_id"] == str(newer)
+    assert client.get(f"/docs/{older}").json()["pay_stub"]["id"] == str(first)
+
+
 def test_a_removed_copy_is_already_replaced(
     db_connection: Connection, client_as: Client, user_a: FixtureUser
 ) -> None:
@@ -130,6 +186,24 @@ def test_a_removed_copy_is_already_replaced(
 
     refused(client.delete(f"/docs/{older}"), "document_replaced")
     assert listed_documents(client) == [newer]
+
+
+def test_a_superseded_copy_cannot_claim_another_replacements_successor(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    first = confirm_stub(client, db_connection, user_a)
+    older = document_of(db_connection, first)
+    other = confirm_stub(client, db_connection, user_a, **LATE_OCTOBER)
+    replaced = document_of(db_connection, other)
+    newer = proposed_document(db_connection, user_a)
+    replace(db_connection, user_a, replaced, newer)
+    confirm(client, newer)
+    assert client.get(f"/docs/{older}").json()["can_remove"] is False
+
+    refused(client.delete(f"/docs/{older}"), "document_in_use")
+    assert set(listed_documents(client)) == {older, newer}
+    assert client.get(f"/docs/{replaced}").json()["replaced_by_id"] == str(newer)
 
 
 def test_the_current_copy_is_in_use(

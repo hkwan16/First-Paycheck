@@ -11,7 +11,7 @@ from sqlalchemy import Connection, Engine, text
 from app.db import user_session_for
 from db.enums import JobKind, JobStatus
 from jobs import queue
-from jobs.errors import RetryLater
+from jobs.errors import PermanentFailure, RetryLater
 from tests.conftest import USER_A, FixtureUser
 from tests.support.database import upgrade
 
@@ -158,6 +158,19 @@ def test_retry_later_uses_its_own_delay(empty_queue: Connection, user_a: Fixture
     assert claimed is not None
     queue.fail(claimed, RetryLater("PRODUCT_NOT_READY", after_seconds=600), bind=empty_queue)
     assert job_row(empty_queue, job_id)["wait"] == 600
+
+
+def test_a_permanent_failure_dies_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    job_id = enqueue(empty_queue, user_a)
+    claimed = queue.dequeue(bind=empty_queue)
+    assert claimed is not None
+    status = queue.fail(claimed, PermanentFailure("payload has no item id"), bind=empty_queue)
+    assert status is JobStatus.DEAD
+    row = job_row(empty_queue, job_id)
+    assert (row["status"], row["attempts"], row["finished"]) == ("dead", 1, True)
+    assert row["last_error"] == "PermanentFailure: payload has no item id"
 
 
 def test_a_finished_job_cannot_be_failed_again(

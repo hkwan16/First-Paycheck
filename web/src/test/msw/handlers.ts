@@ -668,6 +668,14 @@ export const handlers = [
     if (type !== 'pay_stub' && type !== 'benefits' && type !== 'offer_letter') {
       return invalid('type: Input should be pay_stub, offer_letter or benefits');
     }
+    if (type === 'offer_letter') {
+      // Spec 004 rule 2a (issue 310): stored rows keep the type; new uploads are refused.
+      return appError(
+        422,
+        'unsupported_document_type',
+        'Offer letters cannot be read yet. Upload a pay stub or a benefits summary.',
+      );
+    }
     if (replaces !== null) {
       const old = db.documents.find((d) => d.id === replaces);
       if (!old) return notFound('Document not found');

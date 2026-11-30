@@ -12,13 +12,21 @@ import datetime as dt
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Connection, select, text
+from sqlalchemy import ColumnElement, ColumnExpressionArgument, Connection, exists, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from db.models import PlanExport
 
-__all__ = ["CONTENT_TYPE", "RETENTION", "StoredExport", "expire_old", "get", "put"]
+__all__ = [
+    "CONTENT_TYPE",
+    "RETENTION",
+    "StoredExport",
+    "expire_old",
+    "get",
+    "put",
+    "still_exported",
+]
 
 CONTENT_TYPE = "application/pdf"
 RETENTION = dt.timedelta(days=7)
@@ -68,6 +76,16 @@ def get(session: Session, job_id: uuid.UUID) -> StoredExport | None:
     return StoredExport(
         data=bytes(row.data), content_type=row.content_type, created_at=row.created_at
     )
+
+
+def still_exported(job_id: ColumnExpressionArgument[uuid.UUID]) -> ColumnElement[bool]:
+    """A condition on a ``jobs`` id column: true while an export points at the job.
+
+    For the scheduler's job pruning (spec 001 rule 30), which keeps such a job
+    because the export would go with it through ``ON DELETE CASCADE``. Built
+    here so this stays the only module that names the table.
+    """
+    return exists().where(PlanExport.job_id == job_id)
 
 
 _EXPIRE = text("DELETE FROM plan_exports WHERE created_at < :cutoff")

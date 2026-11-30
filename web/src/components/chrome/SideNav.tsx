@@ -7,6 +7,7 @@ import { PlanIcon, QuestionIcon, TrendIcon } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { DECISION_STEPS, STEP_TEXT } from '@/lib/decision-steps';
 import { features, type CalculatorId } from '@/lib/features';
+import { STEP_LINK } from '@/lib/land-at-top';
 import { decisionStepRoute, firstDecisionRoute } from '@/lib/routes';
 import type { ProgressKey, SetupProgress, SetupStep } from '@/lib/setup-progress';
 import { NavStep } from './NavStep';
@@ -73,11 +74,14 @@ const linkClasses = cn(
 function ItemLink({
   href,
   current,
+  step = false,
   className,
   children,
 }: {
   href: Route | undefined;
   current: boolean;
+  /** Opens a decision step: lands at its top with focus on its title, as the footer does. */
+  step?: boolean;
   className: string;
   children: ReactNode;
 }) {
@@ -86,6 +90,7 @@ function ItemLink({
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(itemClasses, linkClasses, className)}
+      {...(step ? STEP_LINK : undefined)}
     >
       {children}
     </Link>
@@ -121,6 +126,7 @@ function DecisionSteps({ live, ...props }: ListProps) {
             <ItemLink
               href={decisionStepRoute(id)}
               current={props.current === id}
+              step
               className={cn('gap-2 px-2.5 py-1 text-small', muted && 'text-ink-3')}
             >
               <NavStep size="sm" done={done}>
@@ -165,6 +171,7 @@ function Group({
               <ItemLink
                 href={href}
                 current={props.current === item.key}
+                step={decisions}
                 className="gap-2.5 px-3 py-2 text-control"
               >
                 <NavStep done={done}>{item.step}</NavStep>

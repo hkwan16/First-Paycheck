@@ -1,6 +1,6 @@
 # 001: Data model
 
-Status: Draft for M0. Tables are created by the migrations named in [Migrations](#migrations); M1 builds `0002_core` from this spec. The questions under [Open questions](#open-questions) must be settled before the migration that each one touches.
+Status: Implemented, M0 through M10; migrations `0001_roles` to `0026_the_persons_day`, each listed under [Migrations](#migrations) with the spec that asked for it. M0 wrote this file and M1 built `0002_core` from it; every milestone since has added its columns, labels and functions under its own spec and recorded them here. Amended for issues 161 (`explanations.context_digest`, `0019`), 190 (one current stub per paycheck, `0020`), 194 and 202 (one paycheck change is one finding, `0021`), 221 (the salary check, `0023`), 229 (the review draft, `0024`), 232 (the person's day, `0026`), 233 and 234 (findings keyed by their date, `0022`), 237 (a malformed path id is 404, rule 12a), 241 (a role fits its account's kind, `0025`) and 321 (a database error keeps only its type and driver's first line, rule 28). Each [open question](#open-questions) is settled by the rule, later spec or migration named there, or filed as its own issue (#355).
 
 ## Goal
 
@@ -12,7 +12,7 @@ The amended technical spec (section 2 and spec amendments 2-9, 13-15) and the bu
 
 ## Outputs
 
-Alembic revisions `0001_roles` through `0006_webhook_fn`, the SQLAlchemy models in `api/db/models.py` and enums in `api/db/enums.py`, and the RLS test suite under `api/tests/rls/`.
+Alembic revisions `0001_roles` through `0026_the_persons_day`, the SQLAlchemy models in `api/db/models.py` and enums in `api/db/enums.py`, the RLS test suite under `api/tests/rls/` and the schema tests under `api/tests/integration/` (`test_*_schema.py`, `test_migrations.py`).
 
 ## Rules
 
@@ -71,8 +71,9 @@ Every job handler, after the privileged dequeue, opens a user-scoped session wit
 25. **Unlinking** (`DELETE /sync/items/{id}`) deletes the `sync_items` row; `ON DELETE CASCADE` removes its `accounts` and, through them, their `transactions`, `balance_snapshots` and `holdings`. `goals.account_id` is set to null (`ON DELETE SET NULL (account_id)`, Postgres 15 column-list syntax, so `user_id` is untouched). The encrypted access token goes with the row.
 26. **Confirmed data** (`profiles`, `pay_stubs`, `benefits_plans`, `benefits_chunks`, `decisions`, `explanations`, `goals`, `calendar_events`, `check_ins`, `check_in_findings`, `recurring_charges`) is kept while the account exists.
 27. **`llm_calls`** stores counts, cost, latency and status, never prompt or output text, and is kept for cost reporting.
-28. **`jobs`** payloads and results never contain document bytes, extracted text, access tokens or account numbers; they carry ids. `last_error` is truncated and must not echo request bodies.
+28. **`jobs`** payloads and results never contain document bytes, extracted text, access tokens or account numbers; they carry ids. `last_error` is truncated and must not echo request bodies. A database error's `last_error` is the exception type and the driver's first line, never the statement, its parameters or Postgres's `DETAIL` (which carries the row's values); the worker log and Sentry drop those fragments from its traceback as well (issue 321).
 29. **Account deletion** (`DELETE /me`, spec 017) removes every user row through `ON DELETE CASCADE` from `auth.users`. The API deletes that row through `public.delete_user_account(uuid)`, a `SECURITY DEFINER` function executable only by `app_api` (migration `0014_delete_account_fn`), the third cross-user place after `jobs/queue.py` and `enqueue_sync_for_plaid_item`.
+30. **Terminal jobs** (issue 355). The scheduler tick (spec 002 rule 36) deletes `succeeded` and `dead` jobs whose `finished_at` is more than 30 days before the tick clock: `jobs/scheduler.py:prune_finished_jobs(connection, now)`, one `DELETE` on the privileged connection, run after the export retention of spec 016 rule 15. Two kinds of job are kept past that age: a `checkin.monthly` job whose idempotency key names a month that is the current calendar month in some person's zone (the month of `now` at UTC-12 or at UTC+14, the world's extremes, so at most two months), because spec 015 rule 14 dedupes the month's check-in on that key and deleting it would queue the month's check-in again; and a job a `plan_exports` row still points at, because the export and its PDF would go with the job through `ON DELETE CASCADE` (the job goes on the first tick after the export's own 7 days). `llm_calls.job_id` is `ON DELETE SET NULL`, so the cost ledger keeps every call (rule 27). `queued` and `running` jobs are never pruned; a `checkin.monthly` job without a key (a sync-triggered refresh) is pruned like any other. The tick's result carries the count as `pruned_jobs`.
 
 ## Enums
 
@@ -82,7 +83,8 @@ Every job handler, after the privileged dequeue, opens a user-scoped session wit
 | `filing_status` | `single`, `married_filing_jointly`, `head_of_household` (the W-4 Step 1(c) groups) |
 | `healthcare_usage` | `low`, `medium`, `high` |
 | `document_type` | `pay_stub`, `offer_letter`, `benefits` |
-| `document_status` | `uploaded`, `extracting`, `extracted`, `manual_entry_required`, `confirmed`, `failed` |
+| `document_status` | `uploaded`, `extracting`, `proposed`, `manual_entry_required`, `confirmed`, `failed` (spec 004 rule 22) |
+| `document_status_reason` | `refused`, `no_readable_page`, `budget`, `extraction_failed`, `unreadable_file`, `expired`, `no_model` (why a document is `manual_entry_required` or `failed`, spec 004 rule 22; `no_model` added by `0011_no_model_reason`) |
 | `plan_kind` | `hdhp`, `ppo`, `hmo` |
 | `sync_provider` | `plaid`, `csv` |
 | `sync_status` | `active`, `login_required`, `error` |
@@ -95,13 +97,14 @@ Every job handler, after the privileged dequeue, opens a user-scoped session wit
 | `recurring_status` | `active`, `new`, `changed`, `stopped` |
 | `recurring_user_status` | `confirmed`, `ignored`, `cancelled` |
 | `goal_kind` | `emergency_fund`, `custom` |
+| `goal_status` | `active`, `paused`, `reached` (added by `0008_goals_and_birth_year`, spec 011) |
 | `calculator_kind` | `emergency_fund`, `k401_match`, `health_plans`, `w4` |
 | `checkin_trigger` | `schedule`, `sync`, `manual` |
 | `checkin_status` | `open`, `completed` |
 | `finding_kind` | `election_mismatch`, `goal_off_pace`, `recurring_new`, `recurring_changed`, `recurring_stopped`, `pay_change`, `upcoming_deadline`, `overdue_deadline` (`0021_paycheck_change` removed `deduction_change` and `0022_deadline_dates` added `overdue_deadline`, spec 015) |
 | `finding_severity` | `info`, `warning`, `alert` |
 | `finding_action` | `done`, `dismissed` (`0012_checkin_findings` replaced the original `acknowledged`, `acted`, `dismissed`, spec 015) |
-| `calendar_kind` | `enrollment_deadline`, `tax_season`, `open_enrollment`, `goal_target` |
+| `calendar_kind` | `enrollment_deadline`, `tax_season`, `open_enrollment`, `goal_target`, `goal_contribution`, `goal_review`, `w4_submit` (the goal kinds added by `0008_goals_and_birth_year`, spec 011; `w4_submit` by `0009_w4_calendar_kind`, spec 014 rule 18) |
 | `calendar_status` | `upcoming`, `done`, `dismissed` |
 | `job_kind` | `sync.initial`, `sync.incremental`, `categorize.run`, `ingest.extract`, `recurring.detect`, `checkin.monthly`, `schedule.tick`, `plan.export` (spec 016) |
 | `job_status` | `queued`, `running`, `succeeded`, `dead` |
@@ -397,7 +400,7 @@ Indexes: `(user_id, due_at)`.
 | `payload` | `jsonb` | `NOT NULL DEFAULT '{}'`; ids only (rule 28) |
 | `result` | `jsonb` | Nullable |
 | `last_error` | `text` | Nullable |
-| `attempts` | `smallint` | `NOT NULL DEFAULT 0`; the job is `dead` after 5 |
+| `attempts` | `smallint` | `NOT NULL DEFAULT 0`; the job is `dead` after 5, or after the attempt that raised a `PermanentFailure` (spec 002 rule 34) |
 | `run_after` | `timestamptz` | `NOT NULL DEFAULT now()`; backoff sets it to `now() + min(2^attempts * 30 s, 1 h)` |
 | `heartbeat_at` | `timestamptz` | Nullable; the scheduler requeues `running` jobs whose heartbeat is stale |
 | `started_at`, `finished_at` | `timestamptz` | Nullable |
@@ -460,12 +463,17 @@ Reference data, no `user_id` (RLS exception).
 | `0005_checkins` | `recurring_charges`, `check_ins`, `check_in_findings`, and the deferred foreign keys `decisions.check_in_id` and `explanations.finding_id` |
 | `0006_webhook_fn` | `enqueue_sync_for_plaid_item(text)` |
 | `0007_lock_alembic_version` | Nothing new. Revokes Supabase's default grants to `anon` and `authenticated` from `alembic_version` and the `public` functions, which `enable_rls` never touched, then grants back only what 0001, 0002 and 0006 intended. The test auth shim copies those defaults so a future object that skips its revoke fails `test_migrations` |
+| `0008_goals_and_birth_year` | Nothing new but the `goal_status` enum. `goals.status` and `goals.reached_at`, set together; `uq_goals_user_emergency_fund` (one emergency-fund goal per user); `calendar_kind` gains `goal_contribution` and `goal_review` (spec 011); `benefits_plans.position` keeps a summary's plans in its order (spec 013 rule 14); `profiles.birth_year` (spec 006 open question 2). The downgrade deletes the goal events and rebuilds `calendar_kind` with its 0004 labels |
+| `0011_no_model_reason` | Nothing new. `document_status_reason` gains `no_model`: a worker with no gateway hands the document to manual entry instead of failing the job (spec 004 rule 22). The downgrade maps those rows and rebuilds the type |
+| `0009_w4_calendar_kind` | Nothing new. `calendar_kind` gains `w4_submit` (spec 014 rule 18). It revises `0011`, not `0008`; see the note below the table. The downgrade deletes those events and rebuilds the type with its 0008 labels |
 | `0012_checkin_findings` | Nothing new. `check_in_findings.key` with `UNIQUE (check_in_id, key)` and an index on `(user_id, key)`; `finding_action` rebuilt as `done`, `dismissed` (spec 015) |
+| `0013_plan_export_job` | `plan_exports`, `job_kind` gains `plan.export`, and `jobs` gains `UNIQUE (id, user_id)` as the parent key of the export's same-user foreign key (spec 016 rules 14-17). The downgrade drops the table, deletes the `plan.export` jobs and rebuilds the type with its earlier labels |
 | `0014_delete_account_fn` | `delete_user_account(uuid)`: deletes one `auth.users` row so every user table cascades (spec 017) |
 | `0015_loan_account_kind` | Nothing new. `account_kind` gains `loan` after `credit` (spec 002 rule 4). The downgrade maps `loan` accounts back to `credit` and rebuilds the type with its five 0002 labels |
 | `0016_rule_match_contains` | Nothing new. `rule_match` gains `contains` after `prefix`, and `category_rules` the check `ck_category_rules_contains_is_seed_money_in` (spec 003 rule 3c). It clears the `rule` and `llm` labels of money-in rows with a spending category (the old precedence's paycheck-as-dining) so the next categorize run's rules pass labels them again under spec 003 rule 4. The downgrade deletes the `contains` rows, drops the check and rebuilds the type with its two 0002 labels; the cleared labels stay cleared |
 | `0017_document_replaced_by` | Nothing new. `documents.replaced_by_id` with its unique key, same-user foreign key and two checks (spec 004 rule 24). The downgrade drops them; replaced documents then list again, with no file |
 | `0018_check_in_last_run_at` | Nothing new. `check_ins.last_run_at` (spec 015 rule 9a), filled from `updated_at` for existing rows with the `updated_at` trigger off. The downgrade drops it |
+| `0019_explanation_context_digest` | Nothing new. `explanations.context_digest`, the SHA-256 of the explain context a run was written from; null on every row written before it, so those read as out of date (spec 008 rule 19a, issue 161). The downgrade drops the column |
 | `0020_pay_stub_superseded_by` | Nothing new but a trigger function. `pay_stubs.employer_key` and `superseded_by_id` with the same-user foreign key, `uq_pay_stubs_current_paycheck`, `UPDATE (superseded_by_id)` for `authenticated` and the `pay_stubs_supersede_only()` trigger (spec 005 rules 22a-22e, issue 190). It supersedes the stubs already stored in confirm order before creating the index. The downgrade drops them; every copy then counts again |
 | `0021_paycheck_change` | Nothing new. Folds each check-in's `deduction_change` findings into their paycheck's `pay_change` and merges the findings a newer copy of a stub made (spec 015 rule 13a, issues 194 and 202), then rebuilds `finding_kind` without `deduction_change`. The downgrade splits the lines back into `deduction_change` findings and rebuilds the type with the label |
 | `0022_deadline_dates` | Nothing new. Rebuilds `finding_kind` with `overdue_deadline` after `upcoming_deadline` and keys each `upcoming_deadline` finding by its date, `upcoming_deadline:{calendar_kind}:{due_at}`, folding a check-in's findings that then share a key (spec 015 rule 13b, issues 233 and 234). The downgrade deletes the `overdue_deadline` findings, settles each check-in's status again, keys the date findings by their event and rebuilds the type without the label |
@@ -474,7 +482,7 @@ Reference data, no `user_id` (RLS exception).
 | `0025_account_role_fits_kind` | Nothing new. Clears every role its account's kind does not allow, then adds `ck_accounts_role_fits_kind` (spec 002 rule 31a, issue 241). The downgrade drops the check; cleared roles stay cleared |
 | `0026_the_persons_day` | Nothing new. `profiles.time_zone` with `ck_profiles_time_zone_length`, and `check_ins.as_of`, filled for existing rows with `min(UTC date of last_run_at, last day of period)` (what `GET /check-ins` showed for them) with the `updated_at` trigger off, then `NOT NULL` (spec 019, issue 232). The downgrade drops both columns |
 
-CI runs upgrade, downgrade, upgrade and `alembic check` on every pull request.
+The revisions chain in the table's order, so `0011_no_model_reason` revises `0008_goals_and_birth_year` and `0009_w4_calendar_kind` revises `0011`; there is no `0010`. On October 21 a worker fix on `main` took the next free number, `0011`; within the hour the W-4 branch wrote `0009` and the check-in branch wrote `0012`, each revising `0011`, and when M7 merged first the M8 merge pointed `0012` at `0009`. Every later revision revises the one before it and the head is `0026_the_persons_day`. CI runs upgrade, downgrade, upgrade and `alembic check` on every pull request; issue #354 adds a test that the graph has one head and that each number follows its parent's, with this one exception.
 
 ## Hand-worked examples
 
@@ -494,6 +502,11 @@ The data model's examples are RLS and constraint tests rather than arithmetic. E
 | 10 | `test_unlink_cascades` | Delete a sync item with accounts, transactions, snapshots, holdings and a goal on one account | All four child sets gone; the goal remains with `account_id` null |
 | 11 | `test_confirm_deletes_blob` | Confirm a pay stub | `document_blobs` row gone, `documents.deleted_at` set, `pay_stubs` row present, all in one transaction |
 | 12 | `test_jobs_not_updatable_by_user` | A updates their own job's status | Zero rows affected |
+| 13 | `test_tick_prunes_month_old_finished_jobs` (`api/tests/integration/test_retention.py`, rule 30) | A succeeded sync job and a dead categorize job finished 31 days before the tick, a succeeded one finished 29 days before | The two old ones are deleted, the 29-day-old one stays; the tick's result has `pruned_jobs = 2`, and the next tick's `pruned_jobs = 0` |
+| 14 | `test_tick_keeps_the_current_months_check_in_job` (rule 30) | Three 31-day-old succeeded `checkin.monthly` jobs: keyed to the tick's month, keyed to the month before, and with no key | The current month's stays; the other two are deleted |
+| 15 | `test_tick_keeps_a_check_in_job_whose_month_is_still_current_somewhere` (rule 30) | Tick at 2026-11-01 06:00 UTC; October's keyed job finished 2026-10-01 05:00 UTC | It stays: at UTC-12 the month is still October |
+| 16 | `test_tick_keeps_jobs_an_export_still_points_at` (rule 30, spec 016 rule 15) | Two 31-day-old succeeded `plan.export` jobs, one with an export created 6 days before the tick, one with an export created 8 days before | The first job and its export stay; the second export expires and its job is deleted in the same tick |
+| 17 | `test_pruning_a_job_keeps_its_llm_calls` (rules 27 and 30) | A 31-day-old succeeded job with an `llm_calls` row pointing at it | The job is deleted; the call row remains with `job_id` null |
 
 ## Edge cases
 
@@ -510,7 +523,8 @@ The data model's examples are RLS and constraint tests rather than arithmetic. E
 ## Open questions
 
 1. **Account deletion and immutable decisions.** Settled: the trigger lets a delete through only as the cascade from the owner's `auth.users` row (spec 007 rule 9), and `DELETE /me` deletes that row (spec 017).
-2. **Abandoned uploads.** A blob whose document is never confirmed has no deletion rule in the spec. Proposal for M10: a scheduled job deletes blobs older than a fixed age and marks the document `failed`.
-3. **Recurring charges after unlink.** `recurring_charges` has no account link, so unlinking leaves charges detected from that account's transactions. Decide in M5 whether to add `account_id` or to re-run detection after unlink.
-4. **Terminal job retention.** Succeeded and dead jobs accumulate; decide a pruning age before M10.
-5. **CSV transaction ids.** CSV rows have no provider id, but `UNIQUE (account_id, provider_txn_id)` needs one for idempotent re-imports. Decide in M5 how `csv_provider.py` derives it (for example a hash of account, date, amount, description and the row's occurrence count).
+2. **Abandoned uploads.** Settled by spec 004 rule 21: every scheduler tick runs `ingest/store.py:expire_unconfirmed` on the privileged connection, and a document not confirmed within 7 days of its upload loses its blob and becomes `failed` with `status_reason = 'expired'` (`jobs/scheduler.py:tick`, tested in `api/tests/integration/test_retention.py`).
+3. **Recurring charges after unlink.** Settled by spec 009 rules 14 and 16 without an `account_id` column: `DELETE /sync/items/{id}` queues `recurring.detect`, and the run deletes every stored charge whose merchant has no qualifying transactions left (`api/sync/recurring.py`).
+4. **Terminal job retention.** Settled (issue 355): rule 30. Succeeded and dead jobs go 30 days after `finished_at`, by the scheduler tick, except the current month's `checkin.monthly` job and a job whose export is still kept.
+5. **CSV transaction ids.** Settled by spec 010 rule 15: `provider_txn_id` is `"csv-"` and the first 32 hex digits of `sha256("<date>|<amount_cents>|<description>|<n>")`, where `n` is the row's occurrence number among the file's rows with the same date, signed amount and trimmed description (`api/sync/csv_provider.py`), so re-importing a file writes no duplicates and two identical purchases on one day stay two transactions.
+6. **What `last_error` may hold.** Settled (issue 321): rule 28 keeps a database error's type and driver's first line only, never SQL, parameters or `DETAIL`; logs and Sentry scrub those fragments too.

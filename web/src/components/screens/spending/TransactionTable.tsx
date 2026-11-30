@@ -1,11 +1,19 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
 import { Swatch } from '@/components/ui/Swatch';
 import { maskLabel } from '@/lib/accounts';
 import type { Category, Transaction } from '@/lib/api/types';
-import { BUCKETS, categoryGroups, categoryInfo } from '@/lib/categories';
+import {
+  bucketOf,
+  bucketSwatch,
+  CATEGORY_LABELS,
+  type CategoryBuckets,
+  type CategoryGroup,
+  categoryGroups,
+} from '@/lib/categories';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/dates';
 import { toneText } from '@/lib/design/tone';
@@ -17,7 +25,11 @@ import { sourceBadge } from './spending-format';
  * category select with its bucket swatch, and the signed amount. A grid of
  * ARIA table rows, so the five columns can stack into three lines when the
  * card is narrow (a container query, since the card's width, not the
- * viewport's, decides whether five columns fit).
+ * viewport's, decides whether five columns fit). Which bucket a category is
+ * in, for the swatch and the select's groups, is the summary's
+ * `category_buckets` (spec 007 rule 20, issue 305); with no summary to read
+ * (the totals failed) the select lists every category ungrouped and the
+ * swatch is dashed, since no bucket is known.
  */
 const ROW = cn(
   'grid items-center gap-x-3 gap-y-1.5 border-t border-line py-2.5',
@@ -25,8 +37,6 @@ const ROW = cn(
   // The category column fits the longest name, "Transfer between accounts", whole (issue 201).
   '@min-[48rem]:grid-cols-[64px_minmax(180px,1fr)_128px_248px_96px] @min-[48rem]:[grid-template-areas:"date_merchant_source_category_amount"]',
 );
-
-const GROUPS = categoryGroups();
 
 export function SourceBadge({ transaction }: { transaction: Transaction }) {
   const { tone, text } = sourceBadge(transaction);
@@ -39,6 +49,8 @@ export interface TransactionTableProps {
   transactions: readonly Transaction[];
   /** account_id to mask, for the "··4821" under each merchant. */
   masks: ReadonlyMap<string, string | null>;
+  /** The summary's category-to-bucket map (`GET /cashflow`'s `spending`); undefined until it is read. */
+  categoryBuckets: CategoryBuckets | undefined;
   onCategoryChange: (transaction: Transaction, category: Category) => void;
 }
 
@@ -46,8 +58,13 @@ export function TransactionTable({
   id,
   transactions,
   masks,
+  categoryBuckets,
   onCategoryChange,
 }: TransactionTableProps) {
+  const groups = useMemo(
+    () => (categoryBuckets ? categoryGroups(categoryBuckets) : null),
+    [categoryBuckets],
+  );
   return (
     <div id={id} role="table" aria-label="Transactions" className="@container">
       <div role="rowgroup">
@@ -83,6 +100,8 @@ export function TransactionTable({
             key={txn.id}
             transaction={txn}
             mask={maskLabel(masks.get(txn.account_id) ?? null)}
+            categoryBuckets={categoryBuckets}
+            groups={groups}
             onCategoryChange={onCategoryChange}
           />
         ))}
@@ -94,14 +113,19 @@ export function TransactionTable({
 function TransactionRow({
   transaction: txn,
   mask,
+  categoryBuckets,
+  groups,
   onCategoryChange,
 }: {
   transaction: Transaction;
   mask: string | null;
+  categoryBuckets: CategoryBuckets | undefined;
+  /** The select's optgroups; null while no summary says where each category goes. */
+  groups: readonly CategoryGroup[] | null;
   onCategoryChange: TransactionTableProps['onCategoryChange'];
 }) {
   const merchant = txn.merchant_clean ?? txn.merchant_raw;
-  const bucket = txn.category ? categoryInfo(txn.category).bucket : null;
+  const bucket = txn.category && categoryBuckets ? bucketOf(txn.category, categoryBuckets) : null;
   const flow = transactionFlow(txn.amount_cents);
 
   return (
@@ -122,7 +146,7 @@ function TransactionRow({
       </span>
       <span role="cell" className="[grid-area:category]">
         <label className="flex items-center gap-2">
-          <Swatch color={bucket ? BUCKETS[bucket].swatch : 'flow-tax'} dashed={bucket === null} />
+          <Swatch color={bucketSwatch(bucket)} dashed={bucket === null} />
           <Select
             size="sm"
             aria-label={`Category for ${merchant}`}
@@ -134,15 +158,21 @@ function TransactionRow({
                 Choose a category
               </option>
             )}
-            {GROUPS.map((group) => (
-              <optgroup key={group.bucket} label={group.label}>
-                {group.categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
+            {groups
+              ? groups.map((group) => (
+                  <optgroup key={group.bucket} label={group.label}>
+                    {group.categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              : (Object.keys(CATEGORY_LABELS) as Category[]).map((id) => (
+                  <option key={id} value={id}>
+                    {CATEGORY_LABELS[id]}
                   </option>
                 ))}
-              </optgroup>
-            ))}
           </Select>
         </label>
       </span>

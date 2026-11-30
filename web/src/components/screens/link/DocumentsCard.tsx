@@ -42,9 +42,13 @@ interface Alert {
   about: About;
 }
 
-/** The two kinds of upload the person picks between (the mockup's two rows). */
+/**
+ * The two kinds of upload the person picks between (the mockup's two rows): the
+ * types the app can read. An offer letter is not offered until extraction
+ * exists (spec 004 rule 2a, issue 310); `documentTypeLabel` still names stored ones.
+ */
 const UPLOAD_TYPES: readonly { value: DocumentType; label: string }[] = [
-  { value: 'pay_stub', label: 'Pay stub or offer letter' },
+  { value: 'pay_stub', label: 'Pay stub' },
   { value: 'benefits', label: 'Benefits summary' },
 ];
 
