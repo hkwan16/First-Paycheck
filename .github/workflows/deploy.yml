@@ -96,6 +96,7 @@ jobs:
   migrate:
     needs: checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
     outputs:
@@ -133,6 +134,7 @@ jobs:
   render:
     needs: migrate
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
