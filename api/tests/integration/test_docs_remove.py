@@ -154,6 +154,29 @@ def test_a_superseded_copy_is_retired_and_its_stub_stays(
     assert october(client) == ONE_ACME
 
 
+def test_a_superseded_copy_is_removable_even_when_an_older_upload_points_to_it(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    failed = make_document(
+        db_connection,
+        user_a.id,
+        status=DocumentStatus.FAILED,
+        status_reason=DocumentStatusReason.UNREADABLE_FILE,
+    )
+    first, older, _, newer = two_copies(client, db_connection, user_a)
+    replace(db_connection, user_a, failed, older)
+    assert client.get(f"/docs/{older}").json()["can_remove"] is True
+
+    response = client.delete(f"/docs/{older}")
+
+    assert response.status_code == 204, response.text
+    assert listed_documents(client) == [newer]
+    assert client.get(f"/docs/{failed}").json()["replaced_by_id"] == str(older)
+    assert client.get(f"/docs/{older}").json()["replaced_by_id"] == str(newer)
+    assert client.get(f"/docs/{older}").json()["pay_stub"]["id"] == str(first)
+
+
 def test_a_removed_copy_is_already_replaced(
     db_connection: Connection, client_as: Client, user_a: FixtureUser
 ) -> None:

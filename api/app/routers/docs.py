@@ -290,13 +290,14 @@ def can_remove(
     document: Document, *, superseded: bool, referenced: bool, successor_claimed: bool
 ) -> bool:
     """Spec 005 rule 22j: a failed upload, or a confirmed copy a newer confirm
-    superseded, when no other replacement link would be broken or duplicated."""
-    return (
-        document.replaced_by_id is None
-        and not referenced
-        and not successor_claimed
-        and (document.status is DocumentStatus.FAILED or superseded)
-    )
+    superseded, when no replacement link would be broken or duplicated."""
+    if document.replaced_by_id is not None:
+        return False
+    if document.status is DocumentStatus.FAILED:
+        # This path deletes the row, so incoming replacement links must stay.
+        return not referenced
+    # A confirmed copy is only retired. Incoming links still point to its row.
+    return superseded and not successor_claimed
 
 
 def _sniff(data: bytes) -> str:
