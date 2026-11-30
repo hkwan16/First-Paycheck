@@ -1315,3 +1315,17 @@ Every entry has a dated heading and these fields, in this order. A field that do
 **Fix:** The chip read from `getByRole('banner')`, the pattern `not-found.spec.ts` already used (`650ff80`); CI's own `*-actual.png` committed as the Linux baselines on #317 (`bbe934a`: `why`, `why-emergency-fund`, `why-fallback`, `why-index`, `why-replaced`, `why-stale`) and #318 (`294e9d6`: the five `decisions-*` and `why-fallback`).
 
 **Time saved or lost:** Not measured.
+
+## 2026-11-30: PR 317 explanation-job review and migration reconciliation
+
+**Task:** Review the explanation written after saving a decision, fix verified races, and merge after PR 316's document migration.
+
+**Tool:** Factory Droid, with local Postgres, Vitest and GitHub CI.
+
+**What was wrong:** The worker checked replacement and a current explanation only before its model call. A save or manual explanation during that call made it store an obsolete or duplicate row. On a fresh Why page, the Write button was briefly available before the first job poll answered.
+
+**How it was caught:** Two integration tests made a save and a manual explanation during the model call; both failed before the worker's second-session check. A Vitest test held the first job poll and found the button not busy. The document PR's `0027_remove_documents` migration also gave this branch a second `0027` head until renumbered.
+
+**Fix:** Recheck the decision and current verified explanation before the worker writes, keep the button busy from the moment a job id is known, and make `0028_explain_write_job` revise `0027_remove_documents`. Update the migration tests, spec and generated API contract.
+
+**Validation:** The focused backend, migration graph and Why screen tests pass after reconciliation; CI checks the full branch.

@@ -116,7 +116,9 @@ test('calculates, saves a version, saves the next one over it and opens why', as
   const fallback = page.getByText(/^We could not write an explanation/);
   await expect(verified.or(fallback).or(none)).toBeVisible({ timeout: 30_000 });
   if (await none.isVisible()) {
-    await none.getByRole('button', { name: 'Write the explanation' }).click();
+    // Busy while the worker writes what the save queued (spec 008 rule 20a).
+    const write = none.getByRole('button', { name: 'Write the explanation' });
+    if (await write.isEnabled()) await write.click();
   }
   // Verified, a fallback, or no model configured on this API: each is an answer.
   await expect(
