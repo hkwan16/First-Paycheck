@@ -70,6 +70,18 @@ export function apiErrorCode(error: unknown): string | undefined {
   return typeof error.error.code === 'string' ? error.error.code : undefined;
 }
 
+/**
+ * Whether a failed request never got the API's answer (issue 258): no response
+ * at all (fetch threw, or an `ApiError` with `status` 0), or one that is not
+ * in the API's shape, such as the host's own 502 page while the API wakes up
+ * from sleep. Every answer the API itself gives, a 500 included, carries a
+ * code, and the screen that asked shows those; so does a session read that
+ * timed out (`session_unavailable`, issue 225), which `SessionProblemNotice`
+ * explains. An unanswered first load is what `LoadStatusNotice` offers to try
+ * again.
+ */
+export const isUnanswered = (error: unknown): boolean => apiErrorCode(error) === undefined;
+
 /** One problem in a refused body, at its place in the body (`['plans', 1, 'oop_max_cents']`). */
 export interface FieldProblem {
   path: (string | number)[];
