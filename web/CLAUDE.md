@@ -156,6 +156,7 @@ comment.
 | `FieldError`                                    | none (follows the input's invalid border)         | inline message under an invalid field; `id` for `aria-describedby`; renders nothing when empty                                                                                                                                                                       |
 | `Notice`                                        | `.notice` and inline result rows                  | `tone` blue, confirmed, warning; `compact`; forwards `ref` (focus a notice that replaced the control pressed)                                                                                                                                                        |
 | `CardErrorBoundary`                             | `.card` (fallback only)                           | class component; `title`, `className` (the card's layout classes, kept by the fallback); see "Error boundaries"                                                                                                                                                      |
+| `RefreshFailedNotice`                           | `.notice` (compact)                               | `error`, `onRetry`, `retrying`; a polite `role="status"` "Could not refresh. Showing what loaded before." with the API's sentence and Try again, under a page or card that keeps the data a failed refetch left (issue 325); see "Cold starts"                       |
 | `Swatch`                                        | `.sw`                                             | token `color` or `dashed` (a $0 node)                                                                                                                                                                                                                                |
 | `ListRows`                                      | `.list`                                           | hairline-separated rows                                                                                                                                                                                                                                              |
 | `DropZone`                                      | `.drop`                                           | a real file input, keyboard operable; filters by `accept` (drops too)                                                                                                                                                                                                |
@@ -580,6 +581,15 @@ code and is the screen's to show, so the notice says nothing about it; a session
 out is `SessionProblemNotice`'s. The smoke spec never sees either state: sample screens seed a
 QueryClient that never fetches, and a local stack answers well under the threshold. Tests shorten
 nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
+
+- **A refresh that fails is not a first load** (issue 325). TanStack keeps the data when a refetch
+  fails, and refetches happen while a page is open (`TimeZoneSync` invalidates everything after
+  hydration; every save calls `invalidateAfterDecision`), so `PlanScreen`, `CheckInScreen` and
+  `NetWorthCard` (its holdings too) test `data` before `isError`: with data, the page stays and a
+  compact `RefreshFailedNotice` (`components/ui`: "Could not refresh. Showing what loaded before.",
+  the API's sentence or the waking words above when it never answered, Try again calls `refetch`)
+  sits above it; only a first read that fails shows the error in the data's place. Test it by
+  answering the first read and refusing the next, then `invalidateQueries` on the read's key.
 
 ## Deleting the account
 
