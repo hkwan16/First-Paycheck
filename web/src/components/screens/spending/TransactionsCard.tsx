@@ -70,7 +70,8 @@ export interface TransactionsCardProps {
  * optimistic); the notice says it was saved for the merchant from now on, or
  * that it went back, until the list changes under it (another period, Show
  * all, Load more: issue 240). While another period loads, the last rows stay
- * on screen and the card is busy.
+ * on screen and the card is busy. A Load more that fails keeps the rows and
+ * says so under them, with its own Try again for that page (issue 326).
  */
 export function TransactionsCard({ filters }: TransactionsCardProps) {
   const list = useTransactions(filters);
@@ -188,6 +189,19 @@ export function TransactionsCard({ filters }: TransactionsCardProps) {
               Load more transactions
             </Button>
           </div>
+        )}
+        {list.isFetchNextPageError && (
+          <Notice tone="warning" compact role="alert" className="items-center">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                Could not load more transactions.{' '}
+                {apiErrorMessage(list.error, 'Check your connection.')}
+              </span>
+              <Button size="sm" onClick={() => void list.fetchNextPage()}>
+                Try again
+              </Button>
+            </div>
+          </Notice>
         )}
       </>
     );
