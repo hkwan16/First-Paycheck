@@ -33,7 +33,7 @@ Specs may add an **Open questions** section for decisions not yet made. A spec w
 
 | Spec | Status |
 |---|---|
-| [001 Data model](001-data-model.md) | Draft, M0 |
+| [001 Data model](001-data-model.md) | Implemented, M0 through M10 |
 | [002 Sync pipeline, Plaid, webhooks and jobs](002-sync-pipeline.md) | Implemented, M1 |
 | [003 Categorization, the LLM gateway and transaction routes](003-categorization.md) | Implemented, M1 |
 | [004 Upload, ingest and redaction](004-ingest-and-redaction.md) | Implemented, M2 |

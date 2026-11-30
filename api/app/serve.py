@@ -94,7 +94,7 @@ class Supervisor:
     def start(self) -> None:
         for name, argv in self.commands.items():
             # argv comes from this module or the operator (SERVE_COMMANDS_JSON), never from users.
-            self.processes[name] = subprocess.Popen(argv)  # noqa: S603
+            self.processes[name] = subprocess.Popen(argv)  # noqa: S603 (argv is the operator's, never a user's)
             log.info("child started", extra={"child": name, "pid": self.processes[name].pid})
 
     def _signal_all(self, signum: int) -> None:

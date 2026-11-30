@@ -166,7 +166,8 @@ A `destructive` Button (Yes, unlink; Delete account) sits beside a safe choice t
 
 Chrome (`components/chrome`): `Wordmark`, `Header` (`chips`, `account` slot, `minimal`),
 `TimeZoneSync` (renders nothing: saves the browser's time zone on the profile, see "The
-person's day"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
+person's day"), `SessionProblemNotice` and `LoadStatusNotice` (in the `(app)` layout above every
+screen: why nothing loads, see "Auth" and "Cold starts"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
 user), `UserMenu` (the user chip as an APG menu button: a `role="menu"` with "Sign out" and, below
 a rule, a quieter "Account" `menuitem` that unfolds a nested menu holding "Delete account"; one Tab
 stop, arrows, Home, End, ArrowRight or Enter unfolds Account and ArrowLeft folds it, Escape back to
@@ -212,7 +213,9 @@ or checked for a phone.
   issue 162), so write a fallback that stands on its own. A 422 `validation_error` also carries
   `details.errors`, each `{ path, message }` at its place in the body (spec 007 rule 2a):
   `fieldProblems(error)` reads them, so a form shows each beside its field (`planRefusal` in
-  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table).
+  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table). `isUnanswered(error)`
+  is true when the API never answered at all (no code: fetch threw, `status` 0, or the host's own
+  page in place of the API's body), which the chrome offers to try again (see "Cold starts").
 - **Limits** (M10): every write route can answer 429 `rate_limited` (with Retry-After, which the
   API exposes through CORS) and 413 `body_too_large`. `apiErrorMessage` turns any 429 into the one
   sentence `rateLimitMessage` makes, "You have reached the limit for now. Try again in about 20
@@ -228,7 +231,10 @@ or checked for a phone.
   from plain reads under the same prefix, so every invalidation of `queryKeys.transactions()`
   reaches every period's list too. `null` filters read nothing (the Spending screen before it
   knows its period); when the filters change the last rows stay on screen (`isPlaceholderData`)
-  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'. After an unlink, `invalidateAfterUnlink` reads again
+  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'.
+  Its `isError` means the list itself could not be read; a failed Load more is
+  `isFetchNextPageError`, and the card keeps the loaded rows, with an inline Try again that calls
+  `fetchNextPage` for that page alone (issue 326). After an unlink, `invalidateAfterUnlink` reads again
   everything the institution's rows fed (spec 017 rules 12-14): accounts, transactions, summary,
   cash flow, check-ins (their cash flow), net worth, holdings, goals and the plan.
   `DELETE /sync/items/{id}` answers `{ recurring_job_id }`, the `recurring.detect` job it queued
@@ -349,6 +355,16 @@ or checked for a phone.
   accounts the totals read (issue 200: loan ledgers sat unmarked under totals that left them out). `SpendingScreen` picks the filters and hands them to the card, whose
   `null` means not known yet, as the hook's does. Both build the same filters, so they share one
   cached list; setup progress reads `NEWEST_TRANSACTIONS`.
+  Which bucket a category is in is the summary's `category_buckets` (spec 007 rule 20, issue
+  305), never a table of the client's: `bucketOf(category, map)` in `lib/categories.ts`, which
+  keeps only the words (`CATEGORY_LABELS`, `BUCKET_LABELS`, the bucket swatches) and groups the
+  category select by the map it is given (`categoryGroups(map)`); a category the map does not
+  name is `other`. `SpendingScreen` hands `GET /cashflow`'s `spending.category_buckets` to the
+  Transactions card (no second request), and the Sankey layout reads it from the flow it draws.
+  With no summary to read (the totals failed) the select lists every category ungrouped and the
+  row's swatch is dashed. The MSW fixtures' `CATEGORY_BUCKETS` (`fixtures/cashflow.ts`) copies
+  `api/sync/categories.py`; `categories.test.ts` holds it and the labels to the enum in
+  `api/openapi.json`.
   `useRecurring()` lists recurring charges; `useUpdateRecurring()` PATCHes `user_status` or
   `name` optimistically, with rollback.
   The summary reads only the account kinds in `account_kinds_counted` (checking, savings,
@@ -411,6 +427,15 @@ or checked for a phone.
   newer confirm of the same paycheck superseded, `superseded` from the API, reads "Replaced by a
   newer copy" and offers no Replace, issue 199); `isReviewable`/`newestReviewable` pick what
   Confirm opens: a pay stub first, else a benefits summary that was read.
+  A row the API marks `can_remove` (a failed upload, or a superseded copy; spec 005 rule
+  22j, issue 264) offers Remove, named for its row by `removeLabel` ("Remove failed pay
+  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026"), through
+  `useRemoveDocument` (`DELETE /docs/{id}`, not optimistic, owned by `DocumentsCard` since
+  the row leaves with it). It asks nothing first: nothing the person confirmed is deleted
+  (a superseded copy's stub stays). The notice that takes the row's place (`removedText`)
+  gets focus, as an unlink's does. The superseded copies are folded under one control at
+  the end of the list, "Show 2 earlier copies" (`earlierCopiesText`, `aria-expanded`),
+  closed by default (rule 22k), with View and Remove on each once opened.
 - **Money** is formatted only. Transactions keep Plaid's sign (positive is money out):
   `formatTransactionAmount` and `transactionFlow` in `lib/money.ts` turn that into "-$84.12" and
   "+$1,996.04". Counting rows (the source badges) is fine; summing amounts is not.
@@ -535,6 +560,26 @@ or checked for a phone.
 - Both log once with `console.error` through `logErrorOnce` (`lib/log-error.ts`, which remembers
   error objects, so Strict Mode's second effect run does not log again). React logs a caught error
   too; there is no web Sentry.
+
+## Cold starts
+
+The API sleeps when idle (Render's free tier, after 15 minutes) and its first answer then takes
+20 to 60 s, during which every screen shows skeletons and a disabled Continue (issue 258).
+`LoadStatusNotice` (chrome, in the `(app)` layout under `SessionProblemNotice`) reads
+`lib/api/load-status.ts`, which watches the query cache for the screen's first loads (active
+queries with `status: 'pending'`, so a background refresh or a kept placeholder never counts):
+once one has waited `SLOW_LOAD_MS` (4 s) without a break it shows a polite blue `role="status"`
+notice, "The app is waking up. This can take up to a minute.", and drops it as soon as nothing
+waits. A first load that failed because the API never answered (`isUnanswered` in
+`lib/api/errors.ts`: fetch threw, `status` 0, or a body not in the API's shape, such as the host's
+502 page) gets "Something on this page did not load." with Try again, which
+`retryUnansweredLoads` turns into one `refetchQueries` over exactly those; TanStack puts a
+data-less query back to `pending` while it refetches, so the waking notice takes over if the
+retry is slow too. A refusal the API did answer (a 404, a 422, a 500 `internal_error`) carries a
+code and is the screen's to show, so the notice says nothing about it; a session read that timed
+out is `SessionProblemNotice`'s. The smoke spec never sees either state: sample screens seed a
+QueryClient that never fetches, and a local stack answers well under the threshold. Tests shorten
+nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
 
 ## Deleting the account
 
@@ -858,7 +903,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   the saved numbers (`CalculatorResultCard`) and the sources.
 - **None yet** (404): offers "Write the explanation". A 503 `llm_unavailable` is a calm blue
   notice, with the calculator result still shown. An unknown decision is "Decision not found"
-  with a link back to `/why`.
+  with a link back to `/why`. Any other failed decision read (a 500, no answer) is "Could not
+  load this decision" with the API's sentence, Try again (`refetch`) and the same link, never a
+  skeleton title left on screen (issue 327).
 - **Being written** (spec 008 rule 20a, issue 266): saving a decision queues its explanation on
   the API, and `DecisionOut.explain_job_id` names that job. The page follows it with
   `useJob(decision.explain_job_id)`: while it is queued or running, the "No explanation yet"
@@ -942,16 +989,23 @@ opens the newest open check-in, else the list (`checkInNavHref`; `/check-in` unt
   maps the API series to rows without deriving anything. Colors (blue net worth, teal assets,
   coral liabilities) pass the dataviz palette validator; teal is under 3:1 on white, which the
   legend and the table cover.
-- **Coming up** (`DeadlinesCard`): `GET /calendar?to=` the end of next month (`checkInWindow`, no
-  start), so an open date that passed with nothing done is listed first, "Was due" with an `off`
-  Overdue badge from the API's `overdue` (issue 233). Only a check-in that is not `past` shows it.
+- **Overdue and Coming up** (`DeadlinesCard`): one read of `GET /calendar?to=` the end of next
+  month (`checkInWindow`, no start), split by the API's `overdue` (issue 233) into two cards: an
+  "Overdue" card ("Was due {date}", with a line asking to mark the finding done) only when there
+  is one, then "Coming up" with the dates still ahead ("Due {date}"; "Nothing else is due by" when
+  only overdue dates remain). Overdue dates were headed "Coming up" before issue 260 (spec 015
+  rule 27). Only a check-in that is not `past` shows them.
 - **A past check-in is a record** (spec 015 rule 9b, issue 233). When `past` is true the lead says
   it is the month's record as of `as_of`, not checked again; `FindingText` takes `past` and words
   every finding in the past (and drops that day's advice: "Ask payroll to update it."); the
   cash-flow note says the targets are the choices saved now and the month counts in full instead
   of "This month counts up to today"; there is no Coming up card. No finding prints a count of
   days, this month's included: `days_until` counts from the run's day. An `overdue_deadline`
-  says "It was due {date}, and is not marked done." A recurring finding with `charge_gone` adds
+  says "It was due {date}, and is not marked done. Mark it done once you have done it." while
+  open (on a record, "and was not marked done."); once handled it says what the person did ("You
+  marked it done." or "You dismissed it.") from `user_action`, read now, on a record too (spec
+  015 rule 26, issue 260: a done finding still said to mark it done). A
+  recurring finding with `charge_gone` adds
   "Spending no longer counts this as a recurring charge." The deposits line is `income`, "Income
   deposited" as on Spending (issue 235), and a line with `needs_pay_stub` reads "No pay stub yet"
   where a line without a plan reads "No target".

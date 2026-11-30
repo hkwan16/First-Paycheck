@@ -36,7 +36,13 @@ import {
   sampleFallbackExplanation,
 } from '../fixtures/decisions';
 import { ACCOUNT_KINDS_COUNTED } from '../fixtures/cashflow';
-import { canReadAgain, payScheduleOf, samplePayStub, sampleValues } from '../fixtures/documents';
+import {
+  canReadAgain,
+  canRemove,
+  payScheduleOf,
+  samplePayStub,
+  sampleValues,
+} from '../fixtures/documents';
 import { sampleJob, SAMPLE_NOW, SAMPLE_SYNCED_AT } from '../fixtures/sample';
 import { checkinHandlers } from './checkin-handlers';
 import { db, emptyDb } from './db';
@@ -182,6 +188,7 @@ export function createDocument(type: DocumentType): DocumentSummary {
     replaced_by_id: null,
     can_read_again: false,
     superseded: false,
+    can_remove: false,
     employer_name: null,
     pay_date: null,
     plan_names: [],
@@ -223,11 +230,40 @@ const REPLACED = {
   message: 'This document was replaced by a newer upload',
 };
 
-/** A stored document as the API sends it, with `can_read_again` worked out (spec 004 rule 33). */
+/**
+ * A stored document as the API sends it, with `can_read_again` (spec 004 rule
+ * 33) and `can_remove` (spec 005 rule 22j) worked out.
+ */
 const withReadAgain = (document: DocumentSummary): DocumentSummary => ({
   ...document,
   can_read_again: canReadAgain(document),
+  can_remove: canRemove(document),
 });
+
+/** The id a removed superseded copy is retired as replaced by when its newer copy is not in `db`. */
+const REMOVED_COPY_ID = '9d000000-0000-4000-8000-000000000264';
+
+/**
+ * Do to `db` what `DELETE /docs/{id}` does (spec 005 rule 22j): a failed
+ * upload's row goes; a superseded copy is retired as replaced by the copy that
+ * counts, so it leaves the list and `GET /docs/{id}` still shows it.
+ */
+function removeDocument(document: DocumentSummary) {
+  if (document.status === 'failed') {
+    db.documents = db.documents.filter((d) => d.id !== document.id);
+    return;
+  }
+  const newer = db.documents.find(
+    (d) =>
+      d.id !== document.id &&
+      d.type === document.type &&
+      d.status === 'confirmed' &&
+      !d.superseded &&
+      d.employer_name === document.employer_name &&
+      d.pay_date === document.pay_date,
+  );
+  document.replaced_by_id = newer?.id ?? REMOVED_COPY_ID;
+}
 
 /** What the extraction job writes when it succeeds. */
 function finishExtraction(documentId: string) {
@@ -669,6 +705,14 @@ export const handlers = [
     if (type !== 'pay_stub' && type !== 'benefits' && type !== 'offer_letter') {
       return invalid('type: Input should be pay_stub, offer_letter or benefits');
     }
+    if (type === 'offer_letter') {
+      // Spec 004 rule 2a (issue 310): stored rows keep the type; new uploads are refused.
+      return appError(
+        422,
+        'unsupported_document_type',
+        'Offer letters cannot be read yet. Upload a pay stub or a benefits summary.',
+      );
+    }
     if (replaces !== null) {
       const old = db.documents.find((d) => d.id === replaces);
       if (!old) return notFound('Document not found');
@@ -706,6 +750,28 @@ export const handlers = [
       plans: planningDb.benefitsPlans.filter((p) => p.document_id === document.id),
     };
     return HttpResponse.json(detail);
+  }),
+
+  http.delete<{ id: string }>(apiUrl('/docs/:id'), ({ params }) => {
+    const document = db.documents.find((d) => d.id === params.id);
+    if (!document) return notFound('Document not found');
+    if (document.replaced_by_id !== null) return appError(409, REPLACED.code, REPLACED.message);
+    if (document.status !== 'failed' && document.status !== 'confirmed') {
+      return appError(
+        409,
+        'document_in_progress',
+        'This document is still being read or reviewed. To take it back, replace it with a new upload.',
+      );
+    }
+    if (document.status === 'confirmed' && !document.superseded) {
+      return appError(
+        409,
+        'document_in_use',
+        'Your plan uses what you confirmed from this document, so it stays. To correct it, replace it with a new upload.',
+      );
+    }
+    removeDocument(document);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.put<{ id: string }, ReviewDraft>(apiUrl('/docs/:id/review'), async ({ params, request }) => {

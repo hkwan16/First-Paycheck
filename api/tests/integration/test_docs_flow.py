@@ -428,10 +428,35 @@ def test_extract_again_after_the_job_finished(
     assert detail["proposal"] is None
 
 
-def test_extract_refuses_offer_letters(client_as: Client, user_a: FixtureUser) -> None:
+def test_upload_refuses_offer_letters(client_as: Client, user_a: FixtureUser) -> None:
+    """Issue 310: the type stays in the enum, but a fresh upload of it goes nowhere."""
     client = client_as(user_a)
-    document_id = uploaded(client, type="offer_letter")
-    response = client.post(f"/docs/{document_id}/extract")
+    response = upload(client, type="offer_letter")
+    assert response.status_code == 422, response.text
+    assert response.json()["error"] == {
+        "code": "unsupported_document_type",
+        "message": "Offer letters cannot be read yet. Upload a pay stub or a benefits summary.",
+    }
+    assert client.get("/docs").json() == []
+
+
+def test_a_stored_offer_letter_still_lists_and_reads(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    """A row stored before issue 310 keeps working; only new uploads are refused."""
+    document_id = make_document(db_connection, user_a.id, type="offer_letter")
+    client = client_as(user_a)
+    assert [d["id"] for d in client.get("/docs").json()] == [str(document_id)]
+    detail = client.get(f"/docs/{document_id}")
+    assert detail.status_code == 200, detail.text
+    assert (detail.json()["type"], detail.json()["status"]) == ("offer_letter", "uploaded")
+
+
+def test_extract_refuses_offer_letters(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    document_id = make_document(db_connection, user_a.id, type="offer_letter")
+    response = client_as(user_a).post(f"/docs/{document_id}/extract")
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "extraction_unsupported"
 
@@ -486,6 +511,7 @@ def test_list_is_newest_first(
         "replaced_by_id",
         "can_read_again",
         "superseded",
+        "can_remove",
         "employer_name",
         "pay_date",
         "plan_names",

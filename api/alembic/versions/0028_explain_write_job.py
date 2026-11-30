@@ -9,8 +9,8 @@ Postgres adds an enum value in place but cannot drop one, so the downgrade
 deletes ``explain.write`` jobs and rebuilds ``job_kind`` with its earlier
 labels, as 0013_plan_export_job does.
 
-Revision ID: 0027_explain_write_job
-Revises: 0026_the_persons_day
+Revision ID: 0028_explain_write_job
+Revises: 0027_remove_documents
 Create Date: 2026-11-26
 """
 
@@ -19,8 +19,8 @@ from collections.abc import Sequence
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0027_explain_write_job"
-down_revision: str | None = "0026_the_persons_day"
+revision: str = "0028_explain_write_job"
+down_revision: str | None = "0027_remove_documents"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -44,7 +44,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DELETE FROM public.jobs WHERE kind::text = 'explain.write'")
-    op.execute("ALTER TYPE public.job_kind RENAME TO job_kind_0027")
+    op.execute("ALTER TYPE public.job_kind RENAME TO job_kind_0028")
     postgresql.ENUM(*OLD_JOB_KINDS, name="job_kind").create(op.get_bind())
     # The CHECK compares kind with a job_kind literal; it cannot be carried
     # across the type change, so it is dropped and created again as 0002 wrote it.
@@ -58,4 +58,4 @@ def downgrade() -> None:
         "jobs",
         "(kind = 'schedule.tick') = (user_id IS NULL)",
     )
-    op.execute("DROP TYPE public.job_kind_0027")
+    op.execute("DROP TYPE public.job_kind_0028")

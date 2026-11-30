@@ -291,14 +291,14 @@ def job_kinds(engine: Engine) -> list[str]:
         )
 
 
-def test_0027_adds_explain_write_and_its_downgrade_drops_those_jobs(
+def test_0028_adds_explain_write_and_its_downgrade_drops_those_jobs(
     scratch_database: tuple[str, Engine],
 ) -> None:
     url, engine = scratch_database
     upgrade(url, "0026_the_persons_day")
     assert "explain.write" not in job_kinds(engine)
 
-    upgrade(url, "0027_explain_write_job")
+    upgrade(url, "0028_explain_write_job")
     assert job_kinds(engine)[-1] == "explain.write"
     user = "00000000-0000-4000-8000-0000000000c7"
     with engine.begin() as connection:
@@ -313,7 +313,7 @@ def test_0027_adds_explain_write_and_its_downgrade_drops_those_jobs(
             )
         connection.execute(text("INSERT INTO jobs (kind) VALUES ('schedule.tick')"))
 
-    downgrade(url, "0026_the_persons_day")
+    downgrade(url, "0027_remove_documents")
     assert "explain.write" not in job_kinds(engine)
     with engine.connect() as connection:
         kinds = connection.execute(text("SELECT kind::text FROM jobs ORDER BY kind")).scalars()
