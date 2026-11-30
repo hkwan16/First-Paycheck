@@ -1,6 +1,6 @@
-"""The scheduler tick deletes unconfirmed uploads after 7 days and old
-rate-limit counters (spec 004 rule 21), and plan PDFs after 7 days (spec 016
-rule 15), at a frozen time."""
+"""The scheduler tick deletes unconfirmed uploads after 7 days, with the
+proposal read from them, and old rate-limit counters (spec 004 rule 21), and
+plan PDFs after 7 days (spec 016 rule 15), at a frozen time."""
 
 from __future__ import annotations
 
@@ -63,6 +63,51 @@ def test_tick_expires_week_old_unconfirmed_uploads(
     assert state(db_connection, recent) == ("uploaded", None, False, True)
     # Nothing is left to expire on the next tick.
     assert scheduler.tick(bind=db_connection, now=NOW)["expired"] == 0
+
+
+# What the model read from an unconfirmed pay stub: a figure and the redacted
+# line it came from. The person never confirmed it, so it goes with the file.
+PROPOSAL = {
+    "kind": "pay_stub",
+    "fields": [{"key": "gross_cents", "value": 270_833, "source": "Gross pay 2,708.33"}],
+}
+REVIEW_DRAFT = {"fields": [{"key": "gross_cents", "value": 270_833, "confirmed": True}]}
+
+
+def extracted(connection: Connection, document_id: uuid.UUID) -> tuple[Any, Any]:
+    row = connection.execute(
+        text("SELECT proposal, review_draft FROM documents WHERE id = :id"), {"id": document_id}
+    ).one()
+    return (row.proposal, row.review_draft)
+
+
+def test_tick_expiry_clears_the_proposal_with_the_file(
+    db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Spec 004 rule 21 (issue 322): an expired document keeps neither the file
+    nor what the model read from it; one inside the window keeps both."""
+    stale = document(
+        db_connection,
+        user_a,
+        8 * DAY,
+        status="proposed",
+        proposal=PROPOSAL,
+        review_draft=REVIEW_DRAFT,
+    )
+    recent = document(
+        db_connection,
+        user_b,
+        6 * DAY,
+        status="proposed",
+        proposal=PROPOSAL,
+        review_draft=REVIEW_DRAFT,
+    )
+
+    scheduler.tick(bind=db_connection, now=NOW)
+
+    assert state(db_connection, stale) == ("failed", "expired", True, False)
+    assert extracted(db_connection, stale) == (None, None)
+    assert extracted(db_connection, recent) == (PROPOSAL, REVIEW_DRAFT)
 
 
 def test_tick_prunes_day_old_rate_limit_counters(

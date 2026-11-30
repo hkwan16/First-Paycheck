@@ -31,6 +31,19 @@ describe('DocumentsCard', () => {
     expect(within(card()).queryByText(/No documents yet/)).not.toBeInTheDocument();
   });
 
+  it('offers only the types the app can read: a pay stub and a benefits summary', async () => {
+    // Issue 310: an offer letter is stored and never read, so the step no longer offers it.
+    emptyDocuments();
+    renderWithProviders(<DocumentsCard />);
+    const select = await within(card()).findByLabelText('Document type');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Pay stub', 'Benefits summary']);
+    expect(within(card()).queryByText(/offer letter/i)).not.toBeInTheDocument();
+  });
+
   it('shows the empty state without documents', async () => {
     emptyDocuments();
     renderWithProviders(<DocumentsCard />);

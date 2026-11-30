@@ -118,12 +118,15 @@ def test_handler_writes_roll_back_when_it_fails(
     )
 
 
-def test_unknown_kind_fails_the_job(empty_queue: Connection, user_a: FixtureUser) -> None:
+def test_unknown_kind_kills_the_job_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
     job_id = enqueue(empty_queue, user_a, JobKind.CHECKIN_MONTHLY)
     assert worker_for(empty_queue, {}).run_once() is True
-    assert job(empty_queue, job_id)["last_error"] == (
-        "UnknownJobKind: no handler for job kind checkin.monthly"
-    )
+    row = job(empty_queue, job_id)
+    # No retry registers a handler (issue 331), so the job is dead, not backing off.
+    assert (row["status"], row["attempts"]) == ("dead", 1)
+    assert row["last_error"] == "UnknownJobKind: no handler for job kind checkin.monthly"
 
 
 def job_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, Any]]:

@@ -258,7 +258,7 @@ The recorded sandbox user (`api/tests/fixtures/plaid/recorded/dynamic`, recorded
 ## Edge cases
 
 - A `supersedes_id` for a decision of a different calculator is 422 `supersedes_mismatch`; for a superseded (not current) row it is 409.
-- A tax year without constants is 422 from input validation, before anything is saved.
+- A tax year without constants is 422 from input validation, before anything is saved; the message names the years the calculators cover (spec 006 edge cases, issue 324).
 - A user with no profile and no pay stub still gets an event, dated from `pay_periods_per_year` with no anchor.
 - A month with no income gives null percentages and a negative or zero `left_over_cents`.
 - A month whose only `income` rows are money out has `income_cents = 0` (never negative), the rows in `income_outflows_ignored_cents`, and null percentages.

@@ -159,7 +159,8 @@ describe('useCalc', () => {
           {
             error: {
               code: 'validation_error',
-              message: 'We do not have the federal tax figures for 2027 yet',
+              message:
+                'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
             },
           },
           { status: 422 },

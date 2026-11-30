@@ -3,6 +3,8 @@
 ``POST /decisions`` is the only code that inserts a decision. It never stores
 what the client sent: it validates the inputs, reruns the calculator, refuses
 any difference from the client's result and stores the server's own values.
+In the same transaction it brings the open check-in's dates up to date with
+the events it moved or dismissed (spec 015 rule 25).
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from app.deps import Day, Now, UserSession
 from app.errors import AppError, NotFound, error_responses, validation_error
 from app.types import UtcDateTime
 from calc.registry import Calculator, UnknownCalculator, calculator
+from checkin.engine import refresh_dates
 from db.enums import CalculatorKind
 from db.models import Decision
 
@@ -182,6 +185,9 @@ def save_decision(
             raise _conflict() from exc
         raise
     effects = decision_effects.apply(session, decision, inputs, computed, day.today)
+    # Spec 015 rule 25: the dates the save moved or dismissed reach the open
+    # check-in now, not at the next run.
+    refresh_dates(session, user.id, now=now)
     return DecisionSaved(
         decision_id=decision.id,
         calculator=decision.calculator,

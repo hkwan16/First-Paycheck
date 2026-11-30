@@ -6,7 +6,13 @@ from decimal import Decimal
 
 import pytest
 
-from calc.data import FilingStatus, UnknownTaxYear, available_years, tax_year
+from calc.data import (
+    FilingStatus,
+    UnknownTaxYear,
+    available_years,
+    covered_years_message,
+    tax_year,
+)
 
 
 def test_2026_is_available() -> None:
@@ -96,6 +102,23 @@ def test_2026_brackets(status: FilingStatus, expected: list[tuple[str, int | Non
 def test_unknown_year_names_the_year() -> None:
     with pytest.raises(UnknownTaxYear, match="2027"):
         tax_year(2027)
+
+
+def test_covered_years_message_names_the_covered_years_and_the_refused_one() -> None:
+    """Issue 324: a 2027 stub reads which years the calculators have, in a sentence."""
+    message = covered_years_message(2027)
+    for year in available_years():
+        assert str(year) in message
+    assert "2027" in message
+    assert message.endswith(".")
+    assert "_" not in message  # spec 008 rule 22a: no identifier reaches the screen
+
+
+def test_covered_years_message_reads_as_one_sentence() -> None:
+    assert covered_years_message(2027) == (
+        "This calculator has the federal tax figures for 2026 only;"
+        " it cannot use a 2027 pay stub until the 2027 figures are added."
+    )
 
 
 def test_tax_year_is_cached() -> None:

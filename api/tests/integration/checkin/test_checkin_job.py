@@ -327,12 +327,19 @@ def test_a_completed_check_in_is_not_refreshed(
     assert findings(empty_queue, user_a) == []
 
 
-def test_a_bad_payload_fails_the_job(empty_queue: Connection, user_a: FixtureUser) -> None:
-    job_id = queue_check_in(empty_queue, user_a, period="2026-11-02")
+@pytest.mark.parametrize(
+    ("period", "cause"), [("2026-11-02", "first day"), ("nope", "not an ISO date")]
+)
+def test_a_bad_payload_kills_the_job_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser, period: str, cause: str
+) -> None:
+    job_id = queue_check_in(empty_queue, user_a, period=period)
     run_all(empty_queue)
     row = job_row(empty_queue, job_id)
-    assert row["status"] == "queued"
-    assert "first day" in row["last_error"]
+    # A payload no retry can fix does not back off five times (issue 331).
+    assert (row["status"], row["attempts"]) == ("dead", 1)
+    assert row["last_error"].startswith("PermanentFailure: ")
+    assert cause in row["last_error"]
 
 
 def test_a_job_after_its_month_judges_the_months_last_day(
@@ -349,13 +356,21 @@ def test_a_job_after_its_month_judges_the_months_last_day(
 
 def detect(connection: Connection, user: FixtureUser) -> None:
     with user_session_for(user.id, bind=connection) as session:
-        queue.enqueue(session, user_id=user.id, kind=JobKind.RECURRING_DETECT)
+        job_id = queue.enqueue(session, user_id=user.id, kind=JobKind.RECURRING_DETECT)
+    # Every row of a test's transaction shares run_after and created_at, so make
+    # this job the oldest due one: the worker would otherwise claim the check-in
+    # refresh an earlier detect queued, which this worker has no handler for.
+    connection.execute(
+        text("UPDATE jobs SET run_after = now() - interval '1 minute' WHERE id = :id"),
+        {"id": job_id},
+    )
     Worker(
         handlers={JobKind.RECURRING_DETECT: default_handlers()[JobKind.RECURRING_DETECT]},
         services=Services(clock=lambda: NOW),
         queue_bind=connection,
         user_bind=connection,
     ).run_once()
+    assert job_row(connection, job_id)["status"] == "succeeded"
 
 
 def test_detect_queues_a_refresh_for_an_open_check_in(

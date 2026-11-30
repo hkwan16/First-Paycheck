@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_privileged_engine
 from db.enums import JobKind, JobStatus
-from jobs.errors import RetryLater
+from jobs.errors import PermanentFailure, RetryLater
 
 MAX_ATTEMPTS = 5
 BASE_BACKOFF_SECONDS = 30
@@ -214,10 +214,12 @@ def fail(
 ) -> JobStatus | None:
     """Record a failed attempt: back off and requeue, or mark the job dead.
 
-    Returns the new status, or None when the job was no longer running (it
-    already finished, or the scheduler requeued it).
+    The job is dead after its fifth attempt, or at once when ``error`` is a
+    ``PermanentFailure`` (spec 002 rule 34). Returns the new status, or None
+    when the job was no longer running (it already finished, or the scheduler
+    requeued it).
     """
-    dead = job.attempts >= MAX_ATTEMPTS
+    dead = job.attempts >= MAX_ATTEMPTS or isinstance(error, PermanentFailure)
     with privileged_connection(bind) as connection:
         status: str | None = connection.execute(
             text(

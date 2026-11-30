@@ -1,0 +1,3 @@
+# Accepted advisories for the nightly dependency audit, currently none.
+# Add one id per line with a reason and expiry date only when an upgrade
+# cannot land yet. The workflow passes each id to pip-audit --ignore-vuln.

@@ -533,7 +533,8 @@ class Document(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     page_count: Mapped[int | None] = mapped_column(Integer)
     # The reviewable proposal (ingest/proposal.py); redacted text only. None is
-    # SQL NULL (cleared on replace), never JSON null, which the check refuses.
+    # SQL NULL (cleared on replace and by retention), never JSON null, which the
+    # check refuses.
     proposal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     extract_job_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("jobs.id", ondelete="SET NULL")

@@ -1,6 +1,6 @@
 # 004: Upload, ingest and redaction
 
-Status: Implemented, M2. Rules 24-31 (replacing a document) added after the October 29 alpha, where Replace left the old document listed beside its replacement (issue #134). Rules 32-37 (reading again after the model was unavailable) added for issue #163.
+Status: Implemented, M2. Rules 24-31 (replacing a document) added after the October 29 alpha, where Replace left the old document listed beside its replacement (issue #134). Rules 32-37 (reading again after the model was unavailable) added for issue #163. Rule 21 amended for issue #322: expiry clears the proposal, as rule 25 does on Replace.
 
 ## Goal
 
@@ -11,7 +11,7 @@ Take a document the user uploads (a pay stub, an offer letter or a benefits summ
 | Input | Type | Valid range |
 |---|---|---|
 | `POST /docs` `file` | multipart file part | 1 byte to 10 MB (10,485,760 bytes); a PDF, PNG or JPEG by its leading bytes |
-| `POST /docs` `type` | multipart form field | `pay_stub`, `offer_letter`, `benefits` |
+| `POST /docs` `type` | multipart form field | `pay_stub` or `benefits`, the two types the upload step offers. `offer_letter` stays in the `document_type` enum for rows stored before issue 310 and is refused on upload (rule 2a) until extraction exists (spec 005, out of scope). |
 | `POST /docs` `replaces` | optional multipart form field | The id of one of the user's documents of the same `type` that has not been replaced (rules 24-31) |
 | Stored bytes | `document_blobs.bytes` | As uploaded |
 | OCR settings | constants in `ingest/ocr.py` | Tesseract `--psm 6`, English |
@@ -29,6 +29,7 @@ Take a document the user uploads (a pay stub, an offer letter or a benefits summ
 
 1. `POST /docs` reads the file part and decides its type from its leading bytes, not the client's `Content-Type`: `%PDF-` is `application/pdf`, `\x89PNG\r\n\x1a\n` is `image/png`, `\xff\xd8\xff` is `image/jpeg`. Anything else is 415 `unsupported_media_type`.
 2. An empty file is 422. More than 10,485,760 bytes is 413 `file_too_large`; a `Content-Length` header already above the limit plus 64 KB of multipart overhead is refused before the body is read.
+2a. **Only the types the app can read** (issue 310). The upload step offers a pay stub and a benefits summary, the two types extraction reads (spec 005 and spec 013). `offer_letter` stays in the enum, so a row stored with it before this rule still lists, reads and shows its Confirm page, but a new upload of that type is 422 `unsupported_document_type`: "Offer letters cannot be read yet. Upload a pay stub or a benefits summary." Nothing is stored and the upload does not count against the rate limit (rule 5). Before this rule the step offered the type, extraction answered 422 `extraction_unsupported`, and the file went nowhere.
 3. The route stores the bytes with `ingest/store.py:put` and inserts the `documents` row (`status = uploaded`, `content_type`, `size_bytes`) in the request's one transaction. Nothing is parsed, OCR'd or sent anywhere in the API process.
 4. `ingest/store.py` is the only module that reads or writes `document_blobs` (`put`, `get`, `delete`, `expire_unconfirmed`). `tests/unit/test_boundaries.py` enforces it.
 5. **Rate limit.** A user may store 10 uploads per clock hour (UTC). The counter is a row in `rate_limit_counters (user_id, bucket, window_start, count)`, incremented with one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING count` in the request's transaction, so concurrent uploads cannot both slip under the limit. The 11th upload in a window is 429 `rate_limited` with a `Retry-After` header (seconds to the next window), and its increment rolls back with the request, so refused and failed uploads do not count.
@@ -74,7 +75,7 @@ Take a document the user uploads (a pay stub, an offer letter or a benefits summ
 ### Retention
 
 20. Confirming a document deletes its blob and sets `deleted_at` in the confirm transaction (spec 005).
-21. Every scheduler tick (spec 002 rule 36) runs `store.expire_unconfirmed(now)` on the privileged connection: every document not `confirmed`, not yet deleted, and created more than 7 days before `now` loses its blob and becomes `failed` with `status_reason = 'expired'` and `deleted_at = now`. The tick reports the count as `expired`. The same tick deletes `rate_limit_counters` rows whose window started more than a day before `now` (`app/ratelimit.py:prune_counters`).
+21. Every scheduler tick (spec 002 rule 36) runs `store.expire_unconfirmed(now)` on the privileged connection: every document not `confirmed`, not yet deleted, and created more than 7 days before `now` loses its blob and becomes `failed` with `status_reason = 'expired'` and `deleted_at = now`. Its `proposal` and `review_draft` are cleared in the same statement, as rule 25 does on Replace, because nothing will review it again: the figures the model read and the redacted source lines go with the file (issue 322). The tick reports the count as `expired`. The same tick deletes `rate_limit_counters` rows whose window started more than a day before `now` (`app/ratelimit.py:prune_counters`).
 
 ### Documents table and statuses
 

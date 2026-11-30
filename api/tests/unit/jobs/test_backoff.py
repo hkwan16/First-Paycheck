@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.exc import IntegrityError, StatementError
 
-from jobs.errors import RetryLater
+from jobs.errors import PermanentFailure, RetryLater, UnknownJobKind
 from jobs.queue import MAX_ATTEMPTS, backoff_seconds, error_text, retry_delay
 
 
@@ -57,6 +57,14 @@ def test_a_database_errors_text_is_its_type_and_the_drivers_first_line() -> None
 def test_a_statement_error_without_a_driver_error_keeps_its_own_message() -> None:
     error = StatementError("could not bind", "INSERT INTO t VALUES (%(v)s)", {"v": "SECRET"}, None)
     assert error_text(error) == "StatementError: could not bind"
+
+
+def test_an_unknown_kind_is_a_permanent_failure() -> None:
+    # The worker dies the job at once (spec 002 rule 34); the type still names the cause.
+    assert issubclass(UnknownJobKind, PermanentFailure)
+    assert error_text(UnknownJobKind("no handler for job kind x")) == (
+        "UnknownJobKind: no handler for job kind x"
+    )
 
 
 @pytest.mark.parametrize("after", [-1, 86_401])

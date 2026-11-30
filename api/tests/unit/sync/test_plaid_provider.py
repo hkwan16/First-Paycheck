@@ -83,7 +83,7 @@ def test_cents_from_plaid_amounts(dollars: Decimal | int, cents: int) -> None:
 
 def test_floats_are_refused() -> None:
     with pytest.raises(TypeError, match="Decimal"):
-        to_cents(4.335)  # type: ignore[arg-type]
+        to_cents(4.335)  # type: ignore[arg-type]  # the point of the test
 
 
 @pytest.mark.parametrize(

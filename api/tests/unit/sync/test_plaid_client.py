@@ -137,7 +137,10 @@ def test_server_errors_and_garbage_bodies_are_plaid_errors() -> None:
 
 
 def test_network_failures_are_plaid_errors() -> None:
-    plaid, _ = client(urllib3.exceptions.MaxRetryError(None, "/accounts/get", "refused"))  # type: ignore[arg-type]
+    pool = urllib3.HTTPConnectionPool("plaid.test")
+    plaid, _ = client(
+        urllib3.exceptions.MaxRetryError(pool, "/accounts/get", ConnectionRefusedError("refused"))
+    )
     with pytest.raises(PlaidError) as failure:
         plaid.accounts_get(ACCESS)
     assert failure.value.code == "NETWORK_ERROR"
