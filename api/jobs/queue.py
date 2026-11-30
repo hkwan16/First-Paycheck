@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import StatementError
 from sqlalchemy.orm import Session
 
 from app.db import get_privileged_engine
@@ -54,8 +55,25 @@ def retry_delay(attempts: int, error: BaseException) -> int:
 
 
 def error_text(error: BaseException) -> str:
-    """What ``last_error`` stores: the type and message, never more than 500 characters."""
-    return f"{type(error).__name__}: {error}"[:MAX_ERROR_LENGTH]
+    """What ``last_error`` stores: the type and message, never more than 500 characters.
+
+    A database error (SQLAlchemy's ``StatementError`` and the ``DBAPIError``
+    family under it) keeps only the driver's first line. Its full text carries
+    the statement, the bound parameters and Postgres's ``DETAIL`` with the
+    row's values, none of which may reach the row, the log or ``GET /jobs/{id}``
+    (spec 001 rule 28).
+    """
+    return f"{type(error).__name__}: {_message(error)}"[:MAX_ERROR_LENGTH]
+
+
+def _message(error: BaseException) -> str:
+    if not isinstance(error, StatementError):
+        return str(error)
+    # ``orig`` is the driver's exception; a StatementError raised before the
+    # driver ran (a parameter that would not bind) has none and its own message.
+    source = str(error.orig) if error.orig is not None else str(error.args[0] if error.args else "")
+    lines = [line for line in source.splitlines() if not line.startswith("DETAIL:")]
+    return lines[0].strip() if lines else ""
 
 
 # ---------------------------------------------------------------- enqueue (user session)
