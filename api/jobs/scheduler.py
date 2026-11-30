@@ -238,7 +238,7 @@ _TICK_PENDING = text(
 def ensure_tick(*, bind: QueueBind | None = None) -> bool:
     """Start the tick chain when no tick is queued or running. True when one was queued.
 
-    The worker calls this on startup and on every idle poll (issue 323), so
+    The worker calls this on startup and after every poll (issue 323), so
     the common case, a tick already pending, is the one read above; only then
     does it take the tick lock and insert.
     """

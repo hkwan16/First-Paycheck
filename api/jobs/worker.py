@@ -4,9 +4,9 @@ The loop claims one due job at a time from the Postgres queue, runs its
 handler (which opens sessions as the job's user, under RLS), writes a
 heartbeat every 30 s while the handler runs, and records success or a failed
 attempt. It polls every second when idle. SIGTERM or SIGINT lets the current
-job finish, then the process exits 0. On startup and on every idle poll it
+job finish, then the process exits 0. On startup and after every poll it
 makes sure the scheduler's ``schedule.tick`` chain exists, so a tick that
-went dead restarts within one poll (issue 323).
+went dead restarts even while other jobs keep the worker busy (issue 323).
 """
 
 from __future__ import annotations
@@ -145,9 +145,8 @@ class Worker:
             worked = False
             try:
                 worked = self.run_once()
-                if not worked:
-                    # Re-arm the scheduler when its chain died (issue 323).
-                    scheduler.ensure_tick(bind=self._queue_bind)
+                # Re-arm a dead tick even when other jobs keep the worker busy.
+                scheduler.ensure_tick(bind=self._queue_bind)
             except Exception:
                 # The queue itself failed (database unreachable): back off.
                 logger.exception("worker loop error")

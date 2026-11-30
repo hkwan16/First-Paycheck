@@ -169,12 +169,20 @@ def test_ensure_tick_starts_the_chain_only_once(empty_queue: Connection) -> None
     assert scheduler.ensure_tick(bind=empty_queue) is False
 
 
-class OnePoll(threading.Event):
-    """A stop event that ends ``Worker.run`` at its first idle wait."""
+class StopAfterJobs(threading.Event):
+    """Stop after a fixed number of jobs without relying on an idle poll."""
+
+    def __init__(self, jobs: int) -> None:
+        super().__init__()
+        self.jobs = jobs
+        self.polls = 0
+
+    def is_set(self) -> bool:
+        self.polls += 1
+        return self.polls > self.jobs
 
     def wait(self, timeout: float | None = None) -> bool:
-        self.set()
-        return True
+        raise AssertionError("the worker idled before handling all jobs")
 
 
 def tick_rows(connection: Connection) -> list[tuple[str, int, str | None]]:
@@ -188,7 +196,7 @@ def tick_rows(connection: Connection) -> list[tuple[str, int, str | None]]:
     )
 
 
-def test_a_dead_tick_is_rearmed_on_the_next_idle_poll(empty_queue: Connection) -> None:
+def test_a_dead_tick_is_rearmed_after_its_failed_attempt(empty_queue: Connection) -> None:
     """Issue 323: the chain used to end with a dead tick until the worker restarted."""
     empty_queue.execute(text("INSERT INTO jobs (kind, attempts) VALUES ('schedule.tick', 4)"))
 
@@ -201,8 +209,45 @@ def test_a_dead_tick_is_rearmed_on_the_next_idle_poll(empty_queue: Connection) -
         queue_bind=empty_queue,
         user_bind=empty_queue,
     )
-    # Poll 1 claims the tick, whose fifth attempt fails and goes dead; poll 2 is idle.
-    worker.run(OnePoll(), poll_seconds=0)
+    # The tick's fifth attempt dies, and another is queued without an idle poll.
+    worker.run(StopAfterJobs(1), poll_seconds=0)
+
+    assert tick_rows(empty_queue) == [
+        ("dead", 5, "RuntimeError: the scheduler is broken"),
+        ("queued", 0, None),
+    ]
+
+
+def test_a_dead_tick_is_rearmed_while_other_jobs_keep_worker_busy(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    empty_queue.execute(
+        text(
+            "INSERT INTO jobs (kind, attempts, run_after)"
+            " VALUES ('schedule.tick', 4, now() - interval '1 minute')"
+        )
+    )
+    empty_queue.execute(
+        text(
+            "INSERT INTO jobs (user_id, kind) VALUES"
+            " (:user_id, 'categorize.run'), (:user_id, 'categorize.run')"
+        ),
+        {"user_id": user_a.id},
+    )
+
+    def broken_tick(ctx: JobContext) -> dict[str, int]:
+        raise RuntimeError("the scheduler is broken")
+
+    worker = Worker(
+        handlers={
+            JobKind.SCHEDULE_TICK: broken_tick,
+            JobKind.CATEGORIZE_RUN: lambda ctx: {},
+        },
+        services=Services(),
+        queue_bind=empty_queue,
+        user_bind=empty_queue,
+    )
+    worker.run(StopAfterJobs(3), poll_seconds=0)
 
     assert tick_rows(empty_queue) == [
         ("dead", 5, "RuntimeError: the scheduler is broken"),
