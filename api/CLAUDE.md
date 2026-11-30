@@ -82,6 +82,31 @@ Rules:
 - Migrations never create Supabase's `auth` schema; tests install a shim
   (`tests/support/auth_shim.py`) on plain Postgres.
 - CI runs upgrade, downgrade to base, upgrade and `alembic check`.
+  `tests/unit/test_migration_graph.py` reads the revision files without a
+  database and holds the graph to one head, every id equal to its file name,
+  and every number greater than its parent's.
+- **Three revisions are numbered before their parent**, and stay so because
+  deployed `alembic_version` rows hold their ids: `0003_documents` revises
+  `0006_webhook_fn`, `0004_decisions` revises `0007_lock_alembic_version` and
+  `0009_w4_calendar_kind` revises `0011_no_model_reason` (there is no `0010`).
+  Spec 001 assigned 0003 to 0005 to the M2, M3 and M8 tables on October 21,
+  2026, before M1 was done, and each gap was then filled by a fix on `main`
+  while a milestone branch was open: `0006` landed before `0003`; the M3
+  branch wrote `0004` revising `0003` while `0007` landed on `main` revising
+  `0003` too, and the merge pointed `0004` at `0007`; a worker fix took
+  `0011`, the W-4 (M7) and check-in (M8) branches then wrote `0009` and
+  `0012`, each revising `0011`, M7 merged first and the M8 merge pointed
+  `0012` at `0009`. The test lists the three in `ORDER_EXCEPTIONS`; nothing
+  new goes there.
+- **When two open PRs both carry the next number** (two `0027`s), the one that
+  merges second renumbers its revision to `0028`: rename the file
+  (`0028_<slug>.py`), set `revision = "0028_<slug>"` and `down_revision` to the
+  merged `0027`'s id, update the `Revision ID` and `Revises` lines of the
+  docstring and any reference to the old id in specs or this file, then run
+  `uv run pytest api/tests/unit/test_migration_graph.py
+  api/tests/integration/test_migrations.py` (the first catches the second
+  head and a file whose name and id differ; the second runs the chain
+  forward and back). Issue #354.
 
 ## Errors and the API contract
 
