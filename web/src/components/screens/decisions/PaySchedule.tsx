@@ -11,6 +11,7 @@ import { apiErrorMessage } from '@/lib/api/errors';
 import { useUpdateProfile } from '@/lib/api/hooks';
 import type { PayFrequency, PaySchedule, Profile } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
+import { guardLeaving } from '@/lib/unsaved-guard';
 import {
   FREQUENCIES,
   FREQUENCY_WORDS,
@@ -74,7 +75,11 @@ export function StubSchedule({ schedule }: { schedule: PaySchedule }) {
       <p className="m-0 text-small">{scheduleText(schedule)}</p>
       <p className="mt-1.5 mb-0 text-tiny text-ink-3">
         {schedule.pay_stub_date && `From your pay stub of ${formatDate(schedule.pay_stub_date)}. `}
-        If your pay schedule changes, <Link href="/setup/link">add a newer pay stub</Link>.
+        If your pay schedule changes,{' '}
+        <Link href="/setup/link" onClick={guardLeaving}>
+          add a newer pay stub
+        </Link>
+        .
       </p>
     </div>
   );
@@ -110,7 +115,10 @@ export function PayScheduleForm({ profile }: { profile: Profile }) {
     >
       <p className="m-0 text-small text-ink-3">
         Your monthly transfer is split across your paychecks. Choose how often you are paid, or{' '}
-        <Link href="/setup/confirm">confirm a pay stub</Link>, which shows it.
+        <Link href="/setup/confirm" onClick={guardLeaving}>
+          confirm a pay stub
+        </Link>
+        , which shows it.
       </p>
       <PayScheduleSelect
         id={`${id}-frequency`}

@@ -34,7 +34,7 @@ import {
 import { toneText } from '@/lib/design/tone';
 import { formatRate } from '@/lib/money';
 import { whyRoute } from '@/lib/routes';
-import { useUnsavedGuard } from '@/lib/unsaved-guard';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import { matchHeadline, saveBadgeTone, saveErrorText, tiersText } from './decision-format';
 import { K401Notices, K401ResultRows } from './K401Result';
@@ -159,7 +159,7 @@ export function Match401kCard() {
           This step reads your tax year and pay schedule from a confirmed pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -352,7 +352,7 @@ function Calculator({
             Change plan details
           </Button>
           {whyHref && (
-            <Link href={whyHref} className="text-small">
+            <Link href={whyHref} onClick={guardLeaving} className="text-small">
               Why this decision
             </Link>
           )}
