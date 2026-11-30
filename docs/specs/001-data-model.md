@@ -399,7 +399,7 @@ Indexes: `(user_id, due_at)`.
 | `payload` | `jsonb` | `NOT NULL DEFAULT '{}'`; ids only (rule 28) |
 | `result` | `jsonb` | Nullable |
 | `last_error` | `text` | Nullable |
-| `attempts` | `smallint` | `NOT NULL DEFAULT 0`; the job is `dead` after 5 |
+| `attempts` | `smallint` | `NOT NULL DEFAULT 0`; the job is `dead` after 5, or after the attempt that raised a `PermanentFailure` (spec 002 rule 34) |
 | `run_after` | `timestamptz` | `NOT NULL DEFAULT now()`; backoff sets it to `now() + min(2^attempts * 30 s, 1 h)` |
 | `heartbeat_at` | `timestamptz` | Nullable; the scheduler requeues `running` jobs whose heartbeat is stale |
 | `started_at`, `finished_at` | `timestamptz` | Nullable |

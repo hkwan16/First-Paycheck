@@ -213,12 +213,20 @@ Rules:
   its database session, then calls `enqueue_sync_for_plaid_item` through
   `ServiceSession` (`SET LOCAL ROLE app_api`), the one granted function.
 - `jobs/services.py:default_services` builds the worker's Plaid provider
-  factory and gateway. Missing Plaid credentials fail sync jobs (and retry),
-  never the worker; a rejected model key is "no model" (spec 003 rule 12a),
-  and so is a missing one outside production. `APP_ENV=production` without
+  factory and gateway. Missing Plaid credentials fail sync jobs, never the
+  worker; a rejected model key is "no model" (spec 003 rule 12a), and so is a
+  missing one outside production. `APP_ENV=production` without
   `ANTHROPIC_API_KEY` is a settings error at startup, like `LLM_FAKE`
   (`app/config.py:_production_guards`). Handlers are registered in
   `jobs/registry.py`.
+- A handler steers the queue with two error kinds from `jobs/errors.py` (spec
+  002 rule 34). `RetryLater(after_seconds=...)` is a failed attempt that waits
+  at least that long; any other exception backs off `min(2^n * 30 s, 1 h)` and
+  the job is `dead` after five attempts. `PermanentFailure` is an error no
+  retry can fix (a malformed payload, `UnknownJobKind`, a worker with no sync
+  provider): `queue.fail` marks the job `dead` on the attempt that raised it,
+  with `last_error` naming the cause (issue 331). Raise it, not `ValueError`,
+  when a payload cannot be read.
 - `sync/categorize.py`: normalization, the `RuleBook`, the `categorize.run`
   job (rules, reuse of earlier LLM labels, then 50 merchants per gateway call)
   and `record_user_label` for `PATCH /transactions/{id}` (spec 003). The
