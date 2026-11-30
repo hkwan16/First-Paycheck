@@ -313,7 +313,10 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   clearing it writes SQL NULL (the check refuses JSON null).
 - `ingest/store.py` is the only module that touches `document_blobs` (also
   enforced). Retention is `store.expire_unconfirmed(now)` in the scheduler tick
-  (7 days), which also prunes `rate_limit_counters` (`app/ratelimit.py`).
+  (7 days): the blob goes and, in the same statement, `proposal` and
+  `review_draft` (issue 322), so an expired document keeps nothing the model
+  read, as a replaced one does. The tick also prunes `rate_limit_counters`
+  (`app/ratelimit.py`).
 - **Everything the model reads is redacted first** (`ingest/pipeline.py`):
   text-layer pages through `redact_text`, other pages as images through OCR and
   `redact_image` (black boxes), pages under OCR mean confidence 60 withheld.
