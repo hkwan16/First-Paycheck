@@ -36,6 +36,19 @@ describe('focus after a step link (issue 329)', () => {
     expect(title).toHaveAttribute('tabindex', '-1');
   });
 
+  it('ignores a prior page that Next has kept hidden during navigation', () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    document.body.innerHTML =
+      '<div style="display: none"><main><h1>Previous step</h1></main></div>' +
+      '<main><h1>How much to put in your 401(k)</h1></main>';
+    const currentTitle = document.querySelectorAll('h1')[1];
+    requestLandAtTop();
+
+    landAtTopIfRequested();
+
+    expect(document.activeElement).toBe(currentTitle);
+  });
+
   it('does not scroll again to focus the title: the landing has just scrolled', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     document.body.innerHTML = '<main><h1>Where your emergency fund stands</h1></main>';

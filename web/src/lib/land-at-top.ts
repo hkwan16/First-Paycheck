@@ -32,12 +32,30 @@ export function requestLandAtTop() {
 /** The props a step link gives Next's `Link`: its scroll off, the landing asked for. */
 export const STEP_LINK = { scroll: false, onNavigate: requestLandAtTop } as const;
 
+function isVisible(element: HTMLElement): boolean {
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    if (
+      node.hidden ||
+      node.inert ||
+      node.getAttribute('aria-hidden') === 'true' ||
+      window.getComputedStyle(node).display === 'none'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Called as a new page's content commits: land at its top if a step link asked. */
 export function landAtTopIfRequested() {
   if (!requested) return;
   requested = false;
   window.scrollTo(0, 0);
-  const title = document.querySelector<HTMLElement>('h1') ?? document.querySelector('main');
+  // Next can keep the previous page mounted but hidden during a transition.
+  const main = [...document.querySelectorAll<HTMLElement>('main')].find(isVisible);
+  const title = main
+    ? ([...main.querySelectorAll<HTMLElement>('h1')].find(isVisible) ?? main)
+    : [...document.querySelectorAll<HTMLElement>('h1')].find(isVisible);
   if (!title) return;
   if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
   title.focus({ preventScroll: true });
