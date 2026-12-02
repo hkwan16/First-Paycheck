@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@11.28.6",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -45,7 +45,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.108.4",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/node": "^22.20.5",
@@ -55,7 +55,7 @@
     "@vitest/coverage-v8": "^5.1.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "msw": "^2.15.0",
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.33",

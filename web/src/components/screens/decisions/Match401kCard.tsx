@@ -34,6 +34,7 @@ import {
 import { toneText } from '@/lib/design/tone';
 import { formatRate } from '@/lib/money';
 import { whyRoute } from '@/lib/routes';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import { matchHeadline, saveBadgeTone, saveErrorText, tiersText } from './decision-format';
 import { K401Notices, K401ResultRows } from './K401Result';
@@ -101,6 +102,7 @@ export function Match401kCard() {
   const saved = current ? asK401Inputs(current.inputs) : null;
 
   const [editing, setEditing] = useState(false);
+  const [planFormDirty, setPlanFormDirty] = useState(false);
   // Focus when the plan details form and the calculator take each other's place (issue 167).
   const focus = useFocusHandoff<'plan-form' | 'change-plan' | 'contribution'>();
   // What the person has set; until they touch the slider, where it starts.
@@ -125,6 +127,18 @@ export function Match401kCard() {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with the slider moved and not saved asks first (issue 259).
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty:
+      planFormDirty ||
+      (contribution !== null &&
+        (state.status !== 'saved' || (editing && Number(saved?.contribution_pct) !== pct))),
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
 
   let body: ReactNode;
   const failed = profile.error ?? payStubs.error ?? decisions.error;
@@ -170,15 +184,18 @@ export function Match401kCard() {
         ref={focus.target('plan-form')}
         profile={profile.data}
         payStub={payStub}
+        onDirtyChange={setPlanFormDirty}
         onSaved={() => {
           // Back to the button that opened the form, else on to the contribution.
           focus.moveTo(editing ? 'change-plan' : 'contribution');
+          setPlanFormDirty(false);
           setEditing(false);
         }}
         onCancel={
           complete
             ? () => {
                 focus.moveTo('change-plan');
+                setPlanFormDirty(false);
                 setEditing(false);
               }
             : undefined
