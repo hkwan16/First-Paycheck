@@ -1737,3 +1737,21 @@ Every entry has a dated heading and these fields, in this order. A field that do
 **Fix:** The two merge commits above; the corrections to `Plan.md` and the Issue-Plans README are owed.
 
 **Time saved or lost:** Not measured.
+
+## 2026-11-30: About-even W-4 explanation verifier review
+
+**Task:** Ensure an explanation cannot be verified as an exact refund where the W-4 result says about even.
+
+**Tool:** Factory Droid (GPT-6 Sol), review skill, then an isolated implementation worktree.
+
+**Prompt or skill:** Review PR 390's Plan, PDF and explanation propagation, then fix the verified defect with a failing test first.
+
+**What it produced:** Spec 008 rule 14b, a W-4 outcome-claim check in `api/verify/outcome.py`, setup of about-even amounts in `api/retrieval/context.py`, and unit and API integration regressions for spec 014 example 7.
+
+**What was wrong:** Omitting the 8-cent refund from the model's facts did not remove it from the stored result's allowed numbers. A scripted model answer saying "$0.08 refund" passed verification and could be stored as verified.
+
+**How it was caught:** PR review traced the stored-result number allowlist through `verify_explanation`; six unit variants failed before the fix.
+
+**Fix:** Keep a coincidentally equal monetary value available for legitimate uses, but reject a claim that attaches an about-even result's exact amount to a refund or balance due. Both failed drafts fall back to the code-written about-even explanation.
+
+**Time saved or lost:** Not measured.

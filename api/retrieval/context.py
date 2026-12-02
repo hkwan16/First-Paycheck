@@ -845,6 +845,17 @@ def explain_setup(
             pay_stub_withholding_cents=pay_stub_withholding_cents,
         ),
     )
+    about_even: set[Decimal] = set()
+    if calculator == CalculatorKind.W4:
+        entries = W4Input.model_validate(inputs, context=STORED)
+        projected = W4Result.model_validate(result)
+        if projected.projected_standing == "about_even":
+            about_even.add(Decimal(abs(projected.projected_refund_cents)) / 100)
+        if projected.suggestion != "none" and projected.suggested_standing == "about_even":
+            about_even.add(Decimal(abs(projected.suggested_refund_cents)) / 100)
+        at_stub = _at_stub(entries, projected, pay_stub_withholding_cents)
+        if at_stub is not None and at_stub_standing(entries, projected, at_stub) == "about_even":
+            about_even.add(Decimal(abs(at_stub.refund_cents)) / 100)
     return ExplainSetup(
         context=explain_context(
             calculator,
@@ -856,7 +867,11 @@ def explain_setup(
             pay_stub_withholding_cents=pay_stub_withholding_cents,
         ),
         # Rule 14a: no 401(k) cost the context gives is zero (rule 7c).
-        allowed_numbers=replace(allowed, zero_cost=calculator != CalculatorKind.K401_MATCH),
+        allowed_numbers=replace(
+            allowed,
+            zero_cost=calculator != CalculatorKind.K401_MATCH,
+            about_even_outcomes=frozenset(about_even),
+        ),
         citation_keys=keys,
         fallback=fallback_draft(
             calculator,

@@ -12,7 +12,7 @@ import pytest
 from calc.k401 import K401MatchInput, k401_match
 from calc.w4 import W4Input, w4
 from db.enums import CalculatorKind
-from llm.schemas import ExplanationDraft
+from llm.schemas import ExplanationDraft, NumberClaim
 from retrieval.citations import Citation
 from retrieval.context import (
     ABOUT_EVEN_NOTE,
@@ -169,6 +169,101 @@ def setup_of(example: str, stub: int | None) -> Any:
     return explain_setup(
         "w4", inputs, result, SEEDED, [], pay_stub_pct=None, pay_stub_withholding_cents=stub
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "These entries would give you a $0.08 refund at tax time.",
+        "These entries would lead to a refund of about $0.08.",
+        "You would owe $0.08 at tax time.",
+        "You would have a balance due of $0.08.",
+        "These entries leave $0.08 due at tax time.",
+    ],
+)
+def test_about_even_claim_fails_verification(text: str) -> None:
+    setup = setup_of("7", None)
+    draft = ExplanationDraft(
+        concept="Federal withholding changes what you settle at tax time.",
+        text=text,
+        numbers=[],
+        what_ifs=[],
+        citation_keys=["w4.percentage_method"],
+    )
+    check = verify_explanation(draft, setup.allowed_numbers, setup.citation_keys)
+    assert not check.passed
+    assert check.numbers_unmatched == ("$0.08",)
+    assert "this outcome is about even at tax time" in check.feedback()
+    assert "not one of the facts" not in check.feedback()
+
+
+def test_about_even_claim_in_number_label_or_what_if_fails() -> None:
+    setup = setup_of("7", None)
+    draft = ExplanationDraft(
+        concept="Federal withholding changes what you settle at tax time.",
+        text="With these entries you would come out about even.",
+        numbers=[NumberClaim(value="$0.08", label="Projected refund with these entries")],
+        what_ifs=["With these entries you could get a $0.08 refund."],
+        citation_keys=["w4.percentage_method"],
+    )
+    check = verify_explanation(draft, setup.allowed_numbers, setup.citation_keys)
+    assert not check.passed
+    assert check.numbers_unmatched == ("$0.08", "$0.08")
+
+
+def test_same_money_remains_allowed_when_it_describes_the_stub_not_a_refund() -> None:
+    setup = setup_of("7", 8)
+    draft = ExplanationDraft(
+        concept="Federal withholding changes what you settle at tax time.",
+        text=(
+            "Your latest pay stub withholds $0.08 per paycheck, while these entries"
+            " would come out about even with no refund figure."
+        ),
+        numbers=[NumberClaim(value="$0.08", label="Stub withholding per paycheck")],
+        what_ifs=[],
+        citation_keys=["w4.percentage_method"],
+    )
+    check = verify_explanation(draft, setup.allowed_numbers, setup.citation_keys)
+    assert check.passed
+
+
+@pytest.mark.parametrize(
+    ("example", "stub", "text", "amount"),
+    [
+        ("5", None, "With the suggested entries you would get a $5.92 refund.", "$5.92"),
+        ("11", 42_300, "If you change nothing, you would owe $4.14.", "$4.14"),
+    ],
+)
+def test_suggested_and_stub_about_even_outcomes_are_checked(
+    example: str, stub: int | None, text: str, amount: str
+) -> None:
+    setup = setup_of(example, stub)
+    draft = ExplanationDraft(
+        concept="Federal withholding changes what you settle at tax time.",
+        text=text,
+        numbers=[],
+        what_ifs=[],
+        citation_keys=["w4.percentage_method"],
+    )
+    check = verify_explanation(draft, setup.allowed_numbers, setup.citation_keys)
+    assert check.numbers_unmatched == (amount,)
+
+
+def test_stored_pre_standing_result_may_still_name_its_refund() -> None:
+    inputs, result = w4_decision("7")
+    for field in ("projected_standing", "current_standing", "suggested_standing"):
+        del result[field]
+    setup = explain_setup(
+        "w4", inputs, result, SEEDED, [], pay_stub_pct=None, pay_stub_withholding_cents=None
+    )
+    draft = ExplanationDraft(
+        concept="Federal withholding changes what you settle at tax time.",
+        text="With these entries you would get a $0.08 refund.",
+        numbers=[],
+        what_ifs=[],
+        citation_keys=["w4.percentage_method"],
+    )
+    assert verify_explanation(draft, setup.allowed_numbers, setup.citation_keys).passed
 
 
 def test_w4_has_a_benefits_query() -> None:

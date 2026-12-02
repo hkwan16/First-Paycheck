@@ -642,6 +642,56 @@ W4_EXAMPLE_5: dict[str, Any] = {
     "other_jobs_withholding_cents": 39_000,
 }
 
+W4_EXAMPLE_7: dict[str, Any] = {
+    "salary_cents": 8_000_000,
+    "pay_periods_per_year": 24,
+    "filing_status": "single",
+    "tax_year": 2026,
+    "other_income_cents": 200_000,
+    "deductions_cents": 500_000,
+}
+
+
+def test_about_even_refund_claim_cannot_be_stored_as_verified(
+    script: Script, client_as: Client, user_a: FixtureUser, db_connection: Connection
+) -> None:
+    """Spec 014 example 7: eight cents remains an allowed result number, but
+    claiming it as a refund contradicts the standing on the W-4 and Plan."""
+    client = client_as(user_a)
+    decision_id = save_other(client, "w4", "/calc/w4", W4_EXAMPLE_7)
+    bad = reply_with(
+        ExplanationDraft(
+            concept="Federal withholding changes what you settle at tax time.",
+            text="These entries would give you a $0.08 refund at tax time.",
+            numbers=[],
+            what_ifs=[],
+            citation_keys=["w4.percentage_method"],
+        )
+    )
+    script(bad, bad)
+    out = explain(client, decision_id)
+    assert out["fallback"] is True
+    assert out["verified"] is False
+    assert "come out about even at tax time" in out["text"]
+    assert "$0.08 refund" not in out["text"]
+    assert rows(db_connection, decision_id) == [
+        (1, 0, False, False, "explain/v6"),
+        (2, 1, False, False, "explain/v6"),
+        (3, 1, False, True, "fallback/v6"),
+    ]
+    attempts = db_connection.execute(
+        text(
+            "SELECT verified, verification FROM explanations WHERE decision_id = :d"
+            " ORDER BY created_at, attempt"
+        ),
+        {"d": decision_id},
+    ).all()
+    assert attempts[0].verification["numbers_unmatched"] == ["$0.08"]
+    assert attempts[1].verification["numbers_unmatched"] == ["$0.08"]
+    assert attempts[2].verification["numbers_unmatched"] == []
+    assert all(not attempt.verified for attempt in attempts)
+    assert "$0.08" in script.sent[1]["feedback"]
+
 
 def test_w4_decision_is_explained_with_its_citations(
     script: Script, client_as: Client, user_a: FixtureUser, db_connection: Connection
