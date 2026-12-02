@@ -92,7 +92,7 @@ src/lib/            api/ (schema.d.ts, types.ts, base-url.ts, auth-middleware.ts
                     escape-cancel.ts, features.ts, focus-handoff.ts, land-at-top.ts,
                     findings.ts, periods.ts,
                     setup-progress.ts, home.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
-                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts
+                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts, unsaved-guard.ts
 src/app/dev/screens/{link,account,spending,confirm,confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
                     confirm/failed,confirm/confirmed,decisions/{emergency-fund,401k,health-plan,w4,
                     after-alpha},why,why/fallback,why/stale,why/emergency-fund,why/replaced,
@@ -785,6 +785,23 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   its label (its name ends ", After alpha") and still links to its placeholder page. Decisions and
   its steps open the step as the footer does (`STEP_LINK`: at the top, focus on its title; spec 018
   rule 6a, issue 329). `navKeyForPath` returns the calculator id for a step's path.
+- **Unsaved edits** (issue 259, `lib/unsaved-guard.ts`): each card tells the guard when it is
+  dirty, meaning the person changed one of its inputs (the health plan's usage, a what-if,
+  never counts) or typed into a plan-details or plan-options form; a changed 401(k) slider stays
+  dirty while its form is open. It hands the guard its save (`mutateAsync`, null while a form is
+  open or `useCalc` says the result is not current). While dirty, the
+  step footer's Back and next, side nav items, and header home link (`guardLeaving` as `onClick`; a
+  modified click, a new tab, passes) are held and the step's `UnsavedEditsDialog` (a native
+  modal `<dialog>` like `DeleteAccountConfirm`; "Save your changes?") asks: Keep editing (first,
+  so it has focus; Escape does the same), Discard (follows the link) or Save (the card's save,
+  then the link; disabled with "Your numbers are not ready to save yet." until the result is
+  current; a save that fails closes the dialog and the card's notice says why). Following a held
+  link clicks it again past the guard, so the navigation is the link's own (land at top and
+  all). The browser's ways out (close, reload, a typed address) get `beforeunload`, which only
+  the browser can word. Links inside a card (the W-4's to the 401(k) and health plan steps, Why
+  this decision) are not guarded. A Playwright spec that edits a card and then follows a footer
+  or nav link must choose in the dialog; `page.goto` after an edit gets the `beforeunload`
+  prompt, which Playwright accepts when no `dialog` listener is set.
 
 - **Needs review** (spec 007 rules 19a-19e, spec 018 rule 5c, issue 222): the API reports on each
   current decision why it needs review (`review`: what its step read, such as the pay schedule or

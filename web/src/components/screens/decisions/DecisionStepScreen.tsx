@@ -14,6 +14,7 @@ import { HealthPlanCard } from './HealthPlanCard';
 import { Match401kCard } from './Match401kCard';
 import { SavedCountBadge } from './SavedCountBadge';
 import { stepFooter } from './step-footer';
+import { UnsavedEditsDialog } from './UnsavedEditsDialog';
 import { W4Card } from './W4Card';
 
 /** Each calculator's card; one off in this build renders as a placeholder. */
@@ -47,7 +48,8 @@ export interface DecisionStepScreenProps {
  * the four, how many are saved and how many of those need review (worded as
  * the Plan words it), and Back and next through the live steps.
  * Every number on the card comes from its calculator route; none is worked
- * out here.
+ * out here. A link away from an unsaved edit opens `UnsavedEditsDialog`
+ * first (issue 259, lib/unsaved-guard.ts).
  */
 export function DecisionStepScreen({
   calculator,
@@ -82,6 +84,7 @@ export function DecisionStepScreen({
         <PlaceholderCard calculator={calculator} />
       )}
       <StepFooter {...stepFooter(calculator, calculators)} />
+      {live && <UnsavedEditsDialog />}
     </div>
   );
 }
