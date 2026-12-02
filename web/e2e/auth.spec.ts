@@ -73,7 +73,9 @@ test.describe('signing in and out', () => {
     await page.goto('/plan');
     await expect(page).toHaveURL('/sign-in?next=/plan');
     await submitSignIn(page, user.email, user.password);
-    await expect(page).toHaveURL('/plan');
+    // The `next` redirect comes from the server after it verifies the session;
+    // the same wait as `signIn` (issue 380).
+    await expect(page).toHaveURL('/plan', { timeout: 30_000 });
   });
 
   test('signing out returns to sign in and ends the session', async ({ page }) => {
