@@ -12,6 +12,12 @@ including from threads started with a copy of the context (FastAPI's
 threadpool): the request middleware binds ``request_id``, the worker binds the
 job. Pass ids and counts only: never tokens, request bodies, document bytes or
 extracted values.
+
+A traceback that ends in a database error is cut to the driver's first line:
+``scrub_database_error`` drops SQLAlchemy's ``[SQL: ...]`` and
+``[parameters: ...]`` brackets and Postgres's ``DETAIL`` line, which carry the
+statement and the row's values (spec 001 rule 28). Sentry's ``before_send``
+applies the same scrub to exception values.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ import datetime as dt
 import json
 import logging
 import logging.config
+import re
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -37,6 +44,7 @@ __all__ = [
     "formatter_class",
     "log_context",
     "logging_config",
+    "scrub_database_error",
 ]
 
 _context: ContextVar[Mapping[str, Any]] = ContextVar("log_context", default=MappingProxyType({}))
@@ -92,7 +100,25 @@ def _fields(record: logging.LogRecord) -> dict[str, Any]:
     return fields
 
 
-class JsonFormatter(logging.Formatter):
+# SQLAlchemy's StatementError puts each of these on its own line after the
+# driver's message: ``[SQL: <statement>]`` (which may span lines),
+# ``[parameters: {...}]`` or ``[SQL parameters hidden due to hide_parameters=True]``.
+_SQL_BRACKETS = re.compile(r"^\[(?:SQL|parameters)[: ].*?\]$\n?", re.MULTILINE | re.DOTALL)
+# Postgres's DETAIL names the key or the whole failing row.
+_DETAIL_LINE = re.compile(r"^DETAIL:.*$\n?", re.MULTILINE)
+
+
+def scrub_database_error(text: str) -> str:
+    """``text`` without a database error's statement, parameters or ``DETAIL`` line."""
+    return _DETAIL_LINE.sub("", _SQL_BRACKETS.sub("", text))
+
+
+class _ScrubbedTraceback(logging.Formatter):
+    def formatException(self, ei: Any) -> str:
+        return scrub_database_error(super().formatException(ei))
+
+
+class JsonFormatter(_ScrubbedTraceback):
     """One JSON object per line; tracebacks go in ``exc`` (newlines escaped)."""
 
     def format(self, record: logging.LogRecord) -> str:
@@ -111,7 +137,7 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str, separators=(",", ":"))
 
 
-class TextFormatter(logging.Formatter):
+class TextFormatter(_ScrubbedTraceback):
     """``HH:MM:SS LEVEL logger message key=value ...`` for a terminal."""
 
     def __init__(self) -> None:

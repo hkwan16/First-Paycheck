@@ -6,28 +6,36 @@ with the transaction if the worker dies. A tick requeues running jobs whose
 heartbeat is more than 10 minutes old (as a failed attempt, so the usual
 backoff and the 5-attempt limit apply), prunes finished ticks older than an
 hour, expires uploads left unconfirmed for 7 days and deletes day-old
-rate-limit counters (spec 004 rule 21), queues each person's month's
+rate-limit counters (spec 004 rule 21), prunes succeeded and dead jobs
+finished more than 30 days ago (spec 001 rule 30), queues each person's month's
 ``checkin.monthly`` job for every user still without one (spec 015 rule 14,
 spec 019 rule 13),
-and queues the next tick 60 seconds out. ``worker_status`` tells
-``GET /health`` whether the worker is alive from the same rows (spec 002
-rule 38). This module may use the privileged
-connection: it reads and changes rows across users.
+and queues the next tick 60 seconds out. Each step runs in its own savepoint
+and a step that raises is recorded in the result's ``errors`` while the rest
+of the tick goes on (issue 323). The worker calls ``ensure_tick`` on startup
+and on every idle poll, so a tick that went dead restarts within one poll.
+``worker_health`` tells ``GET /health`` whether the worker is alive, and when
+it last ticked, from the same rows (spec 002 rule 38). This module may use
+the privileged connection: it reads and changes rows across users.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, and_, delete, not_, text
 
 from app.ratelimit import prune_counters
 from checkin.engine import checkin_key, monthly_payload
 from db.enums import JobKind, JobStatus
+from db.models import Job
 from db.person_day import person_day_at, zone_for
 from export import store as export_store
 from ingest import store
@@ -35,10 +43,13 @@ from jobs import queue
 from jobs.context import JobContext
 from jobs.queue import ClaimedJob, QueueBind, privileged_connection
 
+logger = logging.getLogger("jobs.scheduler")
+
 TICK_LOCK = 42
 TICK_INTERVAL_SECONDS = 60
 STALE_AFTER_SECONDS = 600
 PRUNE_TICKS_AFTER_SECONDS = 3600
+PRUNE_FINISHED_JOBS_AFTER = dt.timedelta(days=30)
 
 
 class StaleJob(Exception):
@@ -122,54 +133,163 @@ def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
     return queued
 
 
+# The world's zones run from UTC-12 to UTC+14, so the calendar month of an
+# instant in some person's zone is its month at one of these two offsets.
+_ZONE_EXTREMES = (dt.timedelta(hours=-12), dt.timedelta(hours=14))
+
+
+def prune_finished_jobs(connection: Connection, now: dt.datetime) -> int:
+    """Spec 001 rule 30: delete ``succeeded`` and ``dead`` jobs that finished more
+    than 30 days before ``now``; returns how many went.
+
+    Kept past that age: a ``checkin.monthly`` job keyed to a month that is still
+    the current month in some zone (``_queue_check_ins`` dedupes on that key, so
+    deleting it would queue the month's check-in again), and a job an export
+    still points at (the export row cascades from its job; the job goes on
+    the tick after ``export_store.expire_old`` takes the export). ``llm_calls``
+    rows keep their counts with ``job_id`` set to null.
+    """
+    current_months = sorted({checkin_key((now + offset).date()) for offset in _ZONE_EXTREMES})
+    current_check_in = and_(
+        Job.kind == JobKind.CHECKIN_MONTHLY,
+        Job.idempotency_key.is_not(None),
+        Job.idempotency_key.in_(current_months),
+    )
+    pruned: int = connection.execute(
+        delete(Job)
+        .where(Job.status.in_((JobStatus.SUCCEEDED, JobStatus.DEAD)))
+        .where(Job.finished_at < now - PRUNE_FINISHED_JOBS_AFTER)
+        .where(not_(current_check_in))
+        .where(not_(export_store.still_exported(Job.id)))
+    ).rowcount
+    return pruned
+
+
+def _prune_ticks(connection: Connection) -> int:
+    return connection.execute(
+        text(
+            "DELETE FROM jobs WHERE kind = 'schedule.tick' AND status = 'succeeded'"
+            " AND finished_at < now() - make_interval(secs => :age)"
+        ),
+        {"age": PRUNE_TICKS_AFTER_SECONDS},
+    ).rowcount
+
+
+def _queue_next_tick(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "INSERT INTO jobs (kind, run_after)"
+            " SELECT 'schedule.tick', now() + make_interval(secs => :interval)"
+            " WHERE NOT EXISTS ("
+            "   SELECT 1 FROM jobs WHERE kind = 'schedule.tick' AND status = 'queued')"
+        ),
+        {"interval": TICK_INTERVAL_SECONDS},
+    )
+
+
+def _step[T](
+    connection: Connection,
+    errors: dict[str, str],
+    name: str,
+    run: Callable[[], T],
+    fallback: T,
+) -> T:
+    """Run one step of the tick in its own savepoint.
+
+    A step that raises is rolled back alone and recorded under ``name`` in
+    ``errors`` (and logged with its traceback); the tick goes on with
+    ``fallback`` as the step's count, so one broken step never stops the
+    scheduler (issue 323).
+    """
+    try:
+        with connection.begin_nested():
+            return run()
+    except Exception as exc:
+        errors[name] = queue.error_text(exc)
+        logger.exception("tick step failed", extra={"step": name, "error": errors[name]})
+        return fallback
+
+
 def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> dict[str, Any]:
     now = now or dt.datetime.now(dt.UTC)
+    errors: dict[str, str] = {}
     with privileged_connection(bind) as connection:
         if not _locked(connection):
             return {
                 "requeued": 0,
                 "dead": 0,
                 "pruned": 0,
+                "pruned_jobs": 0,
                 "expired": 0,
                 "checkins_queued": 0,
                 "skipped": True,
+                "errors": errors,
             }
-        requeued, dead = _requeue_stale(connection)
-        pruned = connection.execute(
-            text(
-                "DELETE FROM jobs WHERE kind = 'schedule.tick' AND status = 'succeeded'"
-                " AND finished_at < now() - make_interval(secs => :age)"
-            ),
-            {"age": PRUNE_TICKS_AFTER_SECONDS},
-        ).rowcount
-        # Retention (spec 004 rule 21): unconfirmed uploads go after 7 days.
-        expired = store.expire_unconfirmed(connection, now=now)
-        # Retention (spec 016 rule 15): plan PDFs go after 7 days.
-        export_store.expire_old(connection, now=now)
-        prune_counters(connection, now=now)
-        checkins_queued = _queue_check_ins(connection, now)
-        connection.execute(
-            text(
-                "INSERT INTO jobs (kind, run_after)"
-                " SELECT 'schedule.tick', now() + make_interval(secs => :interval)"
-                " WHERE NOT EXISTS ("
-                "   SELECT 1 FROM jobs WHERE kind = 'schedule.tick' AND status = 'queued')"
-            ),
-            {"interval": TICK_INTERVAL_SECONDS},
+        requeued, dead = _step(
+            connection, errors, "requeue_stale", lambda: _requeue_stale(connection), (0, 0)
         )
+        pruned = _step(connection, errors, "prune_ticks", lambda: _prune_ticks(connection), 0)
+        # Retention (spec 004 rule 21): unconfirmed uploads go after 7 days.
+        expired = _step(
+            connection,
+            errors,
+            "expire_uploads",
+            lambda: store.expire_unconfirmed(connection, now=now),
+            0,
+        )
+        # Retention (spec 016 rule 15): plan PDFs go after 7 days.
+        _step(
+            connection,
+            errors,
+            "expire_exports",
+            lambda: export_store.expire_old(connection, now=now),
+            None,
+        )
+        # Expire exports first: a retained PDF must not cascade with its job.
+        pruned_jobs = _step(
+            connection,
+            errors,
+            "prune_finished_jobs",
+            lambda: prune_finished_jobs(connection, now),
+            0,
+        )
+        _step(
+            connection, errors, "prune_counters", lambda: prune_counters(connection, now=now), None
+        )
+        checkins_queued = _step(
+            connection, errors, "queue_check_ins", lambda: _queue_check_ins(connection, now), 0
+        )
+        # Not a step: a tick that cannot queue its successor has failed, and the
+        # worker's idle poll re-arms the chain.
+        _queue_next_tick(connection)
     return {
         "requeued": requeued,
         "dead": dead,
         "pruned": pruned,
+        "pruned_jobs": pruned_jobs,
         "expired": expired,
         "checkins_queued": checkins_queued,
         "skipped": False,
+        "errors": errors,
     }
 
 
+_TICK_PENDING = text(
+    "SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = 'schedule.tick'"
+    " AND status IN ('queued', 'running'))"
+)
+
+
 def ensure_tick(*, bind: QueueBind | None = None) -> bool:
-    """Start the tick chain when no tick is queued or running. True when one was queued."""
+    """Start the tick chain when no tick is queued or running. True when one was queued.
+
+    The worker calls this on startup and after every poll (issue 323), so
+    the common case, a tick already pending, is the one read above; only then
+    does it take the tick lock and insert.
+    """
     with privileged_connection(bind) as connection:
+        if connection.execute(_TICK_PENDING).scalar_one():
+            return False
         connection.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": TICK_LOCK})
         inserted = connection.execute(
             text(
@@ -185,30 +305,45 @@ def ensure_tick(*, bind: QueueBind | None = None) -> bool:
 WorkerStatus = Literal["ok", "stale"]
 
 # A live worker heartbeats every 30 s while a handler runs and ticks every 60 s
-# when idle, so 5 quiet minutes means it is down (spec 002 rule 38).
-WORKER_STALE_AFTER_SECONDS = 300
+# when idle, so three quiet tick intervals mean it is down (spec 002 rule 38).
+WORKER_STALE_AFTER_SECONDS = 3 * TICK_INTERVAL_SECONDS
+
+
+@dataclass(frozen=True)
+class WorkerHealth:
+    status: WorkerStatus
+    # When the last tick finished; None before any (or when the read failed).
+    last_tick_at: dt.datetime | None
+
 
 _LAST_SEEN = text(
     """
-    SELECT greatest(
-      (SELECT max(heartbeat_at) FROM jobs WHERE status = 'running'),
-      (SELECT max(finished_at) FROM jobs
-        WHERE kind = 'schedule.tick' AND status = 'succeeded')
-    ) > now() - make_interval(secs => :stale)
+    WITH ticked AS (
+      SELECT max(finished_at) AS at FROM jobs
+      WHERE kind = 'schedule.tick' AND status = 'succeeded'),
+    beat AS (SELECT max(heartbeat_at) AS at FROM jobs WHERE status = 'running')
+    SELECT ticked.at AS last_tick_at,
+      greatest(beat.at, ticked.at) > now() - make_interval(secs => :stale) AS recent
+    FROM ticked, beat
     """
 )
 
 
-def worker_status(*, bind: QueueBind | None = None) -> WorkerStatus:
-    """``ok`` when the worker heartbeated or finished a tick in the last 5 minutes.
+def worker_health(*, bind: QueueBind | None = None) -> WorkerHealth:
+    """``ok`` when the worker heartbeated or finished a tick in the last three
+    tick intervals, with the last tick's finish time.
 
     For ``GET /health``. Reads across users, so it lives here, on the
     privileged connection. ``greatest`` skips NULLs; no activity at all is
     NULL, which is ``stale``.
     """
     with privileged_connection(bind) as connection:
-        recent = connection.execute(_LAST_SEEN, {"stale": WORKER_STALE_AFTER_SECONDS}).scalar()
-    return "ok" if recent else "stale"
+        row = connection.execute(_LAST_SEEN, {"stale": WORKER_STALE_AFTER_SECONDS}).one()
+    return WorkerHealth("ok" if row.recent else "stale", row.last_tick_at)
+
+
+def worker_status(*, bind: QueueBind | None = None) -> WorkerStatus:
+    return worker_health(bind=bind).status
 
 
 def run_tick(ctx: JobContext) -> dict[str, Any]:

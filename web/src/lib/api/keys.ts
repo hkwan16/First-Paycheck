@@ -137,6 +137,8 @@ export const JOB_INVALIDATES: Record<JobKind, readonly QueryKey[]> = {
   'schedule.tick': [],
   // The PDF is read by job id once the job succeeds; no cached read changes.
   'plan.export': [],
+  // A written explanation: its read (a 404 until then) and the plan's status line.
+  'explain.write': [queryKeys.explanation(), queryKeys.plan()],
 };
 
 const invalidateAll = (client: QueryClient, keys: readonly QueryKey[]) =>

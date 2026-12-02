@@ -1,6 +1,6 @@
 # 013: Benefits extraction: health plans, the 401(k) match and vesting
 
-Status: Implemented, M6. The `benefits-extraction` eval suite first ran live on October 29 (issue #123): on `claude-sonnet-5-5` every run scored 1.0 on all three metrics over the 5 summaries for 6 to 7 cents, and the baseline holds those measurements.
+Status: Implemented, M6. The `benefits-extraction` eval suite first ran live on October 29 (issue #123): on `claude-sonnet-5-5` every run scored 1.0 on all three metrics over the 5 summaries for 6 to 7 cents, and the baseline holds those measurements. Rules 14a and 14b (the newest summary leads; an older one can be removed, `DELETE /docs/{id}`) added for issue 311.
 
 ## Goal
 
@@ -53,6 +53,11 @@ Read a benefits summary the user uploads (document type `benefits`) into a propo
 14. `GET /benefits-plans` returns every confirmed plan of the user, the most recently confirmed summary first, in the summary's order within a document: `ORDER BY coalesce(documents.confirmed_at, benefits_plans.created_at) DESC, document_id, position, id`. `confirmed_at` is the request clock, so two summaries confirmed in one database transaction (as the tests do) still order; `created_at` is `now()`, the transaction's start, which would tie.
 15. `benefits_plans.position` (`smallint NOT NULL DEFAULT 0`, `CHECK (position >= 0)`, unique per `document_id` where it is not null) is added by migration `0008_goals_and_birth_year`, which numbers existing rows of each document by `created_at, id`.
 
+### Removing a summary
+
+14a. **The newest summary leads; an older one can be removed** (issue 311). The newest confirmed benefits summary is the user's confirmed `benefits` document with the greatest `confirmed_at` (ties to the smaller `id`, rule 14's order), whether or not an upload has replaced it (spec 004 rule 26: a replacement leads only once it is confirmed). Its plans are the ones the health plan step compares: `GET /benefits-plans` lists them first (rule 14) and the web takes the first document's plans and no other's (`web/src/components/screens/decisions/health-plan-format.ts:plansFromBenefits`), as both did before this rule. A confirmed summary that a newer confirmed summary has superseded can be removed, the way a pay stub copy a newer confirm superseded can (spec 005 rule 22j): `DELETE /docs/{id}` retires it as replaced by the newest summary (`replaced_by_id` set, spec 004 rules 25-26), so it leaves `GET /docs`, while `GET /docs/{id}` still answers with `replaced_by_id` and its `plans` (spec 005 rule 22h). Its `benefits_plans` rows and `benefits_chunks` stay on record: `GET /benefits-plans` reads plan rows, not documents, so it lists exactly what it listed before, the health plan step still compares the newest summary's plans, and a saved health plan decision still names its plan. `DocumentOut.superseded` stays false: spec 005 rule 22f names a stub, and Link lists the older summary among the rows that count until it is removed.
+14b. **Refusals.** The newest confirmed summary is 409 `document_in_use`, as a single confirmed summary always was; so is an older summary when another document already names the newest in `replaced_by_id` (the newest replaced it by upload, spec 004 rule 24): `UNIQUE (replaced_by_id)` admits one, and spec 005 rule 22j's second paragraph holds. `DocumentOut.can_remove` is true exactly when the route would succeed (`routers/docs.py:can_remove`, with the newest summary from `db/benefits.py:newest_confirmed_summary`). Link offers Remove from it, named for the row ("Remove earlier benefits summary: Bronze HSA and Gold PPO", `lib/documents.ts:removeLabel`), with no confirmation, since nothing confirmed is deleted. Another user's summary, or an unknown id, is 404.
+
 ### Evals
 
 16. `evals/gen/make_benefits.py` writes 5 synthetic benefits summaries (`evals/fixtures/benefits/summary-0N.pdf`, text PDFs written by hand with no font dependency, so their bytes are reproducible) and labels beside each (`summary-0N.json`) from a fixed seed. They vary the layout (a plan table and a prose summary), the number of plans (1 to 3), the match wording (tiered, single-tier, dollar for dollar, none) and the vesting wording (immediate, cliff, graded, absent), and one prints a synthetic member SSN (900 area) and account number to exercise redaction. A test fails when the committed files differ from a fresh generation. No real plan document is used.
@@ -89,6 +94,17 @@ Example 3: `1.5 + 2.25 = 3.75`, exact in `Decimal`; the result is two-place perc
 | 6 | `test_bad_confirm_is_422[tiers_must_ascend]` | `retirement` 5@100, 3@50 | 422; nothing saved |
 | 7 | `test_newest_document_first` | Confirm two summaries | the second's plans first, each in body order |
 
+### Removing a summary (`api/tests/integration/test_docs_remove.py`, rules 14a-14b)
+
+| # | Test | Setup | `DELETE /docs/{id}` | Afterwards |
+|---|---|---|---|---|
+| 1 | `test_a_superseded_benefits_summary_is_retired_and_its_plans_stay` | B1 confirmed (Bronze HSA, Gold PPO), then B2 (Silver HMO, Gold PPO) | B1: 204 | `can_remove` was true for B1 and false for B2; `GET /docs` lists B2 only; `GET /docs/{B1}`: `replaced_by_id` B2, `superseded` false, `can_remove` false, `plans` Bronze HSA and Gold PPO; four `benefits_plans` rows; `GET /benefits-plans` lists the same four as before, B2's first |
+| 2 | `test_the_newest_benefits_summary_is_in_use` | row 1's B2 | 409 `document_in_use` | both listed |
+| 3 | `test_a_confirmed_benefits_summary_is_in_use` | one confirmed summary | 409 `document_in_use` | still listed, `can_remove` false |
+| 4 | `test_a_superseded_summary_cannot_claim_another_replacements_successor` | B0 confirmed, B1 confirmed, B2 replaces B1 and is confirmed | B0: 409 `document_in_use` | B1 still points at B2; B0 listed with `can_remove` false |
+
+Another user's summary is `api/tests/rls/test_cross_user.py::test_user_b_cannot_remove_user_a_superseded_benefits_summary` (404; A's row untouched).
+
 `api/tests/integration/test_migrations.py::test_0008_numbers_existing_plans_in_list_order`: two plans of one document created on 2026-10-02 ("Second") and 2026-10-01 ("First") and one typed by hand get positions 1, 0 and 0.
 
 ## Edge cases
@@ -97,11 +113,11 @@ Example 3: `1.5 + 2.25 = 3.75`, exact in `Decimal`; the result is two-place perc
 - Tiers stated as one combined rate ("up to 4% of pay at 50%"): one band of 4 at 50.
 - A match stated in dollars ("$1,000 a year") cannot be a percentage tier: the prompt asks for no tier and a note; the user types the formula.
 - A summary that describes a match but not vesting: `vesting_years` null; confirm with null leaves the profile's vesting null.
-- Confirming a second summary adds its plans beside the first summary's; nothing is deleted. The health plan screen chooses which plans to compare.
+- Confirming a second summary adds its plans beside the first summary's; nothing is deleted. The health plan screen compares the newest summary's plans, and the older summary can then be removed from the list (rule 14a); its plans still stay.
 
 ## Out of scope
 
 - Dental, vision, life and disability plans.
 - Coverage tiers other than employee-only.
-- Editing or deleting a confirmed plan (a new summary or a hand-entered plan in a later milestone).
+- Editing a confirmed plan (a new summary or a hand-entered plan in a later milestone). Removing a summary is rule 14a; the newest one is replaced, not removed.
 - Graded vesting percentages per year; only the years to full vesting are stored (spec 001, `profiles.vesting_years`).

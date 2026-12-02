@@ -21,7 +21,7 @@ Compare the health plans an employer offers on what each one would cost the user
 | `pay_periods_per_year` | int | 12, 24, 26 or 52. |
 | `salary_cents` | `Salary` | Annual salary, for the marginal rate. Above $0 and at most $10,000,000.00 (spec 006 rule 13a). |
 | `filing_status` | enum | `single`, `married_filing_jointly`, `head_of_household`. |
-| `tax_year` | int | Must have `api/calc/data/<tax_year>.json`, else 422. |
+| `tax_year` | int | Must have `api/calc/data/<tax_year>.json`, else 422 `validation_error` whose message names the years the calculators cover (spec 006 edge cases, issue 324). |
 | `employee_hsa_cents` | `Cents`, a yearly amount | What the user plans to put into the HSA themselves in the year, if they choose an HSA-eligible plan. At most $10,000,000.00; more than the HSA limit allows is cut to it (rule 4). |
 | `expected_usage` | `low`, `medium`, `high` | The profile's `expected_healthcare_usage`. |
 | `usage_low_cents`, `usage_medium_cents`, `usage_high_cents` | `Cents` | Annual in-network medical spending (allowed amounts, before the plan pays) for each scenario. Defaults 50,000 ($500), 300,000 ($3,000) and 1,000,000 ($10,000); must be strictly ascending. |

@@ -35,7 +35,7 @@ from app.routers.benefits import BenefitsPlanOut
 from app.routers.pay_stubs import PayStubOut
 from app.types import UtcDateTime
 from calc.pay_stub import balance
-from db import pay_stubs
+from db import benefits, pay_stubs
 from db.enums import (
     DocumentStatus,
     DocumentStatusReason,
@@ -108,11 +108,14 @@ class DocumentOut(BaseModel):
     replaced_by_id: uuid.UUID | None
     # POST /docs/{id}/extract would read it again: manual entry because the
     # model was unavailable (no model, a spent budget, failed attempts), not
-    # because of the document (spec 004 rule 33).
+    # because of the document, or a reading whose job died (spec 004 rule 33).
     can_read_again: bool
     # A newer confirm of the same paycheck superseded the stub confirmed from this
     # document (spec 005 rule 22f), so that copy no longer counts.
     superseded: bool
+    # DELETE /docs/{id} would remove it (spec 005 rule 22j): a failed upload, or a
+    # superseded copy, that nothing has replaced.
+    can_remove: bool
     # What was confirmed from it, so a list of documents tells them apart (spec 005
     # rule 22g): the stub's employer and pay date, a summary's plan names in order.
     employer_name: str | None
@@ -199,11 +202,29 @@ class _Confirmations:
 
     stubs: dict[uuid.UUID, PayStub]
     plans: dict[uuid.UUID, list[BenefitsPlan]]
+    # The status of each document's extract job, for can_read_again on one
+    # still extracting (spec 004 rule 33).
+    jobs: dict[uuid.UUID, JobStatus]
+    # For each document a newer confirm superseded (a stub's copy, spec 005 rule
+    # 22b, or a benefits summary, spec 013 rule 14a), the document that took its
+    # place: what a removal retires it as replaced by.
+    successors: dict[uuid.UUID, uuid.UUID]
+    claimed_targets: set[uuid.UUID]
 
     @classmethod
     def of(cls, session: UserSession, documents: Sequence[Document]) -> _Confirmations:
         ids = [document.id for document in documents]
         plans: dict[uuid.UUID, list[BenefitsPlan]] = defaultdict(list)
+        jobs: dict[uuid.UUID, JobStatus] = {}
+        job_ids = [
+            document.extract_job_id
+            for document in documents
+            if document.status is DocumentStatus.EXTRACTING and document.extract_job_id is not None
+        ]
+        if job_ids:
+            jobs = dict(
+                session.execute(select(Job.id, Job.status).where(Job.id.in_(job_ids))).all()
+            )
         if ids:
             for plan in session.scalars(
                 select(BenefitsPlan)
@@ -212,10 +233,53 @@ class _Confirmations:
             ):
                 if plan.document_id is not None:
                     plans[plan.document_id].append(plan)
-        return cls(stubs=pay_stubs.confirmed_from(session, ids), plans=dict(plans))
+        stubs = pay_stubs.confirmed_from(session, ids)
+        successors = pay_stubs.superseding_documents(session, stubs.values())
+        summaries = [
+            document.id
+            for document in documents
+            if document.type is DocumentType.BENEFITS
+            and document.status is DocumentStatus.CONFIRMED
+        ]
+        if summaries:
+            newest = benefits.newest_confirmed_summary(session)
+            for summary in summaries:
+                if newest is not None and summary != newest:
+                    successors[summary] = newest
+        targets = set(ids) | set(successors.values())
+        claimed_targets = (
+            {
+                target
+                for target in session.scalars(
+                    select(Document.replaced_by_id).where(Document.replaced_by_id.in_(targets))
+                )
+                if target is not None
+            }
+            if targets
+            else set()
+        )
+        return cls(
+            stubs=stubs,
+            plans=dict(plans),
+            jobs=jobs,
+            successors=successors,
+            claimed_targets=claimed_targets,
+        )
+
+    def removable(self, document: Document) -> bool:
+        successor = self.successors.get(document.id)
+        return can_remove(
+            document,
+            superseded=successor is not None,
+            referenced=document.id in self.claimed_targets,
+            successor_claimed=successor in self.claimed_targets,
+        )
 
     def out(self, document: Document) -> DocumentOut:
         stub = self.stubs.get(document.id)
+        superseded = stub is not None and stub.superseded_by_id is not None
+        job_id = document.extract_job_id
+        job_status = self.jobs.get(job_id) if job_id is not None else None
         return DocumentOut(
             id=document.id,
             type=document.type,
@@ -227,8 +291,9 @@ class _Confirmations:
             confirmed_at=document.confirmed_at,
             deleted_at=document.deleted_at,
             replaced_by_id=document.replaced_by_id,
-            can_read_again=can_read_again(document),
-            superseded=stub is not None and stub.superseded_by_id is not None,
+            can_read_again=can_read_again(document, job_status=job_status),
+            superseded=superseded,
+            can_remove=self.removable(document),
             employer_name=stub.employer_name if stub is not None else None,
             pay_date=stub.pay_date if stub is not None else None,
             plan_names=[plan.name for plan in self.plans.get(document.id, [])],
@@ -239,15 +304,43 @@ def _out_one(session: UserSession, document: Document) -> DocumentOut:
     return _Confirmations.of(session, [document]).out(document)
 
 
-def can_read_again(document: Document) -> bool:
-    """Spec 004 rule 33: manual entry the model's absence caused, on a current document."""
-    return (
-        document.status is DocumentStatus.MANUAL_ENTRY_REQUIRED
-        and document.status_reason in READ_AGAIN_REASONS
-        and document.type in EXTRACTABLE
-        and document.replaced_by_id is None
-        and document.deleted_at is None
-    )
+def can_read_again(document: Document, *, job_status: JobStatus | None = None) -> bool:
+    """Spec 004 rule 33: manual entry the model's absence caused, or a reading
+    whose job is no longer queued or running, on a current document.
+
+    ``job_status`` is the status of the document's extract job; None means it
+    has none (no row, or a job this caller did not look up because the document
+    is not extracting).
+    """
+    if (
+        document.type not in EXTRACTABLE
+        or document.replaced_by_id is not None
+        or document.deleted_at is not None
+    ):
+        return False
+    if document.status is DocumentStatus.MANUAL_ENTRY_REQUIRED:
+        return document.status_reason in READ_AGAIN_REASONS
+    if document.status is DocumentStatus.EXTRACTING:
+        # The job died (issue 330) or its row is gone: nothing will write an
+        # outcome, so a new reading is the way forward (spec 005 rule 9 queues it).
+        return job_status not in ACTIVE_JOB
+    return False
+
+
+def can_remove(
+    document: Document, *, superseded: bool, referenced: bool, successor_claimed: bool
+) -> bool:
+    """Spec 005 rule 22j and spec 013 rule 14b: a failed upload, or a confirmed
+    document a newer confirm superseded (a pay stub copy, or a benefits summary
+    that is no longer the newest), when no replacement link would be broken or
+    duplicated."""
+    if document.replaced_by_id is not None:
+        return False
+    if document.status is DocumentStatus.FAILED:
+        # This path deletes the row, so incoming replacement links must stay.
+        return not referenced
+    # A confirmed copy is only retired. Incoming links still point to its row.
+    return superseded and not successor_claimed
 
 
 def _sniff(data: bytes) -> str:
@@ -305,6 +398,14 @@ def upload_document(
     ] = None,
 ) -> DocumentCreated:
     """Store an uploaded document for extraction, retiring the one it replaces."""
+    if document_type not in EXTRACTABLE:
+        # Spec 004 rule 2a (issue 310): the type stays in the enum for stored rows,
+        # but a new file of it would go nowhere, so it is refused before it counts.
+        raise AppError(
+            "Offer letters cannot be read yet. Upload a pay stub or a benefits summary.",
+            code="unsupported_document_type",
+            status_code=422,
+        )
     ratelimit.consume(session, user.id, ratelimit.UPLOADS, now=now)
     replaced = _replaceable(session, replaces, document_type) if replaces is not None else None
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -322,7 +423,7 @@ def upload_document(
         session, document_id=document.id, user_id=user.id, data=data, content_type=content_type
     )
     if replaced is not None:
-        _retire(session, replaced, replaced_by=document, now=now)
+        _retire(session, replaced, replaced_by_id=document.id, now=now)
     return DocumentCreated(document_id=document.id)
 
 
@@ -351,16 +452,17 @@ def _replaceable(
 
 
 def _retire(
-    session: UserSession, document: Document, *, replaced_by: Document, now: dt.datetime
+    session: UserSession, document: Document, *, replaced_by_id: uuid.UUID, now: dt.datetime
 ) -> None:
     """Spec 004 rules 25-26: the file and the proposal go, the row and whatever
-    was confirmed from it stay."""
+    was confirmed from it stay. Also how a removed superseded copy leaves the
+    list (spec 005 rule 22j)."""
     store.delete(session, document.id)
     if document.deleted_at is None:
         document.deleted_at = now
     document.proposal = None
     document.review_draft = None
-    document.replaced_by_id = replaced_by.id
+    document.replaced_by_id = replaced_by_id
 
 
 @router.get("", responses=error_responses(401))
@@ -402,6 +504,55 @@ def get_document(document_id: uuid.UUID, session: UserSession) -> DocumentDetail
         pay_stub=PayStubOut.of(stub) if stub is not None else None,
         plans=[BenefitsPlanOut.of(plan) for plan in confirmations.plans.get(document.id, [])],
     )
+
+
+@router.delete(
+    "/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 404, 409),
+)
+def remove_document(document_id: uuid.UUID, session: UserSession, now: Now) -> None:
+    """Remove a failed upload's row and file, or retire a confirmed document a
+    newer confirm superseded, which keeps its stub (spec 005 rule 22j) or its
+    plans (spec 013 rule 14a)."""
+    document = _for_update(session, document_id)
+    confirmations = _Confirmations.of(session, [document])
+    if document.status is DocumentStatus.FAILED:
+        if not confirmations.removable(document):
+            raise AppError(
+                "An earlier upload still points to this document, so it stays.",
+                code="document_in_use",
+                status_code=409,
+            )
+        store.delete(session, document.id)
+        session.delete(document)
+        session.flush()
+        return
+    if document.status is not DocumentStatus.CONFIRMED:
+        raise AppError(
+            "This document is still being read or reviewed. To take it back, replace it"
+            " with a new upload.",
+            code="document_in_progress",
+            status_code=409,
+        )
+    successor = confirmations.successors.get(document.id)
+    if successor is None:
+        raise AppError(
+            "Your plan uses what you confirmed from this document, so it stays."
+            " To correct it, replace it with a new upload.",
+            code="document_in_use",
+            status_code=409,
+        )
+    if not confirmations.removable(document):
+        raise AppError(
+            "Another copy already points to the newer document, so this one stays.",
+            code="document_in_use",
+            status_code=409,
+        )
+    # Rule 22j (2) and spec 013 rule 14a: the newer document takes its place, as a
+    # Replace would; the stub or the plans stay.
+    _retire(session, document, replaced_by_id=successor, now=now)
 
 
 @router.post(

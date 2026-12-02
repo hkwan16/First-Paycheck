@@ -47,7 +47,10 @@ export const periodFilters = ({ start, end }: Period): TransactionFilters => ({
  * flattened, plus the paging controls. `null` filters (not known yet) read
  * nothing. When the filters change, the last rows stay on screen until the
  * new ones arrive (`isPlaceholderData`), and there is no next page to ask
- * for until then: the kept rows' cursor belongs to the old filters.
+ * for until then: the kept rows' cursor belongs to the old filters. A next
+ * page that fails keeps the loaded pages: `isError` says the list itself
+ * could not be read (nothing to show), `isFetchNextPageError` that the last
+ * "Load more" failed, which `fetchNextPage` asks for again (issue 326).
  */
 export function useTransactions(filters: TransactionFilters | null) {
   const query = useInfiniteQuery({
@@ -73,7 +76,8 @@ export function useTransactions(filters: TransactionFilters | null) {
     transactions,
     isPending: query.isPending,
     isPlaceholderData: query.isPlaceholderData,
-    isError: query.isError,
+    isError: query.isError && !query.isFetchNextPageError,
+    isFetchNextPageError: query.isFetchNextPageError,
     error: query.error,
     refetch: query.refetch,
     hasNextPage: query.hasNextPage && !query.isPlaceholderData,
