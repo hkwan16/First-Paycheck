@@ -54,6 +54,10 @@ const highlighted = () =>
     .getAllByRole('listitem')
     .filter((li) => li.getAttribute('aria-current') === 'true');
 
+const pendingReviewSaves = new Set<Request>();
+const isReviewSave = (request: Request) =>
+  request.method === 'PUT' && new URL(request.url).pathname.endsWith('/review');
+
 async function renderLoaded(documentId = PAY_STUB_DOC_ID) {
   const rendered = renderConfirm(documentId);
   await screen.findByRole('region', { name: FIELDS });
@@ -63,10 +67,23 @@ async function renderLoaded(documentId = PAY_STUB_DOC_ID) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(SAMPLE_NOW) });
   router.push.mockReset();
+  pendingReviewSaves.clear();
+  server.events.on('request:start', ({ request }) => {
+    if (isReviewSave(request)) pendingReviewSaves.add(request);
+  });
+  server.events.on('response:mocked', ({ request }) => {
+    if (isReviewSave(request)) pendingReviewSaves.delete(request);
+  });
 });
-afterEach(() => {
-  vi.useRealTimers();
-  server.events.removeAllListeners();
+afterEach(async () => {
+  // A review save can outlive the editor. Let it finish before the shared
+  // in-memory API is reset for the next scenario.
+  try {
+    await waitFor(() => expect(pendingReviewSaves.size).toBe(0));
+  } finally {
+    vi.useRealTimers();
+    server.events.removeAllListeners();
+  }
 });
 
 describe('ConfirmScreen review', () => {

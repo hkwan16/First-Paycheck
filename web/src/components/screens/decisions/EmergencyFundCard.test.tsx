@@ -349,6 +349,7 @@ describe('EmergencyFundCard saving', () => {
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
     expect(within(card()).getByText('Changes not saved')).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
     expect(seen.save[0]).toMatchObject({
@@ -412,6 +413,7 @@ describe('EmergencyFundCard saving', () => {
     enter('Monthly transfer to savings', '500');
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
 
     await user.click(saveButton());
     expect(await within(card()).findByText(/saved in another tab or window/)).toBeInTheDocument();
@@ -491,7 +493,9 @@ describe('EmergencyFundCard goal', () => {
     await waitFor(() => expect(goal()).toHaveTextContent('$500.00 a month toward $5,469.75'));
     expect(seen.goal).toEqual([{ monthly_contribution_cents: 50_000 }]);
     expect(goal()).toHaveTextContent('On pace to reach it by Apr 30, 2027.');
-    expect(within(goal()).queryByLabelText('New monthly contribution')).toBeNull();
+    await waitFor(() =>
+      expect(within(goal()).queryByLabelText('New monthly contribution')).toBeNull(),
+    );
 
     // The card shows the goal's amount, and that the saved decision has another.
     const transfer = field('Monthly transfer to savings');

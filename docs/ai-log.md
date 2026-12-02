@@ -1756,6 +1756,24 @@ Every entry has a dated heading and these fields, in this order. A field that do
 
 **Time saved or lost:** Not measured.
 
+## 2026-12-02: MSW 3 test migration after shared lockfile upgrades
+
+**Task:** Bring the MSW 3.0.7 dependency PR onto current main without losing the jsdom 31 and jest-dom 8 updates, and restore frontend checks.
+
+**Tool:** Factory Droid (GPT-6 Sol), worker session; no additional subagents.
+
+**Prompt or skill:** Migrate the mock server and fix the web suite without suppressing tests.
+
+**What it produced:** The merged `web/pnpm-lock.yaml`, MSW 3 setup option, test synchronization fixes and a profile-save focus handoff in `web/src/lib/api/hooks/profile.ts` and `web/src/components/screens/decisions/PlanDetailsForm.tsx`.
+
+**What was wrong:** The old `onUnhandledRequest` option no longer typechecked. With MSW 3's asynchronous interception, tests sometimes asserted a stale progress element, clicked Save before the calculator was ready, or reset the shared mock database while a review save was still running. A mutation-level callback for the plan editor could be dropped when its profile update unmounted that editor. Initial local tests also used Node 22.14 (too old for jsdom 31's undici dependency) and the machine's Asia/Shanghai zone, which changed expected fixture dates. Thirteen Darwin screenshots were stale after earlier UI changes on main, not after the MSW change: Link's document types and account roles, Spending's category buckets, rounded emergency fund percentages, Why's navigation and update controls, and check-in wording.
+
+**How it was caught:** TypeScript, the full Vitest suite, isolated failing tests and desktop Playwright smoke.
+
+**Fix:** Use `onUnhandledFrame: 'error'`; await mock writes and enabled controls at the relevant test boundaries, re-query the live progress element, and notify the profile editor before replacing its cached profile. Validate with Node 24 and `TZ=America/Los_Angeles`. After reviewing expected against actual images, refresh only the 13 changed Darwin baselines. All 30 Linux baselines remain pixel-identical when generated in `mcr.microsoft.com/playwright:v1.64.1-noble`; no Linux images change.
+
+**Time saved or lost:** Not measured.
+
 ## 2026-12-02: PR 389 explanation attempt retention
 
 **Task:** Keep the explanation backfill from retrying a decision whose failed job was pruned.
