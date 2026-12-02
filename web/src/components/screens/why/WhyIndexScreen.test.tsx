@@ -10,9 +10,10 @@ import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { http, HttpResponse } from 'msw';
 import { db, replacedDecision, savedDecision } from '@/test/msw/db';
 import { savedEmergencyFund } from '@/test/msw/planning-handlers';
-import { apiUrl } from '@/test/msw/handlers';
+import { apiUrl, explainJobStates, scriptJob } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
-import { renderWithProviders, screen, waitFor, within } from '@/test/render';
+import { act, renderWithProviders, screen, waitFor, within } from '@/test/render';
+import { JOB_POLL_MS } from '@/lib/api/hooks';
 import { WhyIndexScreen } from './WhyIndexScreen';
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(SAMPLE_NOW) }));
@@ -225,6 +226,81 @@ describe('WhyIndexScreen', () => {
       const row = await k401Row();
       await waitFor(() => expect(row).toHaveTextContent(/Explanation (up to date|could not)/));
       expect(within(row).queryByRole('button')).toBeNull();
+    });
+  });
+
+  describe('a row whose explanation is being written (spec 008 rule 19b, issue 283)', () => {
+    const k401Row = async () => {
+      const list = await screen.findByRole('list', { name: 'Saved decisions' });
+      return within(list)
+        .getAllByRole('listitem')
+        .find((item) => item.textContent?.includes('401(k) match'))!;
+    };
+
+    it('says so while the job runs, then reads the written explanation', async () => {
+      savedDecision();
+      db.explanations = new Map();
+      const bodies = explainBodies();
+      const jobId = scriptJob(
+        explainJobStates('5e000000-0000-4000-8000-00000000ee11', DECISION_V1_ID),
+        () => db.explanations.set(DECISION_V1_ID, [sampleExplanation()]),
+      );
+      db.decisions[0]!.explain_job_id = jobId;
+      renderWithProviders(<WhyIndexScreen />);
+
+      const row = await k401Row();
+      const status = await within(row).findByRole('status');
+      expect(status).toHaveTextContent('Writing the explanation');
+      expect(status).toHaveAttribute('aria-busy', 'true');
+      expect(row).not.toHaveTextContent('Explanation not written yet');
+      expect(within(row).queryByRole('button')).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+      await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+      await waitFor(() => expect(row).toHaveTextContent('Explanation up to date'));
+      expect(within(row).queryByRole('status')).toBeNull();
+      // The worker wrote it; the index asked for nothing.
+      expect(bodies).toEqual([]);
+    });
+
+    it('offers no update for an out-of-date row while its job runs', async () => {
+      savedDecision();
+      db.explanations = new Map([[DECISION_V1_ID, [sampleExplanation({ stale: true })]]]);
+      const jobId = scriptJob(
+        explainJobStates('5e000000-0000-4000-8000-00000000ee12', DECISION_V1_ID),
+        () => db.explanations.set(DECISION_V1_ID, [sampleExplanation()]),
+      );
+      db.decisions[0]!.explain_job_id = jobId;
+      renderWithProviders(<WhyIndexScreen />);
+
+      const row = await k401Row();
+      await within(row).findByRole('status');
+      expect(row).not.toHaveTextContent('Explanation out of date');
+      expect(
+        within(row).queryByRole('button', { name: 'Update the 401(k) match explanation' }),
+      ).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+      await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
+      await waitFor(() => expect(row).toHaveTextContent('Explanation up to date'));
+    });
+
+    it('reads the explanation as before once the job it followed is dead', async () => {
+      savedDecision();
+      db.explanations = new Map();
+      const jobId = scriptJob([
+        {
+          ...explainJobStates('5e000000-0000-4000-8000-00000000ee13', DECISION_V1_ID)[0]!,
+          status: 'dead',
+          last_error: 'OperationalError: connection lost',
+        },
+      ]);
+      db.decisions[0]!.explain_job_id = jobId;
+      renderWithProviders(<WhyIndexScreen />);
+
+      const row = await k401Row();
+      await waitFor(() => expect(row).toHaveTextContent('Explanation not written yet'));
+      expect(within(row).queryByRole('status')).toBeNull();
     });
   });
 

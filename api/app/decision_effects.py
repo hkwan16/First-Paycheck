@@ -21,9 +21,11 @@ from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
+from app.explain_jobs import explain_idempotency_key
 from app.explanations import is_explainable
 from app.pay_schedule import pay_schedule
 from calc.emergency_fund import EmergencyFundInput, EmergencyFundResult, emergency_fund
@@ -47,7 +49,7 @@ from db.enums import (
     GoalStatus,
     JobKind,
 )
-from db.models import Account, CalendarEvent, Decision, Goal, Profile
+from db.models import Account, CalendarEvent, Decision, ExplanationJobAttempt, Goal, Profile
 from db.pay_stubs import latest_pay_date
 from jobs import queue
 
@@ -115,26 +117,29 @@ def _calendar_and_goal(
     return Effects()
 
 
-def explain_idempotency_key(decision_id: uuid.UUID) -> str:
-    return f"{JobKind.EXPLAIN_WRITE.value}:{decision_id}"
-
-
 def queue_explanation(session: Session, decision: Decision) -> uuid.UUID | None:
     """Spec 008 rule 20a: queue the job that writes the decision's explanation.
 
-    One job per decision: the idempotency key returns the first job to a repeated
-    call. A calculator the explain route does not explain (an emergency fund,
-    spec 011 rule 18) queues nothing.
+    One job per decision: the idempotency key (``app/explain_jobs.py``, shared
+    with the scheduler's backfill, issue 283) returns the first job to a
+    repeated call. A calculator the explain route does not explain (an
+    emergency fund, spec 011 rule 18) queues nothing.
     """
     if not is_explainable(decision.calculator):
         return None
-    return queue.enqueue(
+    job_id = queue.enqueue(
         session,
         user_id=decision.user_id,
         kind=JobKind.EXPLAIN_WRITE,
         payload={"decision_id": str(decision.id)},
         idempotency_key=explain_idempotency_key(decision.id),
     )
+    session.execute(
+        insert(ExplanationJobAttempt)
+        .values(decision_id=decision.id, user_id=decision.user_id)
+        .on_conflict_do_nothing(index_elements=[ExplanationJobAttempt.decision_id])
+    )
+    return job_id
 
 
 def _pay_frequency(session: Session, user_id: uuid.UUID, periods: int) -> PayFrequency:
