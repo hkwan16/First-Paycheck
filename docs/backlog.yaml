@@ -2325,6 +2325,8 @@ issues:
     labels: ["area:web", "type:bug"]
     milestone: M10
     priority: Medium
+    status: done
+    # Fixed November 20: PR 255. Edit plans validates the full plan against the API and keeps the form open on invalid values.
   - title: "Reloading the Confirm review discards every confirmation and edit"
     body: >-
       On /setup/confirm/<id>, after editing Gross pay and confirming 13 of 14
@@ -2377,6 +2379,8 @@ issues:
     labels: ["area:api", "area:web", "type:bug"]
     milestone: M10
     priority: Medium
+    status: done
+    # Fixed November 20: PR 254. The API and web use the person's day across dates, periods and the PDF.
   - title: "Past check-ins count days from their own date and miss overdue items"
     body: >-
       The October check-in opened on November 9 says "Give your employer your
@@ -2455,6 +2459,8 @@ issues:
     labels: ["area:web", "area:api", "type:bug"]
     milestone: M10
     priority: Low
+    status: done
+    # Fixed November 20: PR 255. Decision fields enforce sensible bounds and name the invalid value.
   - title: "The plan PDF's wording disagrees with itself and the web plan"
     body: >-
       The PDF says "Emergency fund Version 3 ... Not explained yet", although
@@ -2467,6 +2473,8 @@ issues:
     labels: ["area:api", "area:web", "type:bug"]
     milestone: M10
     priority: Low
+    status: done
+    # Fixed November 11: PR 252. The plan and PDF use the same labels and no explanation status for the emergency fund.
   - title: "Status messages stay on screen after a later action"
     body: >-
       Link: "bank-export.csv was not uploaded. Upload a PDF, PNG or JPEG."
@@ -2532,3 +2540,5 @@ issues:
     labels: ["area:api", "area:web", "type:bug"]
     milestone: M10
     priority: Medium
+    status: done
+    # Fixed November 20: PR 253. Cash withdrawals are spending in the Cash category; own-account transfers stay excluded.
