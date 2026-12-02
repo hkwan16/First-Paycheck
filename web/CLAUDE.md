@@ -159,6 +159,7 @@ comment.
 | `Notice`                                        | `.notice` and inline result rows                  | `tone` blue, confirmed, warning; `compact`; forwards `ref` (focus a notice that replaced the control pressed)                                                                                                                                                        |
 | `CardErrorBoundary`                             | `.card` (fallback only)                           | class component; `title`, `className` (the card's layout classes, kept by the fallback); see "Error boundaries"                                                                                                                                                      |
 | `RefreshFailedNotice`                           | `.notice` (compact)                               | `error`, `onRetry`, `retrying`; a polite `role="status"` "Could not refresh. Showing what loaded before." with the API's sentence and Try again, under a page or card that keeps the data a failed refetch left (issue 325); see "Cold starts"                       |
+| `CardErrorNotice`                               | `.notice` (warning)                               | `error`, `fallback`, `onRetry`, `retrying`, `compact`; a `role="alert"` with the API's sentence (else the card's `fallback`, "Could not load your dates.") and Try again, in the data's place when a card's first read failed (issue 281); see "Cold starts"         |
 | `Swatch`                                        | `.sw`                                             | token `color` or `dashed` (a $0 node)                                                                                                                                                                                                                                |
 | `ListRows`                                      | `.list`                                           | hairline-separated rows                                                                                                                                                                                                                                              |
 | `DropZone`                                      | `.drop`                                           | a real file input, keyboard operable; filters by `accept` (drops too)                                                                                                                                                                                                |
@@ -431,9 +432,11 @@ or checked for a phone.
   newer confirm of the same paycheck superseded, `superseded` from the API, reads "Replaced by a
   newer copy" and offers no Replace, issue 199); `isReviewable`/`newestReviewable` pick what
   Confirm opens: a pay stub first, else a benefits summary that was read.
-  A row the API marks `can_remove` (a failed upload, or a superseded copy; spec 005 rule
-  22j, issue 264) offers Remove, named for its row by `removeLabel` ("Remove failed pay
-  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026"), through
+  A row the API marks `can_remove` (a failed upload, a superseded copy, or a benefits
+  summary a newer confirmed summary superseded; spec 005 rule 22j, issue 264; spec 013 rule
+  14a, issue 311) offers Remove, named for its row by `removeLabel` ("Remove failed pay
+  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026", "Remove earlier
+  benefits summary: Bronze HSA and Gold PPO"), through
   `useRemoveDocument` (`DELETE /docs/{id}`, not optimistic, owned by `DocumentsCard` since
   the row leaves with it). It asks nothing first: nothing the person confirmed is deleted
   (a superseded copy's stub stays). The notice that takes the row's place (`removedText`)
@@ -593,6 +596,14 @@ nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
   the API's sentence or the waking words above when it never answered, Try again calls `refetch`)
   sits above it; only a first read that fails shows the error in the data's place. Test it by
   answering the first read and refusing the next, then `invalidateQueries` on the read's key.
+- **A first read that fails offers Try again** (issue 281). A refusal the API answered (a 500
+  `internal_error`) is the card's to show, and the chrome says nothing about it, so a card that
+  showed a sentence alone left nothing to click. `CheckInIndexScreen`, `CheckInScreen` (any
+  failure but `not_found`), `DeadlinesCard` and `NetWorthCard` (its holdings too) show a
+  `CardErrorNotice` (`components/ui`: a warning `role="alert"` with the API's sentence, else the
+  card's own, such as "Could not load your net worth.", and Try again, which calls the read's
+  `refetch`) in the data's place. No sentence asks the person to reload the page. Test it with an
+  MSW handler that refuses `{ once: true }`, then click Try again and wait for the data.
 
 ## Deleting the account
 

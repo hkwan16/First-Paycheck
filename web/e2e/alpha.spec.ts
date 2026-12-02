@@ -53,7 +53,10 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
   await test.step('sign in through the form and land on the first setup step', async () => {
     await page.goto('/sign-in');
     await submitSignIn(page, user.email, user.password);
-    await expect(page).toHaveURL('/setup/link');
+    // Sign-in lands on `/`, where the home screen reads before it sends a new
+    // person to Link (issue 261); a fresh stack can take longer than the 5 s
+    // default, as `signIn` in support/auth.ts says (issue 380).
+    await expect(page).toHaveURL('/setup/link', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: user.email })).toBeVisible();
     await openLink(page);
     await expect(page.getByText(/No accounts linked yet/)).toBeVisible();

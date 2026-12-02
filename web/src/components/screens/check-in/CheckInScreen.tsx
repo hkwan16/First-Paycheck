@@ -5,10 +5,11 @@ import { PageTitle } from '@/components/chrome/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CardErrorBoundary } from '@/components/ui/CardErrorBoundary';
+import { CardErrorNotice } from '@/components/ui/CardErrorNotice';
 import { Notice } from '@/components/ui/Notice';
 import { RefreshFailedNotice } from '@/components/ui/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
+import { apiErrorCode } from '@/lib/api/errors';
 import { useCheckIn, useCheckInNow, useToday } from '@/lib/api/hooks';
 import { formatDate } from '@/lib/dates';
 import { monthName } from '../spending/spending-format';
@@ -37,7 +38,8 @@ const allCheckIns = (
  * A read that fails once the check-in is on screen (a refresh after a
  * finding is marked, a sync or a time zone change) keeps it there, with a
  * notice that it could not refresh (issue 325); only a first read that fails
- * shows the error in its place.
+ * shows the error in its place, with Try again, which reads it again (issue
+ * 281); one that is not there says so and links to the list.
  */
 export function CheckInScreen({ checkInId }: { checkInId: string }) {
   const checkIn = useCheckIn(checkInId);
@@ -51,15 +53,19 @@ export function CheckInScreen({ checkInId }: { checkInId: string }) {
       return (
         <>
           <PageTitle title={missing ? 'Check-in not found' : 'Monthly check-in'} />
-          <Notice tone="warning" role="alert">
-            {missing
-              ? 'This check-in is not one of yours, or it no longer exists. '
-              : apiErrorMessage(
-                  checkIn.error,
-                  'Could not load this check-in. Reload to try again.',
-                )}{' '}
-            {missing && <Link href="/check-in">See all check-ins</Link>}
-          </Notice>
+          {missing ? (
+            <Notice tone="warning" role="alert">
+              This check-in is not one of yours, or it no longer exists.{' '}
+              <Link href="/check-in">See all check-ins</Link>
+            </Notice>
+          ) : (
+            <CardErrorNotice
+              error={checkIn.error}
+              fallback="Could not load this check-in."
+              onRetry={() => void checkIn.refetch()}
+              retrying={checkIn.isFetching}
+            />
+          )}
         </>
       );
     }
