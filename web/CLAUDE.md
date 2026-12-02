@@ -432,9 +432,11 @@ or checked for a phone.
   newer confirm of the same paycheck superseded, `superseded` from the API, reads "Replaced by a
   newer copy" and offers no Replace, issue 199); `isReviewable`/`newestReviewable` pick what
   Confirm opens: a pay stub first, else a benefits summary that was read.
-  A row the API marks `can_remove` (a failed upload, or a superseded copy; spec 005 rule
-  22j, issue 264) offers Remove, named for its row by `removeLabel` ("Remove failed pay
-  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026"), through
+  A row the API marks `can_remove` (a failed upload, a superseded copy, or a benefits
+  summary a newer confirmed summary superseded; spec 005 rule 22j, issue 264; spec 013 rule
+  14a, issue 311) offers Remove, named for its row by `removeLabel` ("Remove failed pay
+  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026", "Remove earlier
+  benefits summary: Bronze HSA and Gold PPO"), through
   `useRemoveDocument` (`DELETE /docs/{id}`, not optimistic, owned by `DocumentsCard` since
   the row leaves with it). It asks nothing first: nothing the person confirmed is deleted
   (a superseded copy's stub stays). The notice that takes the row's place (`removedText`)
