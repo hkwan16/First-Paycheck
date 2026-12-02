@@ -89,14 +89,14 @@ UNCONFIRMED = {
     "kind": "salary_unconfirmed",
     "input": "salary_cents",
     "text": (
-        "Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan"
+        "Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan"
         " details. Choose which salary to use."
     ),
 }
 SALARY = {
     "kind": "changed",
     "input": "salary_cents",
-    "text": "Your yearly salary changed from $95,000.10 to $64,999.92.",
+    "text": "Your yearly salary changed from $95,000.10 to $65,000.00.",
 }
 
 
@@ -178,7 +178,7 @@ def test_using_the_stubs_salary_changes_it_too(
     client = client_as(user_a)
     saved_on_stub_01(client, db_connection, user_a)
     confirm_stub(client, db_connection, user_a)
-    put_salary(client, 6_499_992)
+    put_salary(client, 6_500_000)
     expected = [SCHEDULE, SALARY]
     assert reviews(client) == {"k401_match": expected, "health_plans": expected, "w4": expected}
 
@@ -189,8 +189,8 @@ def test_saving_again_clears_it(
     client = client_as(user_a)
     first = saved_on_stub_01(client, db_connection, user_a)
     confirm_stub(client, db_connection, user_a)
-    put_salary(client, 6_499_992)
-    now = {"salary_cents": 6_499_992, "pay_periods_per_year": 24}
+    put_salary(client, 6_500_000)
+    now = {"salary_cents": 6_500_000, "pay_periods_per_year": 24}
     for calculator, inputs in SAVED.items():
         save_decision(client, calculator, {**inputs, **now}, supersedes_id=first[calculator])
     assert reviews(client) == {"k401_match": [], "health_plans": [], "w4": []}
@@ -288,7 +288,7 @@ def test_the_emergency_fund_reads_the_schedule_only(
     save_decision(client, "emergency_fund", FUND)
     confirm_stub(client, db_connection, user_a)
     assert reviews(client)["emergency_fund"] == [SCHEDULE]
-    put_salary(client, 6_499_992)
+    put_salary(client, 6_500_000)
     assert reviews(client)["emergency_fund"] == [SCHEDULE]
 
 

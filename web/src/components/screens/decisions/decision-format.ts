@@ -1,6 +1,6 @@
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
 import { ResultMismatch } from '@/lib/api/hooks';
-import { percentInput, type DecisionSaveState } from '@/lib/decisions';
+import { percentInput, savedDateText, type DecisionSaveState } from '@/lib/decisions';
 import type {
   CalendarEvent,
   Decision,
@@ -38,15 +38,18 @@ export interface ReviewChanges {
  * What a card's "What changed" notice lists for a saved decision that needs
  * review (spec 018 rule 5c): the reasons of kind `changed`, in the API's
  * words. Null when none changed: an open salary question is the card's own
- * question (rule 5d), not a change to list.
+ * question (rule 5d), not a change to list. The save is dated by the person's
+ * day in `timeZone`, the profile's (spec 019 rule 6).
  */
-export function reviewChanges(decision: Decision): ReviewChanges | null {
+export function reviewChanges(decision: Decision, timeZone?: string | null): ReviewChanges | null {
   const changes = decision.review
     .filter((reason) => reason.kind === 'changed')
     .map((reason) => reason.text);
   if (changes.length === 0) return null;
-  return { since: `Since you saved this on ${formatDate(decision.created_at)}:`, changes };
+  return { since: `Since you saved this on ${savedDateText(decision, timeZone)}:`, changes };
 }
+
+const dollars = (cents: number) => formatMoney(cents, { decimals: 0 });
 
 /** How often a stub pays, inside a sentence: "twice a month". */
 const PAYS: Record<SalaryReview['frequency'], string> = {
@@ -67,10 +70,12 @@ export interface SalaryQuestionText {
 /**
  * The salary question's words (spec 005 rule 24c, spec 018 rule 5d), every
  * figure a field the API sent: the stub's gross and its yearly pay, and the
- * saved salary. Nothing is multiplied here.
+ * saved salary. Nothing is multiplied here. The yearly pay is the API's
+ * whole-dollar figure (issue 270), so it reads "$65,000", not "$65,000.00";
+ * the saved salary reads as it was saved.
  */
 export function salaryQuestionText(question: SalaryReview): SalaryQuestionText {
-  const yearly = formatMoney(question.annual_salary_cents);
+  const yearly = dollars(question.annual_salary_cents);
   const saved = formatMoney(question.salary_cents);
   return {
     lead:
@@ -81,8 +86,6 @@ export function salaryQuestionText(question: SalaryReview): SalaryQuestionText {
     keep: `Keep ${saved}`,
   };
 }
-
-const dollars = (cents: number) => formatMoney(cents, { decimals: 0 });
 
 export interface ReadAmount {
   /** Integer cents, or null when nothing usable is typed. */
@@ -173,6 +176,27 @@ export function saveErrorText(error: unknown): string {
     default:
       return apiErrorMessage(error, 'Could not save this decision. Try again.');
   }
+}
+
+/**
+ * Inputs that describe payroll today, not the decision: the rate the newest
+ * pay stub shows (spec 006 rule 8a), which the result compares against. A
+ * saved decision stays saved when only it differs, so a newer stub alone never
+ * makes the 401(k) look changed.
+ */
+export const K401_CONTEXT_INPUTS = [
+  'pay_stub_contribution_pct',
+] as const satisfies readonly (keyof K401MatchInput)[];
+
+/**
+ * A signed per-paycheck change the API computed (spec 006 rule 8a) as a
+ * person reads it: "$108.33 more", "$54.17 less", or "No change". The sign is
+ * the API's, read from `formatMoney`'s own text; this only picks the words.
+ */
+export function paycheckChangeText(cents: number): string {
+  const text = formatMoney(cents);
+  if (text.startsWith('-')) return `${text.slice(1)} less`;
+  return cents === 0 ? 'No change' : `${text} more`;
 }
 
 /** The two rates a 401(k) headline weighs, as the two-place strings the API sends. */

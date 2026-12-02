@@ -37,9 +37,25 @@ describe('refund wording and tone', () => {
     expect(refundTone(secondJob.result.projected_refund_cents)).toBe('off');
   });
 
-  it('reads zero as even', () => {
-    expect(refundHeadline(0)).toBe('Even at tax time');
+  it('reads zero as about even', () => {
+    expect(refundHeadline(0)).toBe('About even at tax time');
     expect(refundTone(0)).toBe('neutral');
+  });
+
+  it("reads the API's standing before the sign: cents inside the rounding band are about even (spec 014 rule 10b)", () => {
+    // The sample's 8 cents is a refund by sign, about even by standing.
+    expect(even.result.projected_refund_cents).toBe(8);
+    expect(even.result.projected_standing).toBe('about_even');
+    expect(refundHeadline(even.result.projected_refund_cents, even.result.projected_standing)).toBe(
+      'About even at tax time',
+    );
+    expect(refundTone(even.result.projected_refund_cents, even.result.projected_standing)).toBe(
+      'neutral',
+    );
+    expect(refundHeadline(-10, 'about_even')).toBe('About even at tax time');
+    expect(refundTone(-10, 'about_even')).toBe('neutral');
+    // A result stored before the rule has no standing: the sign alone.
+    expect(refundHeadline(8, null)).toBe('A $0.08 refund at tax time');
   });
 });
 
@@ -50,19 +66,19 @@ describe('suggestionText', () => {
 
   it('raises Step 4(c) with the amount the calculator suggests', () => {
     expect(suggestionText(secondJob.result)).toBe(
-      'Enter $144.00 in Step 4(c) to have that much more taken out of each paycheck. You would then get a $6.08 refund at tax time.',
+      'Enter $144.00 in Step 4(c) to have that much more taken out of each paycheck. You would then come out about even at tax time.',
     );
   });
 
   it('lowers Step 4(c) to the amount the calculator suggests', () => {
     expect(suggestionText(overWithheld.result)).toBe(
-      'Lower Step 4(c) to $0.00 a paycheck. You would then get a $0.08 refund at tax time.',
+      'Lower Step 4(c) to $0.00 a paycheck. You would then come out about even at tax time.',
     );
   });
 
   it('adds to Step 4(b) and says the entry is more than the expected deductions', () => {
     expect(suggestionText(step2Alone.result)).toBe(
-      'Enter $17,522.00 in Step 4(b). You would then get a $0.08 refund at tax time. This is more than the deductions you expect to claim, so those go in "Deductions you expect to claim" and the estimate still uses them.',
+      'Enter $17,522.00 in Step 4(b). You would then come out about even at tax time. This is more than the deductions you expect to claim, so those go in "Deductions you expect to claim" and the estimate still uses them.',
     );
   });
 });
@@ -116,8 +132,10 @@ describe('fromDecisions', () => {
 describe('the comparison at the stub withholding (spec 014 rule 10a)', () => {
   it("words the e2e account's balance due at its stub's withholding in the off tone", () => {
     const { result } = sampleW4(stub01W4Inputs());
-    expect(refundHeadline(result.current_refund_cents!)).toBe('$3,918.70 due at tax time');
-    expect(refundTone(result.current_refund_cents!)).toBe('off');
+    expect(refundHeadline(result.current_refund_cents!, result.current_standing)).toBe(
+      '$3,918.70 due at tax time',
+    );
+    expect(refundTone(result.current_refund_cents!, result.current_standing)).toBe('off');
     // The sample stub keeps more than the year needs: a refund, neutral.
     expect(refundHeadline(even.result.current_refund_cents!)).toBe(
       'A $2,018.24 refund at tax time',

@@ -9,7 +9,8 @@ hour, expires uploads left unconfirmed for 7 days and deletes day-old
 rate-limit counters (spec 004 rule 21), prunes succeeded and dead jobs
 finished more than 30 days ago (spec 001 rule 30), queues each person's month's
 ``checkin.monthly`` job for every user still without one (spec 015 rule 14,
-spec 019 rule 13),
+spec 019 rule 13), queues ``explain.write`` for up to 20 current decisions that
+have no explanation and no job yet (spec 008 rule 20a, issue 283),
 and queues the next tick 60 seconds out. Each step runs in its own savepoint
 and a step that raises is recorded in the result's ``errors`` while the rest
 of the tick goes on (issue 323). The worker calls ``ensure_tick`` on startup
@@ -32,6 +33,7 @@ from typing import Any, Literal
 
 from sqlalchemy import Connection, and_, delete, not_, text
 
+from app.explain_jobs import EXPLAIN_KEY_PREFIX
 from app.ratelimit import prune_counters
 from checkin.engine import checkin_key, monthly_payload
 from db.enums import JobKind, JobStatus
@@ -42,6 +44,7 @@ from ingest import store
 from jobs import queue
 from jobs.context import JobContext
 from jobs.queue import ClaimedJob, QueueBind, privileged_connection
+from retrieval.context import BENEFITS_QUERIES
 
 logger = logging.getLogger("jobs.scheduler")
 
@@ -50,6 +53,9 @@ TICK_INTERVAL_SECONDS = 60
 STALE_AFTER_SECONDS = 600
 PRUNE_TICKS_AFTER_SECONDS = 3600
 PRUNE_FINISHED_JOBS_AFTER = dt.timedelta(days=30)
+# Spec 008 rule 20a: how many missing explanations one tick queues, so a backlog
+# drains over a few ticks instead of landing on the worker at once.
+EXPLAIN_BACKFILL_PER_TICK = 20
 
 
 class StaleJob(Exception):
@@ -131,6 +137,62 @@ def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
             {"payload": payload, "key": checkin_key(month), "user_ids": user_ids},
         ).rowcount
     return queued
+
+
+_QUEUE_EXPLANATIONS = text(
+    """
+    WITH candidates AS (
+      SELECT d.id, d.user_id
+      FROM current_decisions AS d
+      WHERE d.calculator::text = ANY(:calculators)
+        AND NOT EXISTS (SELECT 1 FROM explanations AS e WHERE e.decision_id = d.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM explanation_job_attempts AS a WHERE a.decision_id = d.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM jobs AS j
+          WHERE j.user_id = d.user_id AND j.idempotency_key = :prefix || d.id::text)
+      ORDER BY d.created_at, d.id
+      LIMIT :limit
+    ), reserved AS (
+      INSERT INTO explanation_job_attempts (decision_id, user_id)
+      SELECT id, user_id FROM candidates
+      WHERE true
+      ON CONFLICT (decision_id) DO NOTHING
+      RETURNING decision_id, user_id
+    )
+    INSERT INTO jobs (user_id, kind, payload, idempotency_key)
+    SELECT r.user_id, 'explain.write',
+      jsonb_build_object('decision_id', r.decision_id::text), :prefix || r.decision_id::text
+    FROM reserved AS r
+    WHERE true
+    ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+    """
+)
+
+
+def queue_explanation_backfill(connection: Connection, *, limit: int) -> int:
+    """Spec 008 rule 20a (issue 283): queue ``explain.write`` for current decisions
+    that never got an explanation; returns how many this call queued.
+
+    Decisions saved before the save queued the job have no explanation and no
+    job. Each current version of a calculator the route explains, with no
+    ``explanations`` row and no job under the save's own idempotency key
+    (``app/explain_jobs.py``, any status), gets the job the save would have
+    queued, oldest first and at most ``limit`` per call.
+    The handler then applies rule 20 as the person, under their own budget. A
+    decision with a fallback or stale row already has one and is left to the
+    person's click. Decisions are read across users, so this runs here, on the
+    privileged connection. The jobs are due at once, on the queue's clock, as a
+    save's are.
+    """
+    return connection.execute(
+        _QUEUE_EXPLANATIONS,
+        {
+            "prefix": EXPLAIN_KEY_PREFIX,
+            "calculators": [kind.value for kind in BENEFITS_QUERIES],
+            "limit": limit,
+        },
+    ).rowcount
 
 
 # The world's zones run from UTC-12 to UTC+14, so the calendar month of an
@@ -222,6 +284,7 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
                 "pruned_jobs": 0,
                 "expired": 0,
                 "checkins_queued": 0,
+                "explanations_queued": 0,
                 "skipped": True,
                 "errors": errors,
             }
@@ -259,6 +322,14 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
         checkins_queued = _step(
             connection, errors, "queue_check_ins", lambda: _queue_check_ins(connection, now), 0
         )
+        # Spec 008 rule 20a: decisions saved before the save queued their explanation.
+        explanations_queued = _step(
+            connection,
+            errors,
+            "queue_explanation_backfill",
+            lambda: queue_explanation_backfill(connection, limit=EXPLAIN_BACKFILL_PER_TICK),
+            0,
+        )
         # Not a step: a tick that cannot queue its successor has failed, and the
         # worker's idle poll re-arms the chain.
         _queue_next_tick(connection)
@@ -269,6 +340,7 @@ def tick(*, bind: QueueBind | None = None, now: dt.datetime | None = None) -> di
         "pruned_jobs": pruned_jobs,
         "expired": expired,
         "checkins_queued": checkins_queued,
+        "explanations_queued": explanations_queued,
         "skipped": False,
         "errors": errors,
     }
