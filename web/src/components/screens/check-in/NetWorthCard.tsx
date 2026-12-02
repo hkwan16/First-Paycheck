@@ -3,12 +3,11 @@
 import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { CardErrorNotice } from '@/components/ui/CardErrorNotice';
 import { Money } from '@/components/ui/Money';
-import { Notice } from '@/components/ui/Notice';
 import { RefreshFailedNotice } from '@/components/ui/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ACCOUNT_KIND_LABELS, maskLabel } from '@/lib/accounts';
-import { apiErrorMessage } from '@/lib/api/errors';
 import { useHoldings, useNetWorth } from '@/lib/api/hooks';
 import type { AccountBalance, AccountRole, NetWorth } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
@@ -86,9 +85,13 @@ function Holdings() {
   let body;
   if (!data) {
     body = holdings.isError ? (
-      <Notice tone="warning" compact role="alert">
-        {apiErrorMessage(holdings.error, 'Could not load your investments. Reload to try again.')}
-      </Notice>
+      <CardErrorNotice
+        compact
+        error={holdings.error}
+        fallback="Could not load your investments."
+        onRetry={() => void holdings.refetch()}
+        retrying={holdings.isFetching}
+      />
     ) : (
       <div aria-busy="true">
         <span className="sr-only">Loading your investments</span>
@@ -132,7 +135,8 @@ function Holdings() {
  * `GET /holdings`'s, formatted. A read that fails once the figures are on
  * screen (a sync or a time zone change reads them again) keeps them, with a
  * notice that it could not refresh (issue 325); only a first read that fails
- * shows the error in their place.
+ * shows the error in their place, with Try again, which reads it again
+ * (issue 281).
  */
 export function NetWorthCard({ className }: { className?: string }) {
   const netWorth = useNetWorth(NET_WORTH_MONTHS);
@@ -141,9 +145,13 @@ export function NetWorthCard({ className }: { className?: string }) {
   let body;
   if (!data) {
     body = netWorth.isError ? (
-      <Notice tone="warning" compact role="alert">
-        {apiErrorMessage(netWorth.error, 'Could not load your net worth. Reload to try again.')}
-      </Notice>
+      <CardErrorNotice
+        compact
+        error={netWorth.error}
+        fallback="Could not load your net worth."
+        onRetry={() => void netWorth.refetch()}
+        retrying={netWorth.isFetching}
+      />
     ) : (
       <div aria-busy="true" className="flex flex-col gap-3">
         <span className="sr-only">Loading your net worth</span>

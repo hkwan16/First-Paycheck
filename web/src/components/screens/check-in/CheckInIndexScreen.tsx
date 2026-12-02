@@ -6,10 +6,9 @@ import { TrendIcon } from '@/components/icons';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { CardErrorBoundary } from '@/components/ui/CardErrorBoundary';
+import { CardErrorNotice } from '@/components/ui/CardErrorNotice';
 import { IconTile } from '@/components/ui/IconTile';
-import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { apiErrorMessage } from '@/lib/api/errors';
 import { useCheckInNow, useCheckIns } from '@/lib/api/hooks';
 import type { CheckInSummary } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
@@ -29,7 +28,8 @@ function statusText(checkIn: CheckInSummary): string {
  * `/check-in`: every monthly check-in, newest first, each with how much of it
  * is handled, and net worth, which does not wait for the first check-in.
  * "Check in now" runs this month's check-in without waiting for the month's
- * tick (spec 015 rule 23); the list is read again when it finishes.
+ * tick (spec 015 rule 23); the list is read again when it finishes. A first
+ * read that fails says so with Try again, which reads the list again (issue 281).
  */
 export function CheckInIndexScreen() {
   const checkIns = useCheckIns();
@@ -39,9 +39,12 @@ export function CheckInIndexScreen() {
   let body;
   if (checkIns.isError) {
     body = (
-      <Notice tone="warning" role="alert">
-        {apiErrorMessage(checkIns.error, 'Could not load your check-ins. Reload to try again.')}
-      </Notice>
+      <CardErrorNotice
+        error={checkIns.error}
+        fallback="Could not load your check-ins."
+        onRetry={() => void checkIns.refetch()}
+        retrying={checkIns.isFetching}
+      />
     );
   } else if (!items) {
     body = (
