@@ -18,8 +18,9 @@ from typing import Annotated, Any, Literal, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from calc.health_plans import DEDUCTIBLE_OVER_OOP, HSA_WITHOUT_HDHP
+from calc.health_plans import deductible_over_oop, hsa_without_hdhp
 from calc.k401 import MAX_TIERS, MatchTier, cumulative_bounds, tiers_ascending
+from calc.money import CONTEXT
 from calc.pay_stub import PayStubAmounts, total_cents
 from calc.types import Cents, Percent, PositiveCents
 from llm.schemas import (
@@ -288,10 +289,16 @@ def _field_value(kind: FieldKind, value: object) -> FieldValue:
     if isinstance(value, dt.date):
         return value.isoformat()
     if kind == "percent" and isinstance(value, int | float | Decimal):
-        return str(Decimal(str(value)).quantize(_HUNDREDTH))
+        return str(_two_places(value))
     if isinstance(value, int | str):
         return value
     raise TypeError(f"unexpected {kind} value {value!r}")
+
+
+def _two_places(value: int | float | Decimal) -> Decimal:
+    """The model's percent with two places, half up like every rate the API
+    returns (spec 005 rule 16, issue 320): 4.125 is 4.13, not banker's 4.12."""
+    return CONTEXT.quantize(Decimal(str(value)), _HUNDREDTH)
 
 
 def _other_deductions(spec: FieldSpec, line_items: Sequence[LineItem]) -> ProposedField:
@@ -336,7 +343,7 @@ def _tiers(extraction: BenefitsSummaryExtraction) -> list[TierProposal]:
         if band is None or band <= 0:
             complete = False
         if complete and band is not None:
-            band_pct = Decimal(str(band)).quantize(_HUNDREDTH)
+            band_pct = _two_places(band)
             bands.append(band_pct)
             confidence = min(confidence, tier.band_pct.confidence)
             upto = cumulative_bounds(bands)[-1]
@@ -454,10 +461,10 @@ class PlanValues(BaseModel):
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if self.deductible_cents > self.oop_max_cents:
-            raise ValueError(DEDUCTIBLE_OVER_OOP)
+            raise ValueError(deductible_over_oop(self.name, self.deductible_cents))
         if self.employer_hsa_cents > 0 and self.kind != "hdhp":
             # The health plan calculator's rule (spec 012 rule 12, spec 013 rule 11).
-            raise ValueError(HSA_WITHOUT_HDHP)
+            raise ValueError(hsa_without_hdhp(self.name))
         return self
 
 

@@ -322,6 +322,19 @@ def save_review(connection: Connection, client_as: Callable[[FixtureUser], TestC
     return Case("PUT", f"/docs/{document}/review", 404, json=draft, after=after)
 
 
+def remove_document(connection: Connection, client_as: Callable[[FixtureUser], TestClient]) -> Case:
+    document = a_document(connection, status="failed", status_reason="unreadable_file")
+
+    def after(conn: Connection) -> None:
+        assert count(conn, "documents", USER_A) == 1
+        blobs = conn.execute(
+            text("SELECT count(*) FROM document_blobs WHERE document_id = :id"), {"id": document}
+        ).scalar_one()
+        assert blobs == 1
+
+    return Case("DELETE", f"/docs/{document}", 404, after=after)
+
+
 def list_benefits_plans(
     connection: Connection, client_as: Callable[[FixtureUser], TestClient]
 ) -> Case:
@@ -363,6 +376,29 @@ def get_profile(connection: Connection, client_as: Callable[[FixtureUser], TestC
 def put_profile(connection: Connection, client_as: Callable[[FixtureUser], TestClient]) -> Case:
     a_profile(connection)
     return Case("PUT", "/profile", 200, json={"salary_cents": 1}, after=a_profile_unchanged)
+
+
+def put_time_zone(connection: Connection, client_as: Callable[[FixtureUser], TestClient]) -> Case:
+    """B's report saves B's zone only (spec 019 rule 5): A's stays unset."""
+    a_profile(connection)
+
+    def a_zone_unchanged(connection: Connection) -> None:
+        a_profile_unchanged(connection)
+        rows = connection.execute(text("SELECT user_id, time_zone FROM profiles")).all()
+        zones: dict[uuid.UUID, str | None] = dict(rows)
+        assert zones == {USER_A.id: None, USER_B.id: "America/Chicago"}
+
+    def body(data: Any) -> None:
+        assert (data["time_zone"], data["salary_cents"]) == ("America/Chicago", None)
+
+    return Case(
+        "PUT",
+        "/profile/time-zone",
+        200,
+        json={"time_zone": "America/Chicago"},
+        body=body,
+        after=a_zone_unchanged,
+    )
 
 
 K401_INPUTS: dict[str, Any] = {
@@ -836,10 +872,12 @@ ROUTE_CASES: dict[tuple[str, str], Builder] = {
     ("POST", "/docs/{document_id}/extract"): extract_document,
     ("POST", "/docs/{document_id}/confirm"): confirm_document,
     ("PUT", "/docs/{document_id}/review"): save_review,
+    ("DELETE", "/docs/{document_id}"): remove_document,
     ("GET", "/pay-stubs"): list_pay_stubs,
     ("GET", "/benefits-plans"): list_benefits_plans,
     ("GET", "/profile"): get_profile,
     ("PUT", "/profile"): put_profile,
+    ("PUT", "/profile/time-zone"): put_time_zone,
     ("POST", "/sync/link-token"): link_token,
     ("POST", "/sync/items"): link_item,
     ("DELETE", "/sync/items/{item_id}"): delete_item,
@@ -926,6 +964,44 @@ def test_user_b_cannot_replace_user_a_document(
         {"id": document},
     ).one()
     assert (replaced_by, deleted_at, blobs) == (None, None, 1)
+
+
+def test_user_b_cannot_remove_user_a_superseded_benefits_summary(
+    db_connection: Connection,
+    client_as: Callable[[FixtureUser], TestClient],
+    user_a: FixtureUser,
+    user_b: FixtureUser,
+) -> None:
+    """``DELETE /docs/{id}`` on the older of A's two confirmed benefits summaries,
+    removable by A (spec 013 rule 14a): 404 for B, and A's row stays listed."""
+    confirmed = dt.datetime(2026, 10, 17, 16, tzinfo=dt.UTC)
+    older = a_document(
+        db_connection,
+        type="benefits",
+        with_blob=False,
+        status="confirmed",
+        confirmed_at=confirmed,
+        deleted_at=confirmed,
+    )
+    a_document(
+        db_connection,
+        type="benefits",
+        with_blob=False,
+        status="confirmed",
+        confirmed_at=confirmed + dt.timedelta(days=1),
+        deleted_at=confirmed + dt.timedelta(days=1),
+    )
+    assert client_as(user_a).get(f"/docs/{older}").json()["can_remove"] is True
+
+    response = client_as(user_b).delete(f"/docs/{older}")
+
+    assert response.status_code == 404, response.text
+    assert response.json()["error"]["code"] == "not_found"
+    replaced_by = db_connection.execute(
+        text("SELECT replaced_by_id FROM documents WHERE id = :id"), {"id": older}
+    ).scalar_one()
+    assert replaced_by is None
+    assert count(db_connection, "documents", USER_A) == 2
 
 
 def app_routes(app: FastAPI) -> set[tuple[str, str]]:

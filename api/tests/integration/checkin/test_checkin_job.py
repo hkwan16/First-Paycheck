@@ -20,7 +20,7 @@ from jobs.registry import default_handlers
 from jobs.worker import Worker
 from tests.conftest import FixtureUser
 from tests.support.checkin_jobs import check_ins, checkin_jobs, findings, job_row, run_all
-from tests.support.factories import make_check_in, make_finding, make_snapshot
+from tests.support.factories import make_check_in, make_finding, make_snapshot, make_time_zone
 from tests.support.november import NOW, PERIOD, S1, S2, november
 from tests.support.pay_stub_copies import (
     confirm,
@@ -87,10 +87,48 @@ def test_tick_queues_one_check_in_per_user_per_month(
     ]
     assert queued[0]["payload"] == {"period": "2026-11-01", "trigger": "schedule"}
 
-    december = dt.datetime(2026, 12, 1, 0, 1, tzinfo=dt.UTC)
+    # 00:01 EST on December 1: a user with no zone reads as New York (spec 019 rule 1).
+    december = dt.datetime(2026, 12, 1, 5, 1, tzinfo=dt.UTC)
     assert scheduler.tick(bind=empty_queue, now=december)["checkins_queued"] == 2
     keys = sorted(j["idempotency_key"] for j in checkin_jobs(empty_queue))
     assert keys.count("checkin.monthly:2026-12") == 2
+
+
+def test_tick_queues_each_persons_month(
+    empty_queue: Connection, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    """Spec 019 rule 13, example 18: November begins at each person's midnight."""
+    user_c = FixtureUser(uuid.UUID("00000000-0000-4000-8000-0000000000c9"), "c@example.com")
+    empty_queue.execute(
+        text("INSERT INTO auth.users (id, email) VALUES (:id, :email)"),
+        {"id": user_c.id, "email": user_c.email},
+    )
+    make_time_zone(empty_queue, user_a.id, "America/Los_Angeles")
+    make_time_zone(empty_queue, user_b.id, "America/New_York")
+    for user in (user_a, user_b, user_c):
+        queue_check_in(empty_queue, user, period="2026-10-01")
+        empty_queue.execute(
+            text("UPDATE jobs SET idempotency_key = 'checkin.monthly:2026-10' WHERE user_id = :u"),
+            {"u": user.id},
+        )
+
+    def november() -> set[uuid.UUID]:
+        return {
+            job["user_id"]
+            for job in checkin_jobs(empty_queue)
+            if job["idempotency_key"] == "checkin.monthly:2026-11"
+        }
+
+    # 00:30 EDT on November 1; 21:30 PDT on October 31.
+    first = dt.datetime(2026, 11, 1, 4, 30, tzinfo=dt.UTC)
+    assert scheduler.tick(bind=empty_queue, now=first)["checkins_queued"] == 2
+    assert november() == {user_b.id, user_c.id}
+    # 00:30 PDT on November 1.
+    second = dt.datetime(2026, 11, 1, 7, 30, tzinfo=dt.UTC)
+    assert scheduler.tick(bind=empty_queue, now=second)["checkins_queued"] == 1
+    assert november() == {user_a.id, user_b.id, user_c.id}
+    payloads = {job["user_id"]: job["payload"] for job in checkin_jobs(empty_queue)}
+    assert payloads[user_a.id] == {"period": "2026-11-01", "trigger": "schedule"}
 
 
 def test_tick_catches_up_later_in_the_month(empty_queue: Connection, user_a: FixtureUser) -> None:
@@ -103,7 +141,8 @@ def test_the_tick_handler_uses_the_job_clock(empty_queue: Connection, user_a: Fi
     empty_queue.execute(text("INSERT INTO jobs (kind) VALUES ('schedule.tick')"))
     Worker(
         handlers={JobKind.SCHEDULE_TICK: default_handlers()[JobKind.SCHEDULE_TICK]},
-        services=Services(clock=lambda: dt.datetime(2027, 1, 1, tzinfo=dt.UTC)),
+        # 00:00 EST on January 1 (spec 019 rule 1: no zone reads as New York).
+        services=Services(clock=lambda: dt.datetime(2027, 1, 1, 5, tzinfo=dt.UTC)),
         queue_bind=empty_queue,
         user_bind=empty_queue,
     ).run_once()
@@ -288,12 +327,19 @@ def test_a_completed_check_in_is_not_refreshed(
     assert findings(empty_queue, user_a) == []
 
 
-def test_a_bad_payload_fails_the_job(empty_queue: Connection, user_a: FixtureUser) -> None:
-    job_id = queue_check_in(empty_queue, user_a, period="2026-11-02")
+@pytest.mark.parametrize(
+    ("period", "cause"), [("2026-11-02", "first day"), ("nope", "not an ISO date")]
+)
+def test_a_bad_payload_kills_the_job_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser, period: str, cause: str
+) -> None:
+    job_id = queue_check_in(empty_queue, user_a, period=period)
     run_all(empty_queue)
     row = job_row(empty_queue, job_id)
-    assert row["status"] == "queued"
-    assert "first day" in row["last_error"]
+    # A payload no retry can fix does not back off five times (issue 331).
+    assert (row["status"], row["attempts"]) == ("dead", 1)
+    assert row["last_error"].startswith("PermanentFailure: ")
+    assert cause in row["last_error"]
 
 
 def test_a_job_after_its_month_judges_the_months_last_day(
@@ -310,13 +356,21 @@ def test_a_job_after_its_month_judges_the_months_last_day(
 
 def detect(connection: Connection, user: FixtureUser) -> None:
     with user_session_for(user.id, bind=connection) as session:
-        queue.enqueue(session, user_id=user.id, kind=JobKind.RECURRING_DETECT)
+        job_id = queue.enqueue(session, user_id=user.id, kind=JobKind.RECURRING_DETECT)
+    # Every row of a test's transaction shares run_after and created_at, so make
+    # this job the oldest due one: the worker would otherwise claim the check-in
+    # refresh an earlier detect queued, which this worker has no handler for.
+    connection.execute(
+        text("UPDATE jobs SET run_after = now() - interval '1 minute' WHERE id = :id"),
+        {"id": job_id},
+    )
     Worker(
         handlers={JobKind.RECURRING_DETECT: default_handlers()[JobKind.RECURRING_DETECT]},
         services=Services(clock=lambda: NOW),
         queue_bind=connection,
         user_bind=connection,
     ).run_once()
+    assert job_row(connection, job_id)["status"] == "succeeded"
 
 
 def test_detect_queues_a_refresh_for_an_open_check_in(

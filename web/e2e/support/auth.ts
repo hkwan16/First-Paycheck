@@ -59,6 +59,20 @@ export function scheduleUser(): E2EUser | null {
   return supabaseConfigured() && email && password ? { email, password } : null;
 }
 
+export const NO_DAY_USER =
+  "Skipped: set E2E_DAY_USER_EMAIL and E2E_DAY_USER_PASSWORD (a new, confirmed user with no data; scripts/e2e_stack.py makes one per run) to run the person's day.";
+
+/**
+ * The account persons-day.spec.ts signs in with from a browser in a zone whose
+ * date is not UTC's (spec 019, issue 232): the browser's zone becomes its
+ * profile's, so it is no other spec's user.
+ */
+export function dayUser(): E2EUser | null {
+  const email = process.env.E2E_DAY_USER_EMAIL?.trim();
+  const password = process.env.E2E_DAY_USER_PASSWORD;
+  return supabaseConfigured() && email && password ? { email, password } : null;
+}
+
 /** Wait for React to hydrate before interacting, so no event lands on dead HTML. */
 export async function waitForHydration(page: Page) {
   await page.locator('html[data-hydrated="true"]').waitFor();
@@ -74,13 +88,21 @@ export async function submitSignIn(page: Page, email: string, password: string) 
 }
 
 /**
- * Sign in through the form from /sign-in and wait for the first setup step.
- * Success is a full navigation to `/`, which the server answers with a
- * redirect once it has verified the session: on a deployed app that is a cold
- * function plus a round trip to Supabase, so it gets more than the 5 s default.
+ * A signed-in screen's URL: a setup step, the plan or a check-in. Where `/`
+ * lands depends on the person's data (issue 261): a new user's first setup
+ * step, a returning user's plan or open check-in.
+ */
+export const SIGNED_IN_SCREEN = /\/(setup|plan|check-in)(\/|$)/;
+
+/**
+ * Sign in through the form from /sign-in and wait for the person's screen.
+ * Success is a full navigation to `/`, which the server answers once it has
+ * verified the session (on a deployed app that is a cold function plus a
+ * round trip to Supabase, so it gets more than the 5 s default) and the home
+ * screen then sends them to where they are.
  */
 export async function signIn(page: Page, user: E2EUser) {
   await page.goto('/sign-in');
   await submitSignIn(page, user.email, user.password);
-  await expect(page).toHaveURL('/setup/link', { timeout: 30_000 });
+  await expect(page).toHaveURL(SIGNED_IN_SCREEN, { timeout: 30_000 });
 }

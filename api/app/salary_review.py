@@ -9,6 +9,9 @@ report ``salary_review`` and the person answers with ``PUT /profile``. The
 stub the salary was last compared with (``profiles.salary_pay_stub_id``)
 keeps an answer through the next paycheck at the same pay and through a copy
 of the same stub, because what is compared is the yearly pay each comes to.
+Yearly pay is compared and offered to the nearest dollar (issue 270): payroll
+rounds each paycheck to the cent, so $2,708.33 twice a month is $65,000, not a
+$64,999.92 to choose over a saved $65,000.00.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from calc import pay_stub as pay_stub_calc
+from calc.money import whole_dollars_cents
 from calc.pay_dates import PERIODS, frequency_named
 from calc.types import PayPeriods
 from db.enums import PayFrequency
@@ -52,15 +56,20 @@ class SalaryReview(BaseModel):
     periods_per_year: PayPeriods
     gross_cents: int
     annual_salary_cents: int = Field(
-        description="The stub's gross pay times its pay periods a year (spec 005 rule 24a)"
+        description="The stub's gross pay times its pay periods a year (spec 005 rule 24a),"
+        " to the nearest dollar"
     )
     salary_cents: int = Field(description="The salary saved in the profile")
 
 
 def _annual(stub: StubPay | None) -> int | None:
+    """The stub's yearly pay to the dollar; None without a pay frequency."""
     if stub is None or stub.pay_frequency is None:
         return None
-    return pay_stub_calc.annual_salary_cents(stub.gross_cents, frequency_named(stub.pay_frequency))
+    annual = pay_stub_calc.annual_salary_cents(
+        stub.gross_cents, frequency_named(stub.pay_frequency)
+    )
+    return None if annual is None else whole_dollars_cents(annual)
 
 
 def salary_review(
@@ -74,7 +83,7 @@ def salary_review(
     annual = _annual(newest)
     if salary_cents is None or newest is None or newest.pay_frequency is None or annual is None:
         return None
-    if annual == salary_cents or annual == _annual(compared):
+    if annual == whole_dollars_cents(salary_cents) or annual == _annual(compared):
         return None
     return SalaryReview(
         pay_stub_id=newest.id,

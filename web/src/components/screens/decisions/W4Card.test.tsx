@@ -111,7 +111,7 @@ describe('W4Card', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(seen.calc).toEqual([sampleW4().inputs]);
 
-    expect(result()).toHaveTextContent('A $0.08 refund at tax time');
+    expect(result()).toHaveTextContent('About even at tax time');
     expect(result()).toHaveTextContent('Taken out of each paycheck$213.67');
     expect(result()).toHaveTextContent('Taken out this year, 24 paychecks$5,128.08');
     expect(result()).toHaveTextContent('Your 2026 federal income tax$5,128.00');
@@ -178,7 +178,7 @@ describe('W4Card', () => {
     expect(seen.calc).toEqual([]);
 
     await user.click(within(status).getByRole('button', { name: 'Head of household' }));
-    await recalculated('Even at tax time');
+    await recalculated('About even at tax time');
     expect(seen.calc).toEqual([sampleW4Inputs({ filing_status: 'head_of_household' })]);
   });
 
@@ -208,8 +208,15 @@ describe('W4Card', () => {
     expect(result()).toHaveTextContent('Enter each amount, or 0, to see your numbers.');
     expect(saveButton()).toBeDisabled();
 
+    // Issue 238: $999,999 of credits was calculated as no tax at all.
+    type('Step 3: credits for dependents, for the year', '999999');
+    expect(field('Step 3: credits for dependents, for the year')).toHaveAccessibleDescription(
+      'Enter an amount from $0 to $100,000.00.',
+    );
+    expect(result()).toHaveTextContent('Enter each amount, or 0, to see your numbers.');
+
     type('Step 3: credits for dependents, for the year', '2,200');
-    await recalculated('Even at tax time');
+    await recalculated('About even at tax time');
     expect(seen.calc.at(-1)).toEqual(sampleW4Inputs({ dependents_credit_cents: 220_000 }));
   });
 });
@@ -269,7 +276,7 @@ describe('W4Card at the stub withholding (spec 014 rule 10a, issue 153)', () => 
     expect(unchanged()).toHaveTextContent(
       'That changes only when you give your employer a new Form W-4.',
     );
-    expect(result()).toHaveTextContent('A $0.02 refund at tax time');
+    expect(result()).toHaveTextContent('About even at tax time');
     expect(result()).toHaveTextContent('Taken out of each paycheck$423.16');
     expect(result()).toHaveTextContent('Your 2026 federal income tax$11,002.14');
   });
@@ -308,7 +315,7 @@ describe('W4Card at the stub withholding (spec 014 rule 10a, issue 153)', () => 
     const seen = requests();
     await renderReady();
     expect(seen.calc).toEqual([sampleW4Inputs({ current_withholding_per_paycheck_cents: 21_367 })]);
-    expect(unchanged()).toHaveTextContent('A $0.08 refund at tax time');
+    expect(unchanged()).toHaveTextContent('About even at tax time');
     expect(saveButton()).toHaveTextContent(/^Saved$/);
     expect(within(card()).getByText('Saved Oct 17')).toBeInTheDocument();
   });
@@ -388,7 +395,7 @@ describe('W4Card asks one question beyond the filing status (spec 014 rule 20, i
     await recalculated('A $2,400.08 refund');
     await user.click(answer('No'));
     expect(within(card()).queryByLabelText(STEP_4C)).toBeNull();
-    await recalculated('A $0.08 refund at tax time');
+    await recalculated('About even at tax time');
     expect(answer('No')).toHaveAttribute('aria-pressed', 'true');
     // Back to the first inputs, whose result is cached: nothing is asked again.
     expect(seen.calc).toEqual([
@@ -407,14 +414,14 @@ describe('W4Card suggestion', () => {
     type(STEP_4C, '100');
     await recalculated('A $2,400.08 refund');
     expect(suggestion()).toHaveTextContent(
-      'Lower Step 4(c) to $0.00 a paycheck. You would then get a $0.08 refund at tax time.',
+      'Lower Step 4(c) to $0.00 a paycheck. You would then come out about even at tax time.',
     );
 
     await user.click(within(suggestion()!).getByRole('button', { name: 'Apply suggestion' }));
     expect(field(STEP_4C)).toHaveValue('0.00');
     // The suggestion leaves with its button: focus goes to the entry it filled (issue 167).
     expect(field(STEP_4C)).toHaveFocus();
-    await recalculated('A $0.08 refund at tax time');
+    await recalculated('About even at tax time');
     expect(field(STEP_4C)).toHaveFocus();
     // Back to the first inputs, whose result is cached: nothing is asked twice.
     expect(seen.calc).toEqual([
@@ -435,12 +442,12 @@ describe('W4Card suggestion', () => {
     await recalculated('$3,449.92 due at tax time');
     expect(result()).toHaveTextContent('Refund or amount due at tax time$3,449.92 due');
     expect(suggestion()).toHaveTextContent(
-      'Enter $144.00 in Step 4(c) to have that much more taken out of each paycheck. You would then get a $6.08 refund at tax time.',
+      'Enter $144.00 in Step 4(c) to have that much more taken out of each paycheck. You would then come out about even at tax time.',
     );
 
     await user.click(within(suggestion()!).getByRole('button', { name: 'Apply suggestion' }));
     expect(field(STEP_4C)).toHaveValue('144.00');
-    await recalculated('A $6.08 refund at tax time');
+    await recalculated('About even at tax time');
     expect(seen.calc.at(-1)).toEqual(
       sampleW4Inputs({
         other_jobs_wages_cents: 2_000_000,
@@ -467,7 +474,7 @@ describe('W4Card suggestion', () => {
     expect(field(STEP_4B)).toHaveValue('17,522.00');
     expect(field(STEP_4B)).toHaveFocus();
     expect(field(EXPECTED)).toHaveValue('0.00');
-    await recalculated('A $0.08 refund at tax time');
+    await recalculated('About even at tax time');
     expect(seen.calc.at(-1)).toEqual(
       sampleW4Inputs({
         multiple_jobs: true,

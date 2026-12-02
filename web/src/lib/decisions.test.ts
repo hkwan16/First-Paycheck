@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Decision, DecisionList } from './api/types';
+import { formatDate } from './dates';
 import { sampleEmergencyFund, sampleHealthPlans } from '@/test/fixtures/planning';
 import { sampleW4, sampleW4Inputs } from '@/test/fixtures/w4';
 import {
@@ -13,8 +14,13 @@ import {
   calculatorIdOf,
   CALCULATOR_KINDS,
   currentDecision,
+  decisionProgress,
   decisionSaveState,
+  needsReview,
   percentInput,
+  savedCountText,
+  savedCountTone,
+  savedDateText,
 } from './decisions';
 import { CALCULATORS } from './features';
 
@@ -55,6 +61,7 @@ function decision(overrides: Partial<Decision> = {}): Decision {
     result,
     created_at: '2026-10-20T19:12:00Z',
     is_current: true,
+    explain_job_id: null,
     review: [],
     ...overrides,
   };
@@ -161,6 +168,77 @@ describe('currentDecision', () => {
   });
 });
 
+describe('decisionProgress (issue 257)', () => {
+  const review = [
+    {
+      kind: 'changed' as const,
+      input: 'pay_periods_per_year' as const,
+      text: 'Your pay schedule changed from 26 to 24 paychecks a year.',
+    },
+  ];
+  const item = (calculator: Decision['calculator'], overrides: Partial<Decision> = {}) => ({
+    calculator,
+    current: decision({ calculator, ...overrides }),
+    versions: [],
+  });
+
+  it('needs review only when the API lists a reason', () => {
+    expect(needsReview(decision())).toBe(false);
+    expect(needsReview(decision({ review }))).toBe(true);
+  });
+
+  it('sorts the saved calculators into settled and needing review, by their ids', () => {
+    const list: DecisionList = {
+      items: [
+        item('emergency_fund'),
+        item('k401_match'),
+        item('health_plans', { review }),
+        item('w4', { review }),
+      ],
+    };
+    expect(decisionProgress(list)).toEqual({
+      saved: ['emergency_fund', '401k_match', 'health_plan', 'w4'],
+      settled: ['emergency_fund', '401k_match'],
+      needsReview: ['health_plan', 'w4'],
+      total: CALCULATORS.length,
+    });
+    expect(decisionProgress({ items: [] })).toEqual({
+      saved: [],
+      settled: [],
+      needsReview: [],
+      total: 4,
+    });
+  });
+});
+
+describe('savedCountText and savedCountTone (spec 016 rule 3a, spec 018 rule 5)', () => {
+  it('counts the saved against the total, with how many need review', () => {
+    expect(savedCountText({ saved: 0, total: 4, needsReview: 0 })).toBe('0 of 4 saved');
+    expect(savedCountText({ saved: 4, total: 4, needsReview: 2 })).toBe(
+      '4 of 4 saved, 2 need review',
+    );
+    expect(savedCountText({ saved: 3, total: 4, needsReview: 1 })).toBe(
+      '3 of 4 saved, 1 needs review',
+    );
+  });
+
+  it('names what is counted when asked, as the plan does', () => {
+    expect(savedCountText({ saved: 4, total: 4, needsReview: 0 }, 'decisions')).toBe(
+      '4 of 4 decisions saved',
+    );
+    expect(savedCountText({ saved: 3, total: 4, needsReview: 3 }, 'decisions')).toBe(
+      '3 of 4 decisions saved, 3 need review',
+    );
+  });
+
+  it('is confirmed when whole, warning while any needs review, else neutral', () => {
+    expect(savedCountTone({ saved: 4, total: 4, needsReview: 0 })).toBe('confirmed');
+    expect(savedCountTone({ saved: 4, total: 4, needsReview: 1 })).toBe('warning');
+    expect(savedCountTone({ saved: 1, total: 4, needsReview: 0 })).toBe('neutral');
+    expect(savedCountTone({ saved: 0, total: 4, needsReview: 0 })).toBe('neutral');
+  });
+});
+
 describe('percentInput', () => {
   it('writes a whole slider value the way the API stores a percentage', () => {
     expect(percentInput(0)).toBe('0.00');
@@ -242,6 +320,44 @@ describe('asW4Inputs', () => {
     expect(asW4Inputs({ ...stored, filing_status: 'married' })).toBeNull();
     expect(asW4Inputs({ ...stored, expected_deductions_cents: undefined })).toBeNull();
     expect(asW4Inputs(inputs)).toBeNull();
+  });
+});
+
+describe('savedDateText (spec 019 rule 6, issue 328)', () => {
+  // 05:30 UTC on October 22 is 22:30 PDT on October 21: the browser's day and
+  // the person's differ, so the test pins the browser's zone to UTC.
+  const SAVED_AT = '2026-10-22T05:30:00Z';
+  const saved = () => decision({ created_at: SAVED_AT });
+
+  it("reads created_at in the person's zone, not the browser's", () => {
+    vi.stubEnv('TZ', 'UTC');
+    expect(formatDate(SAVED_AT)).toBe('Oct 22, 2026');
+    expect(savedDateText(saved(), 'America/Los_Angeles')).toBe('Oct 21, 2026');
+    expect(savedDateText(saved(), 'America/Los_Angeles', 'short')).toBe('Oct 21');
+    expect(savedDateText(saved(), 'America/New_York')).toBe('Oct 22, 2026');
+  });
+
+  it('reads saved_on as the day it names, whatever the zone', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const dated = { ...saved(), saved_on: '2026-10-21' };
+    expect(savedDateText(dated, 'Pacific/Kiritimati')).toBe('Oct 21, 2026');
+    expect(savedDateText(dated)).toBe('Oct 21, 2026');
+  });
+
+  it("reads no saved zone as the API's default, America/New_York (rule 1)", () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    expect(formatDate(SAVED_AT)).toBe('Oct 21, 2026');
+    expect(savedDateText(saved(), null)).toBe('Oct 22, 2026');
+    expect(savedDateText(saved(), undefined)).toBe('Oct 22, 2026');
+  });
+
+  it("dates the save badge by the person's day", () => {
+    vi.stubEnv('TZ', 'UTC');
+    expect(decisionSaveState(saved(), inputs, { timeZone: 'America/Los_Angeles' })).toEqual({
+      status: 'saved',
+      action: 'Saved',
+      label: 'Saved Oct 21',
+    });
   });
 });
 

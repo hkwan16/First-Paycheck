@@ -3,6 +3,8 @@
 ``POST /decisions`` is the only code that inserts a decision. It never stores
 what the client sent: it validates the inputs, reruns the calculator, refuses
 any difference from the client's result and stores the server's own values.
+In the same transaction it brings the open check-in's dates up to date with
+the events it moved or dismissed (spec 015 rule 25).
 """
 
 from __future__ import annotations
@@ -19,12 +21,13 @@ from sqlalchemy.orm import Session
 from app import decision_effects, ratelimit
 from app.auth import CurrentUser
 from app.decision_review import ReviewContext, ReviewReason, load_context, review
-from app.deps import Now, UserSession
-from app.errors import AppError, NotFound, error_responses, validation_message
+from app.deps import Day, Now, UserSession
+from app.errors import AppError, NotFound, error_responses, validation_error
 from app.types import UtcDateTime
 from calc.registry import Calculator, UnknownCalculator, calculator
-from db.enums import CalculatorKind
-from db.models import Decision
+from checkin.engine import refresh_dates
+from db.enums import CalculatorKind, JobKind
+from db.models import Decision, Job
 
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 
@@ -56,6 +59,9 @@ class DecisionSaved(BaseModel):
     created_at: UtcDateTime
     calendar_event_id: uuid.UUID | None
     goal_id: uuid.UUID | None
+    # The job writing the explanation (spec 008 rule 20a); null for a calculator
+    # that is never explained.
+    explain_job_id: uuid.UUID | None
 
 
 class DecisionVersion(BaseModel):
@@ -74,6 +80,10 @@ class DecisionOut(DecisionVersion):
     # Why this decision needs review (spec 007 rules 19a-19e); empty when nothing
     # does, and always for a version that is not current.
     review: list[ReviewReason]
+    # The job that writes its explanation (spec 008 rule 20a), so a client can
+    # follow it; null for a calculator that is never explained and for decisions
+    # saved before the job existed.
+    explain_job_id: uuid.UUID | None
 
 
 class CalculatorDecisions(BaseModel):
@@ -92,11 +102,7 @@ def _recompute(spec: Calculator, body: DecisionIn) -> tuple[BaseModel, BaseModel
     try:
         inputs = spec.input_model.model_validate(body.inputs)
     except ValidationError as exc:
-        raise AppError(
-            validation_message(exc.errors(), prefix=("inputs",)),
-            code="validation_error",
-            status_code=422,
-        ) from exc
+        raise validation_error(exc.errors(), prefix=("inputs",)) from exc
     computed = spec.run(inputs)
     try:
         sent = spec.result_model.model_validate(body.result)
@@ -154,7 +160,7 @@ def _next_version(session: Session, body: DecisionIn) -> int:
     "", status_code=status.HTTP_201_CREATED, responses=error_responses(401, 404, 409, 422, 429)
 )
 def save_decision(
-    body: DecisionIn, session: UserSession, user: CurrentUser, now: Now
+    body: DecisionIn, session: UserSession, user: CurrentUser, now: Now, day: Day
 ) -> DecisionSaved:
     """Save the result the user picked as a new decision version."""
     ratelimit.consume(session, user.id, ratelimit.DECISIONS, now=now)
@@ -185,7 +191,10 @@ def save_decision(
         if constraint in _CONFLICT_CONSTRAINTS:
             raise _conflict() from exc
         raise
-    effects = decision_effects.apply(session, decision, inputs, computed, now.date())
+    effects = decision_effects.apply(session, decision, inputs, computed, day.today)
+    # Spec 015 rule 25: the dates the save moved or dismissed reach the open
+    # check-in now, not at the next run.
+    refresh_dates(session, user.id, now=now)
     return DecisionSaved(
         decision_id=decision.id,
         calculator=decision.calculator,
@@ -194,10 +203,24 @@ def save_decision(
         created_at=decision.created_at,
         calendar_event_id=effects.calendar_event_id,
         goal_id=effects.goal_id,
+        explain_job_id=effects.explain_job_id,
     )
 
 
-def _out(decision: Decision, *, context: ReviewContext | None) -> DecisionOut:
+def _explain_jobs(session: Session, decisions: list[Decision]) -> dict[uuid.UUID, uuid.UUID]:
+    """Each decision's ``explain.write`` job (spec 008 rule 20a), by its idempotency key."""
+    keys = {decision_effects.explain_idempotency_key(d.id): d.id for d in decisions}
+    rows = session.execute(
+        select(Job.id, Job.idempotency_key).where(
+            Job.kind == JobKind.EXPLAIN_WRITE, Job.idempotency_key.in_(list(keys))
+        )
+    )
+    return {keys[key]: job_id for job_id, key in rows if key is not None}
+
+
+def _out(
+    decision: Decision, *, context: ReviewContext | None, explain_job_id: uuid.UUID | None
+) -> DecisionOut:
     """``context`` is what the steps read now, for the current version; None for one
     that is not current."""
     return DecisionOut(
@@ -211,6 +234,7 @@ def _out(decision: Decision, *, context: ReviewContext | None) -> DecisionOut:
         created_at=decision.created_at,
         is_current=context is not None,
         review=[] if context is None else review(decision.calculator, decision.inputs, context),
+        explain_job_id=explain_job_id,
     )
 
 
@@ -223,14 +247,19 @@ def list_decisions(session: UserSession) -> DecisionList:
     by_calculator: dict[CalculatorKind, list[Decision]] = {}
     for row in rows:
         by_calculator.setdefault(row.calculator, []).append(row)
+    heads = {
+        kind: next(row for row in chain if row.id in current)
+        for kind, chain in by_calculator.items()
+    }
+    explain_jobs = _explain_jobs(session, list(heads.values()))
     items = []
     for kind in sorted(by_calculator, key=_CALCULATOR_ORDER.__getitem__):
         chain = by_calculator[kind]
-        head = next(row for row in chain if row.id in current)
+        head = heads[kind]
         items.append(
             CalculatorDecisions(
                 calculator=kind,
-                current=_out(head, context=context),
+                current=_out(head, context=context, explain_job_id=explain_jobs.get(head.id)),
                 versions=[
                     DecisionVersion(
                         id=row.id,
@@ -252,4 +281,8 @@ def get_decision(decision_id: uuid.UUID, session: UserSession) -> DecisionOut:
     if decision is None:
         raise NotFound("Decision not found")
     is_current = session.scalar(select(exists().where(_current_decisions.c.id == decision.id)))
-    return _out(decision, context=load_context(session) if is_current else None)
+    return _out(
+        decision,
+        context=load_context(session) if is_current else None,
+        explain_job_id=_explain_jobs(session, [decision]).get(decision.id),
+    )

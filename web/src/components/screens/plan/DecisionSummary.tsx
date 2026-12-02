@@ -4,9 +4,8 @@ import { Badge } from '@/components/ui/Badge';
 import { KV, KVList } from '@/components/ui/KV';
 import { Notice } from '@/components/ui/Notice';
 import type { PlanDecision } from '@/lib/api/types';
-import { formatDate } from '@/lib/dates';
 import { STEP_TEXT } from '@/lib/decision-steps';
-import { calculatorIdOf, CALCULATOR_LABELS } from '@/lib/decisions';
+import { calculatorIdOf, CALCULATOR_LABELS, savedDateText } from '@/lib/decisions';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { CALCULATOR_CARDS, DecisionCard } from '../decisions/DecisionCard';
 import { saveBadgeTone } from '../decisions/decision-format';
@@ -89,7 +88,8 @@ export function DecisionSummary({ decision }: { decision: PlanDecision }) {
         review ? (
           <Badge tone={saveBadgeTone('review')}>Needs review</Badge>
         ) : (
-          <Badge>Saved {formatDate(decision.created_at)}</Badge>
+          // The person's day of the save, as the PDF prints it (spec 016 rule 11a, spec 019).
+          <Badge>Saved {savedDateText(decision)}</Badge>
         )
       }
     >

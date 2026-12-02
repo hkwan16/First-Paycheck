@@ -121,6 +121,11 @@
   --breakpoint-nav: 48.75rem;
   --breakpoint-wide: 56.25rem;
 
+  /* Chrome: the header's height, and where the nav column rests below it (the shell's padding
+     further down), which is also where it stays while the page scrolls (Shell, issue 262). */
+  --spacing-header: 51px;
+  --spacing-nav-top: calc(var(--spacing-header) + var(--spacing) * 6);
+
   /* Motion: short, ease-out, and zeroed under reduced motion (below). */
   --duration-press: 100ms;
   --duration-fast: 120ms;
@@ -251,6 +256,16 @@
   :focus-visible {
     outline: 2px solid var(--color-blue);
     outline-offset: 2px;
+  }
+
+  /*
+   * A page's title or main region, focused by script as a step change lands
+   * (lib/land-at-top.ts, issue 329): a place to read from, nothing to operate,
+   * so no ring. Only a script can focus them (tabindex -1), never a Tab.
+   */
+  h1[tabindex='-1']:focus-visible,
+  main[tabindex='-1']:focus-visible {
+    outline: none;
   }
 
   /* Reduced motion keeps feedback but drops movement: durations go to zero. */

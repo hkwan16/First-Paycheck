@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 
@@ -43,6 +43,11 @@ class SuiteResult:
     case_worth: dict[str, float] = field(default_factory=dict)
 
 
+def nothing_missing() -> str | None:
+    """The default ``Suite.missing_requirement``: the suite can run anywhere."""
+    return None
+
+
 @dataclass(frozen=True)
 class Suite:
     name: str
@@ -50,3 +55,12 @@ class Suite:
     # points of drift, whichever is larger; deterministic suites tolerate none.
     llm: bool
     run: Callable[[Budget], SuiteResult]
+    # What this machine lacks for the suite to run, as one plain sentence naming
+    # it and how to install it, or None. The runner asks before ``run`` and
+    # reports the suite unavailable instead of letting it fail inside.
+    missing_requirement: Callable[[], str | None] = nothing_missing
+    # The gateway prompts the suite's run calls, name to version (``{"categorize":
+    # "v4"}``), taken from the gateway's own constants. The baseline records them
+    # with the metrics it measured, and the runner reports a version the suite has
+    # moved past as a regression (spec 003 rule 29a). A free suite calls none.
+    prompts: Mapping[str, str] = field(default_factory=dict)

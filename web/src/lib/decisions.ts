@@ -9,9 +9,11 @@ import type {
   K401MatchResult,
   W4Input,
 } from './api/types';
-import { formatDate } from './dates';
+import { type DateStyle, formatDate } from './dates';
 import { deepEqual } from './deep-equal';
-import type { CalculatorId } from './features';
+import type { Tone } from './design/tone';
+import { CALCULATORS, type CalculatorId } from './features';
+import { formatNumber } from './money';
 
 /*
  * Saved decisions (spec 007): which calculator is which, and whether what the
@@ -19,6 +21,35 @@ import type { CalculatorId } from './features';
  * a result; results come from `POST /calc/*` and are saved as the API
  * recomputes them.
  */
+
+/** The zone the API dates by until the browser reports one (spec 019 rule 1, `api/db/person_day.py`). */
+export const DEFAULT_TIME_ZONE = 'America/New_York';
+
+/**
+ * A decision with its save: `GET /plan` dates each one in the person's day
+ * (`saved_on`); every other read carries only the instant (`created_at`).
+ */
+export interface SavedDecision {
+  created_at: string;
+  saved_on?: string;
+}
+
+/**
+ * The day a decision was saved, in words: the person's day, never the
+ * browser's (spec 019 rule 6, issue 328). `saved_on` where the API gives it,
+ * otherwise `created_at` dated in the profile's `time_zone`, which is the
+ * API's default zone until the browser has reported one (rule 1). Near
+ * midnight, or before `TimeZoneSync` has run, the browser's zone can name a
+ * day other than the one the Plan page and the PDF print for the same save.
+ */
+export function savedDateText(
+  decision: SavedDecision,
+  timeZone?: string | null,
+  style: DateStyle = 'medium',
+): string {
+  if (decision.saved_on) return formatDate(decision.saved_on, style);
+  return formatDate(decision.created_at, style, { timeZone: timeZone ?? DEFAULT_TIME_ZONE });
+}
 
 /** The feature flag id of each calculator, to its API name (`calculator_kind`). */
 export const CALCULATOR_KINDS = {
@@ -48,6 +79,74 @@ export function currentDecision(
   calculator: CalculatorKind,
 ): Decision | undefined {
   return list?.items.find((item) => item.calculator === calculator)?.current;
+}
+
+/**
+ * Whether a current decision needs review: the API lists why (`review`, spec
+ * 007 rule 19b); nothing here compares the context. The one reading of it the
+ * card's badge, the side nav's done marks and the step's saved count share
+ * (issue 257).
+ */
+export const needsReview = (decision: Decision): boolean => decision.review.length > 0;
+
+/** Which calculators `GET /decisions` lists, and which of those need review. */
+export interface DecisionProgress {
+  /** Every calculator with a saved decision. */
+  saved: CalculatorId[];
+  /** The saved ones whose decision needs no review: done, in the side nav's sense (spec 018 rule 8). */
+  settled: CalculatorId[];
+  /** The saved ones whose decision needs review. */
+  needsReview: CalculatorId[];
+  /** All the calculators, live in this build or not. */
+  total: number;
+}
+
+/**
+ * The saved, settled and needing-review calculators of `GET /decisions`, by
+ * their ids, in the API's order. Counting only: the step's "4 of 4 saved, 2
+ * need review" chip and the side nav's done marks both read this, so they
+ * cannot disagree (issue 257).
+ */
+export function decisionProgress(list: DecisionList): DecisionProgress {
+  const saved: CalculatorId[] = [];
+  const settled: CalculatorId[] = [];
+  const review: CalculatorId[] = [];
+  for (const item of list.items) {
+    const id = calculatorIdOf(item.calculator);
+    saved.push(id);
+    (needsReview(item.current) ? review : settled).push(id);
+  }
+  return { saved, settled, needsReview: review, total: CALCULATORS.length };
+}
+
+/** How many decisions are saved, of how many, and how many of those need review. */
+export interface SavedCount {
+  saved: number;
+  total: number;
+  needsReview: number;
+}
+
+/** "needs" for one decision, "need" for more: the verb of ", 2 need review". */
+export const reviewVerb = (review: number): 'needs' | 'need' => (review === 1 ? 'needs' : 'need');
+
+/**
+ * "3 of 4 saved", or "3 of 4 decisions saved" with `noun`, with ", 3 need
+ * review" or ", 1 needs review" while any does (spec 016 rule 3a, spec 018
+ * rule 5): the Plan's completeness badge and each step's chip
+ * (`SavedCountBadge`, which says the same in the same order), worded once.
+ * Counting the API's lists, not computing a figure.
+ */
+export function savedCountText({ saved, total, needsReview: review }: SavedCount, noun?: string) {
+  const what = noun ? `${noun} saved` : 'saved';
+  const text = `${formatNumber(saved)} of ${formatNumber(total)} ${what}`;
+  if (review === 0) return text;
+  return `${text}, ${formatNumber(review)} ${reviewVerb(review)} review`;
+}
+
+/** The saved count's badge: warning while any needs review, confirmed once every one is saved. */
+export function savedCountTone({ saved, total, needsReview: review }: SavedCount): Tone {
+  if (review > 0) return 'warning';
+  return saved === total ? 'confirmed' : 'neutral';
 }
 
 /**
@@ -90,7 +189,8 @@ export interface DecisionSaveState {
  * decision. `ignore` names inputs that are not what the person decided: the
  * W-4's stub withholding describes payroll today (spec 014 rule 17a), and the
  * health plan's usage is a what-if (spec 012 rule 18). They are left out on
- * both sides, present or not.
+ * both sides, present or not. `timeZone` is the profile's, which dates the
+ * "Saved" label by the person's day (`savedDateText`).
  *
  * A current version the API says needs review (spec 018 rule 5c, issue 222)
  * reads "Needs review" whatever is on screen: the person changed nothing, so
@@ -101,10 +201,10 @@ export interface DecisionSaveState {
 export function decisionSaveState(
   current: Decision | null | undefined,
   inputs: unknown,
-  { ignore = [] }: { ignore?: readonly string[] } = {},
+  { ignore = [], timeZone }: { ignore?: readonly string[]; timeZone?: string | null } = {},
 ): DecisionSaveState {
   if (!current) return { status: 'unsaved', action: 'Save', label: 'Not saved' };
-  if (current.review.length > 0) {
+  if (needsReview(current)) {
     return { status: 'review', action: 'Save again', label: 'Needs review' };
   }
   const without = (value: unknown) =>
@@ -115,7 +215,7 @@ export function decisionSaveState(
     return {
       status: 'saved',
       action: 'Saved',
-      label: `Saved ${formatDate(current.created_at, 'short')}`,
+      label: `Saved ${savedDateText(current, timeZone, 'short')}`,
     };
   }
   return { status: 'dirty', action: 'Save changes', label: 'Changes not saved' };

@@ -4,6 +4,7 @@ import { CALC_DEBOUNCE_MS } from '@/lib/api/hooks';
 import { parseMoney } from '@/lib/money';
 import {
   cappedK401,
+  RAISE_SALARY_CENTS,
   DECISION_V1_ID,
   SALARY_UNCONFIRMED,
   sampleDecision,
@@ -50,6 +51,9 @@ const result = () => within(card()).getByRole('group', { name: 'Your numbers' })
 const slider = () => within(card()).getByRole('slider', { name: /Your contribution/ });
 const saveButton = () => within(card()).getByRole('button', { name: /^Save|^Saved/ });
 const settle = () => act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+/** The API's refusal of a pay stub dated a year it has no tables for (issue 324). */
+const NO_TABLES_FOR_2027 =
+  'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.';
 
 function renderCard() {
   return renderWithProviders(<Match401kCard />, { advanceTimers: vi.advanceTimersByTime });
@@ -96,8 +100,9 @@ describe('Match401kCard with a saved decision', () => {
       ['Acme Corp adds per year', '$2,600'],
       ['Acme Corp adds at the full match', '$2,600'],
       ['Match you miss per year', '$0'],
-      ['Extra per paycheck for the full match, before tax', '$0.00'],
-      ['Extra per paycheck, after the 12% federal tax it saves', '$0.00'],
+      // Against the stub's $0.00 going in, not against the slider (spec 006 rule 8a, issue 270).
+      ['Each paycheck against your Oct 15 pay stub, before tax', '$108.33 more'],
+      ['Each paycheck against your Oct 15 pay stub, after 12% federal tax', '$95.33 more'],
     ]);
 
     expect(within(card()).getByText('Saved Oct 17')).toBeInTheDocument();
@@ -175,7 +180,8 @@ describe('Match401kCard calculating', () => {
     // Measured on the test clock, so a slow machine cannot make it pass or fail.
     expect(seen.calcAt[1]! - stoppedAt).toBeGreaterThanOrEqual(CALC_DEBOUNCE_MS);
     expect(result()).toHaveTextContent('At 3% you would leave $650 of match behind');
-    expect(within(result()).getByText('$27.08')).toBeInTheDocument();
+    // 3% against the stub's 0% going in: $65,000 x 3% / 24 (spec 006 rule 8a).
+    expect(within(result()).getByText('$81.25 more')).toBeInTheDocument();
     expect(within(card()).getByText('Changes not saved')).toBeInTheDocument();
     expect(saveButton()).toHaveTextContent('Save changes');
   });
@@ -288,7 +294,7 @@ describe('Match401kCard and the salary question (spec 018 rule 5d, issue 221)', 
       name: 'Which yearly salary should we use?',
     });
     expect(question()).toHaveTextContent(
-      'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $64,999.92 a year. The salary in your plan details is $65,000.00.',
+      'Your Oct 15, 2026 pay stub pays $2,916.67 twice a month, which comes to $70,000 a year. The salary in your plan details is $65,000.00.',
     );
     expect(within(card()).queryByRole('slider')).toBeNull();
     expect(within(card()).queryByRole('group', { name: 'Your numbers' })).toBeNull();
@@ -323,7 +329,7 @@ describe('Match401kCard and the salary question (spec 018 rule 5d, issue 221)', 
     await within(await screen.findByRole('region', { name: '401(k) match' })).findByRole('group', {
       name: 'Which yearly salary should we use?',
     });
-    const use = within(question()).getByRole('button', { name: 'Use $64,999.92' });
+    const use = within(question()).getByRole('button', { name: 'Use $70,000' });
     await user.click(use);
     await waitFor(() =>
       expect(
@@ -332,7 +338,7 @@ describe('Match401kCard and the salary question (spec 018 rule 5d, issue 221)', 
     );
     expect(saves).toEqual([
       expect.objectContaining({
-        salary_cents: SAMPLE_ANNUAL_SALARY_CENTS,
+        salary_cents: RAISE_SALARY_CENTS,
         salary_pay_stub_id: samplePayStub().id,
       }),
     ]);
@@ -655,6 +661,41 @@ describe('Match401kCard plan details', () => {
     await user.click(within(form).getByRole('button', { name: 'Cancel' }));
     expect(within(card()).getByRole('slider')).toBeInTheDocument();
   });
+
+  it('refuses a birth year too recent for someone starting a job, saving nothing (issue 238)', async () => {
+    savedDecision();
+    const before = structuredClone(db.profile);
+    const { user } = await renderReady();
+    await user.click(within(card()).getByRole('button', { name: 'Change plan details' }));
+    const form = within(card()).getByRole('form', { name: 'Your plan details' });
+    const birthYear = within(form).getByLabelText('Year you were born');
+    await user.clear(birthYear);
+    await user.type(birthYear, '2020');
+    await user.click(within(form).getByRole('button', { name: 'Save plan details' }));
+
+    // The sample clock reads 2026, so the latest birth year is 2012.
+    expect(birthYear).toHaveAccessibleDescription('Enter a year from 1900 to 2012.');
+    expect(db.profile).toEqual(before);
+  });
+
+  it('counts the latest birth year from the person’s year, not the browser’s or UTC’s (issue 232)', async () => {
+    // 21:00 Pacific on New Year's Eve: 2027 in UTC and New York, still 2026 for the
+    // person, whose today the API answers (spec 019 rule 6), so 2013 is too recent.
+    vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+    savedDecision();
+    db.profile.today = '2026-12-31';
+    const before = structuredClone(db.profile);
+    const { user } = await renderReady();
+    await user.click(within(card()).getByRole('button', { name: 'Change plan details' }));
+    const form = within(card()).getByRole('form', { name: 'Your plan details' });
+    const birthYear = within(form).getByLabelText('Year you were born');
+    await user.clear(birthYear);
+    await user.type(birthYear, '2013');
+    await user.click(within(form).getByRole('button', { name: 'Save plan details' }));
+
+    expect(birthYear).toHaveAccessibleDescription('Enter a year from 1900 to 2012.');
+    expect(db.profile).toEqual(before);
+  });
 });
 
 describe('Match401kCard focus (issue 167)', () => {
@@ -746,24 +787,18 @@ describe('Match401kCard before it can calculate', () => {
   });
 
   it("shows the calculator's refusal as a sentence", async () => {
+    // Issue 324: the API's sentence for a pay stub dated a year it has no tables for.
     savedDecision();
     server.use(
       http.post(apiUrl('/calc/401k-match'), () =>
         HttpResponse.json(
-          {
-            error: {
-              code: 'validation_error',
-              message: 'We do not have the federal tax figures for 2026 yet',
-            },
-          },
+          { error: { code: 'validation_error', message: NO_TABLES_FOR_2027 } },
           { status: 422 },
         ),
       ),
     );
     renderCard();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We do not have the federal tax figures for 2026 yet',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_TABLES_FOR_2027);
     expect(result()).not.toHaveTextContent('You capture');
     drag(6);
     await settle();

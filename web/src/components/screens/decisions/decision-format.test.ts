@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ResultMismatch } from '@/lib/api/hooks';
 import { parseMoney } from '@/lib/money';
 import { cappedK401, sampleDecision, sampleK401 } from '@/test/fixtures/decisions';
@@ -15,30 +15,51 @@ import {
   saveErrorText,
   tiersText,
 } from './decision-format';
+import { MAX_PERIOD_CENTS } from '@/lib/entry-limits';
 
 const apiError = (code: string, message = 'The API said no') => ({ error: { code, message } });
 
 describe('readAmount and amountText', () => {
   const example = '300.00';
+  const max = MAX_PERIOD_CENTS;
 
   it('reads an amount as cents, the way it is typed', () => {
-    expect(readAmount('$1,823.25', { example })).toEqual({ cents: 182_325, error: null });
-    expect(readAmount(' 300 ', { example })).toEqual({ cents: 30_000, error: null });
-    expect(readAmount('0', { example })).toEqual({ cents: 0, error: null });
+    expect(readAmount('$1,823.25', { example, max })).toEqual({ cents: 182_325, error: null });
+    expect(readAmount(' 300 ', { example, max })).toEqual({ cents: 30_000, error: null });
+    expect(readAmount('0', { example, max })).toEqual({ cents: 0, error: null });
+    expect(readAmount('1,000,000.00', { example, max })).toEqual({ cents: max, error: null });
   });
 
-  it('is nothing yet when empty, and says what to fix otherwise', () => {
-    expect(readAmount('  ', { example })).toEqual({ cents: null, error: null });
-    for (const text of ['lots', '-5', '1.234']) {
-      expect(readAmount(text, { example })).toEqual({
+  it('is nothing yet when empty', () => {
+    expect(readAmount('  ', { example, max })).toEqual({ cents: null, error: null });
+  });
+
+  // Spec 018 rule 5e and its table: the message names the actual problem (issue 238).
+  it.each([
+    ['lots', 'Enter an amount, like 300.00.'],
+    ['12.', 'Enter an amount, like 300.00.'],
+    ['1,23', 'Enter an amount, like 300.00.'],
+    ['1.234', 'Enter at most two digits after the decimal point, like 300.00.'],
+    ['1,234.567', 'Enter at most two digits after the decimal point, like 300.00.'],
+    ['-5', 'Enter an amount from $0 to $1,000,000.00.'],
+    ['1,000,000.01', 'Enter an amount from $0 to $1,000,000.00.'],
+    ['99999999999999', 'Enter an amount from $0 to $1,000,000.00.'],
+    ['999999999999999999999', 'Enter an amount from $0 to $1,000,000.00.'],
+  ])('says what is wrong with %j', (text, error) => {
+    expect(readAmount(text, { example, max })).toEqual({ cents: null, error });
+  });
+
+  it('names a range above $0 for an amount the calculator needs above zero', () => {
+    const essentials = { example: '1,823.25', max, positive: true };
+    for (const text of ['0', '0.00', '-1', '99999999999999']) {
+      expect(readAmount(text, essentials)).toEqual({
         cents: null,
-        error: 'Enter an amount, like 300.00.',
+        error: 'Enter an amount above $0 and up to $1,000,000.00.',
       });
     }
-    expect(readAmount('0', { example: '1,823.25', positive: true })).toEqual({
-      cents: null,
-      error: 'Enter an amount above $0, like 1,823.25.',
-    });
+    expect(readAmount('1,234.567', essentials).error).toBe(
+      'Enter at most two digits after the decimal point, like 1,823.25.',
+    );
   });
 
   it('writes cents back the way a person types them', () => {
@@ -71,9 +92,14 @@ describe('saveErrorText', () => {
     );
     expect(
       saveErrorText(
-        apiError('validation_error', 'We do not have the federal tax figures for 2027 yet'),
+        apiError(
+          'validation_error',
+          'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+        ),
       ),
-    ).toBe('We do not have the federal tax figures for 2027 yet');
+    ).toBe(
+      'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+    );
     // A field path is for developers (spec 008 rule 22a): the card's own sentence instead.
     expect(saveErrorText(apiError('validation_error', 'inputs.tax_year: Field required'))).toBe(
       'Could not save this decision. Try again.',
@@ -103,7 +129,7 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
   const question = {
     kind: 'salary_unconfirmed' as const,
     input: 'salary_cents' as const,
-    text: 'Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
+    text: 'Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
   };
 
   it("says when the decision was saved and lists the API's words for what changed", () => {
@@ -115,6 +141,15 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
       since: 'Since you saved this on Oct 21, 2026:',
       changes: [schedule.text],
     });
+  });
+
+  it("dates the save by the person's day, not the browser's (spec 019 rule 6, issue 328)", () => {
+    // 05:30 UTC on October 22 is 22:30 PDT on October 21.
+    vi.stubEnv('TZ', 'UTC');
+    const decision = sampleDecision({ created_at: '2026-10-22T05:30:00Z', review: [schedule] });
+    expect(reviewChanges(decision, 'America/Los_Angeles')?.since).toBe(
+      'Since you saved this on Oct 21, 2026:',
+    );
   });
 
   it('is null when nothing changed: an open salary question is asked on its own', () => {
@@ -132,12 +167,14 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
         frequency: 'semimonthly',
         periods_per_year: 24,
         gross_cents: 270_833,
-        annual_salary_cents: 6_499_992,
+        // The API's figure to the dollar (spec 005 rule 24c, issue 270): $2,708.33 x 24 is
+        // $64,999.92, offered as $65,000, with no cents to claim.
+        annual_salary_cents: 6_500_000,
         salary_cents: 9_500_010,
       }),
     ).toEqual({
-      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $64,999.92 a year. The salary in your plan details is $95,000.10.',
-      use: 'Use $64,999.92',
+      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $65,000 a year. The salary in your plan details is $95,000.10.',
+      use: 'Use $65,000',
       keep: 'Keep $95,000.10',
     });
   });
@@ -153,7 +190,7 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
       salary_cents: 6_500_000,
     };
     expect(salaryQuestionText(question).lead).toBe(
-      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000.10 a year. The salary in your plan details is $65,000.00.',
+      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000 a year. The salary in your plan details is $65,000.00.',
     );
   });
 });

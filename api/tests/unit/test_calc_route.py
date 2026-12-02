@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from calc.data import covered_years_message
 from tests.support.tokens import make_token
 from tests.unit.calc.test_health_plans_examples import A, B, payload
 
@@ -55,6 +56,9 @@ def test_example_1_over_http(client: TestClient) -> None:
             "k401.deferral_limit",
             "k401.federal_brackets",
         ],
+        # Spec 006 rule 8a: no stub rate was sent.
+        "per_paycheck_change_from_stub_cents": None,
+        "per_paycheck_after_tax_change_from_stub_cents": None,
     }
 
 
@@ -141,8 +145,70 @@ def test_health_plans_refuses_employer_hsa_on_a_ppo(client: TestClient) -> None:
     assert response.status_code == 422
     # The validator's sentence, as the health plan step shows it (spec 008 rule 22a).
     assert response.json()["error"]["message"] == (
-        "Only a high-deductible plan can have an employer HSA contribution"
+        "Gold PPO: only a high-deductible plan can have an employer HSA contribution."
     )
+
+
+def test_health_plans_names_the_plan_and_field_a_refusal_is_about(client: TestClient) -> None:
+    """Issue 228: the plan table shows each refusal beside its field (spec 012 rule 18b)."""
+    low = {**B, "deductible_cents": 205_000, "oop_max_cents": 10_000}
+    rich = {**A, "employer_hsa_cents": 9_999_900}
+    response = client.post("/calc/health-plans", json=payload([rich, low], 6_500_000, 0))
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["details"]["errors"] == [
+        {
+            "path": ["plans", 1, "oop_max_cents"],
+            "message": (
+                "Gold PPO: enter an out-of-pocket maximum of at least the deductible, $2,050.00."
+            ),
+        }
+    ]
+    # The year's HSA limit is checked once every plan reads.
+    fixed = {**low, "oop_max_cents": 300_000}
+    response = client.post("/calc/health-plans", json=payload([rich, fixed], 6_500_000, 0))
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["details"]["errors"] == [
+        {
+            "path": ["plans", 0, "employer_hsa_cents"],
+            "message": (
+                "Bronze HSA: enter an employer HSA contribution up to $4,400.00,"
+                " the 2026 HSA limit for one person."
+            ),
+        }
+    ]
+
+
+W4_BASE: dict[str, Any] = {
+    "salary_cents": 5_000_000,
+    "pay_periods_per_year": 26,
+    "filing_status": "single",
+    "tax_year": 2026,
+}
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "field"),
+    [
+        # Each of these answered 500 before issue 238: the result overflowed its Cents.
+        (
+            "/calc/emergency-fund",
+            {**EMERGENCY_FUND, "target_months": 12},
+            "monthly_essentials_cents",
+        ),
+        ("/calc/w4", W4_BASE, "other_income_cents"),
+        ("/calc/w4", W4_BASE, "extra_withholding_cents"),
+        ("/calc/w4", W4_BASE, "other_jobs_wages_cents"),
+    ],
+)
+def test_an_amount_beyond_its_entry_limit_is_422_not_500(
+    client: TestClient, path: str, body: dict[str, Any], field: str
+) -> None:
+    response = client.post(path, json={**body, field: 100_000_000_000})
+    assert response.status_code == 422, response.text
+    (problem,) = response.json()["error"]["details"]["errors"]
+    assert problem["path"] == [field]
 
 
 W4_EXAMPLE_5: dict[str, Any] = {
@@ -178,10 +244,14 @@ def test_w4_over_http(client: TestClient) -> None:
         "projected_refund_cents": -236_008,
         "current_annual_withholding_cents": 382_200,
         "current_refund_cents": -235_800,
+        # Spec 014 rule 10b: 592 is inside the 1,300 band at 26 paychecks.
+        "projected_standing": "due",
+        "current_standing": "due",
         "suggestion": "increase_extra_withholding",
         "suggested_extra_withholding_cents": 9_100,
         "suggested_deductions_cents": 0,
         "suggested_refund_cents": 592,
+        "suggested_standing": "about_even",
         "citation_keys": [
             "w4.percentage_method",
             "w4.form_adjustments",
@@ -209,3 +279,25 @@ def test_w4_invalid_input_is_422(client: TestClient, change: dict[str, Any], fra
 def test_w4_requires_a_signed_in_user() -> None:
     response = TestClient(create_app()).post("/calc/w4", json=W4_EXAMPLE_5)
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/calc/401k-match", EXAMPLE_1),
+        ("/calc/health-plans", payload([A, B], 6_500_000, 0)),
+        ("/calc/w4", W4_EXAMPLE_5),
+    ],
+)
+def test_a_year_without_tables_names_the_covered_years(
+    client: TestClient, path: str, body: dict[str, Any]
+) -> None:
+    """Issue 324: a 2027 stub gets the sentence the card shows, not a bare 422."""
+    response = client.post(path, json={**body, "tax_year": 2027})
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["message"] == covered_years_message(2027)
+    assert error["details"]["errors"] == [
+        {"path": ["tax_year"], "message": covered_years_message(2027)}
+    ]

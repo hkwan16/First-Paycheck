@@ -12,7 +12,8 @@
       "contribution_pct": "0.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -32,7 +33,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
     }
   },
   {
@@ -48,7 +51,8 @@
       "contribution_pct": "1.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -68,7 +72,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 2708,
+      "per_paycheck_after_tax_change_from_stub_cents": 2383
     }
   },
   {
@@ -84,7 +90,8 @@
       "contribution_pct": "2.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -104,7 +111,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 5417,
+      "per_paycheck_after_tax_change_from_stub_cents": 4767
     }
   },
   {
@@ -120,7 +129,8 @@
       "contribution_pct": "3.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -140,7 +150,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 8125,
+      "per_paycheck_after_tax_change_from_stub_cents": 7150
     }
   },
   {
@@ -156,7 +168,8 @@
       "contribution_pct": "4.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -176,7 +189,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 10833,
+      "per_paycheck_after_tax_change_from_stub_cents": 9533
     }
   },
   {
@@ -192,7 +207,8 @@
       "contribution_pct": "5.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -212,7 +228,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 13542,
+      "per_paycheck_after_tax_change_from_stub_cents": 11917
     }
   },
   {
@@ -228,7 +246,8 @@
       "contribution_pct": "6.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -248,7 +267,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 16250,
+      "per_paycheck_after_tax_change_from_stub_cents": 14300
     }
   },
   {
@@ -264,7 +285,8 @@
       "contribution_pct": "7.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -284,7 +306,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 18958,
+      "per_paycheck_after_tax_change_from_stub_cents": 16683
     }
   },
   {
@@ -300,7 +324,8 @@
       "contribution_pct": "8.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -320,7 +345,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 21667,
+      "per_paycheck_after_tax_change_from_stub_cents": 19067
     }
   },
   {
@@ -336,7 +363,8 @@
       "contribution_pct": "9.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -356,7 +384,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 24375,
+      "per_paycheck_after_tax_change_from_stub_cents": 21450
     }
   },
   {
@@ -372,7 +402,8 @@
       "contribution_pct": "10.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -392,7 +423,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 27083,
+      "per_paycheck_after_tax_change_from_stub_cents": 23833
     }
   },
   {
@@ -408,7 +441,8 @@
       "contribution_pct": "11.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -428,7 +462,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 29792,
+      "per_paycheck_after_tax_change_from_stub_cents": 26217
     }
   },
   {
@@ -444,7 +480,8 @@
       "contribution_pct": "12.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -464,7 +501,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 32500,
+      "per_paycheck_after_tax_change_from_stub_cents": 28600
     }
   },
   {
@@ -480,7 +519,8 @@
       "contribution_pct": "13.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -500,7 +540,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 35208,
+      "per_paycheck_after_tax_change_from_stub_cents": 30983
     }
   },
   {
@@ -516,7 +558,8 @@
       "contribution_pct": "14.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -536,7 +579,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 37917,
+      "per_paycheck_after_tax_change_from_stub_cents": 33367
     }
   },
   {
@@ -552,7 +597,8 @@
       "contribution_pct": "15.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -572,7 +618,633 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 40625,
+      "per_paycheck_after_tax_change_from_stub_cents": 35750
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "0.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 0,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 260000,
+      "employee_annual_cents_current": 0,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 10833,
+      "per_paycheck_after_tax_cost_cents": 9533,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "1.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 65000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 195000,
+      "employee_annual_cents_current": 65000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 8125,
+      "per_paycheck_after_tax_cost_cents": 7150,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "2.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 130000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 130000,
+      "employee_annual_cents_current": 130000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 5417,
+      "per_paycheck_after_tax_cost_cents": 4767,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "3.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 195000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 65000,
+      "employee_annual_cents_current": 195000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 2708,
+      "per_paycheck_after_tax_cost_cents": 2383,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "4.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 260000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "5.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 325000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "6.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 390000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "7.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 455000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "8.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 520000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "9.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 585000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "10.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 650000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "11.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 715000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "12.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 780000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "13.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 845000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "14.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 910000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "15.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 260000,
+      "employer_match_cents_full": 260000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 975000,
+      "employee_annual_cents_full": 260000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
     }
   },
   {
@@ -592,7 +1264,8 @@
       "contribution_pct": "6.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -613,7 +1286,53 @@
         "k401.deferral_limit",
         "k401.federal_brackets",
         "k401.compensation_limit"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 94231,
+      "per_paycheck_after_tax_change_from_stub_cents": 61250
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 50000000,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "6.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 1440000,
+      "employer_match_cents_full": 1440000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 2450000,
+      "employee_annual_cents_full": 2450000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "35.00",
+      "deferral_limit_cents": 2450000,
+      "capped": true,
+      "compensation_capped": true,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets",
+        "k401.compensation_limit"
+      ],
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
     }
   },
   {
@@ -629,7 +1348,8 @@
       "contribution_pct": "0.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 30
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
     },
     "result": {
       "full_match_pct": "4.00",
@@ -649,7 +1369,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
     }
   },
   {
@@ -669,7 +1391,8 @@
       "contribution_pct": "0.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -689,7 +1412,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": -10962,
+      "per_paycheck_after_tax_change_from_stub_cents": -8550
     }
   },
   {
@@ -709,7 +1434,8 @@
       "contribution_pct": "1.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -729,7 +1455,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": -7308,
+      "per_paycheck_after_tax_change_from_stub_cents": -5700
     }
   },
   {
@@ -749,7 +1477,8 @@
       "contribution_pct": "2.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -769,7 +1498,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": -3654,
+      "per_paycheck_after_tax_change_from_stub_cents": -2850
     }
   },
   {
@@ -789,7 +1520,8 @@
       "contribution_pct": "3.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -809,7 +1541,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
     }
   },
   {
@@ -829,7 +1563,8 @@
       "contribution_pct": "4.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -849,7 +1584,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 3654,
+      "per_paycheck_after_tax_change_from_stub_cents": 2850
     }
   },
   {
@@ -869,7 +1606,8 @@
       "contribution_pct": "5.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -889,7 +1627,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 7308,
+      "per_paycheck_after_tax_change_from_stub_cents": 5700
     }
   },
   {
@@ -909,7 +1649,8 @@
       "contribution_pct": "6.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -929,7 +1670,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 10962,
+      "per_paycheck_after_tax_change_from_stub_cents": 8550
     }
   },
   {
@@ -949,7 +1692,8 @@
       "contribution_pct": "7.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -969,7 +1713,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 14615,
+      "per_paycheck_after_tax_change_from_stub_cents": 11400
     }
   },
   {
@@ -989,7 +1735,8 @@
       "contribution_pct": "8.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1009,7 +1756,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 18269,
+      "per_paycheck_after_tax_change_from_stub_cents": 14250
     }
   },
   {
@@ -1029,7 +1778,8 @@
       "contribution_pct": "9.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1049,7 +1799,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 21923,
+      "per_paycheck_after_tax_change_from_stub_cents": 17100
     }
   },
   {
@@ -1069,7 +1821,8 @@
       "contribution_pct": "10.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1089,7 +1842,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 25577,
+      "per_paycheck_after_tax_change_from_stub_cents": 19950
     }
   },
   {
@@ -1109,7 +1864,8 @@
       "contribution_pct": "11.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1129,7 +1885,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 29231,
+      "per_paycheck_after_tax_change_from_stub_cents": 22800
     }
   },
   {
@@ -1149,7 +1907,8 @@
       "contribution_pct": "12.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1169,7 +1928,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 32885,
+      "per_paycheck_after_tax_change_from_stub_cents": 25650
     }
   },
   {
@@ -1189,7 +1950,8 @@
       "contribution_pct": "13.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1209,7 +1971,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 36539,
+      "per_paycheck_after_tax_change_from_stub_cents": 28500
     }
   },
   {
@@ -1229,7 +1993,8 @@
       "contribution_pct": "14.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1249,7 +2014,9 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 40192,
+      "per_paycheck_after_tax_change_from_stub_cents": 31350
     }
   },
   {
@@ -1269,7 +2036,8 @@
       "contribution_pct": "15.00",
       "tax_year": 2026,
       "filing_status": "single",
-      "age": 24
+      "age": 24,
+      "pay_stub_contribution_pct": "3.00"
     },
     "result": {
       "full_match_pct": "5.00",
@@ -1289,7 +2057,1321 @@
         "k401.pretax_deferral",
         "k401.deferral_limit",
         "k401.federal_brackets"
-      ]
+      ],
+      "per_paycheck_change_from_stub_cents": 43846,
+      "per_paycheck_after_tax_change_from_stub_cents": 34200
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "0.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 0,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 380000,
+      "employee_annual_cents_current": 0,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 18269,
+      "per_paycheck_after_tax_cost_cents": 14250,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "1.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 95000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 285000,
+      "employee_annual_cents_current": 95000,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 14615,
+      "per_paycheck_after_tax_cost_cents": 11400,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 3654,
+      "per_paycheck_after_tax_change_from_stub_cents": 2850
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "2.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 190000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 190000,
+      "employee_annual_cents_current": 190000,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 10962,
+      "per_paycheck_after_tax_cost_cents": 8550,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 7308,
+      "per_paycheck_after_tax_change_from_stub_cents": 5700
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "3.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 285000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 95000,
+      "employee_annual_cents_current": 285000,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 7308,
+      "per_paycheck_after_tax_cost_cents": 5700,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 10962,
+      "per_paycheck_after_tax_change_from_stub_cents": 8550
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "4.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 332500,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 47500,
+      "employee_annual_cents_current": 380000,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 3654,
+      "per_paycheck_after_tax_cost_cents": 2850,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 14615,
+      "per_paycheck_after_tax_change_from_stub_cents": 11400
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "5.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 475001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 18269,
+      "per_paycheck_after_tax_change_from_stub_cents": 14250
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "6.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 570001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 21923,
+      "per_paycheck_after_tax_change_from_stub_cents": 17100
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "7.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 665001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 25577,
+      "per_paycheck_after_tax_change_from_stub_cents": 19950
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "8.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 760001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 29231,
+      "per_paycheck_after_tax_change_from_stub_cents": 22800
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "9.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 855001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 32885,
+      "per_paycheck_after_tax_change_from_stub_cents": 25650
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "10.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 950001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 36539,
+      "per_paycheck_after_tax_change_from_stub_cents": 28500
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "11.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1045001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 40192,
+      "per_paycheck_after_tax_change_from_stub_cents": 31350
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "12.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1140001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 43846,
+      "per_paycheck_after_tax_change_from_stub_cents": 34200
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "13.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1235001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 47500,
+      "per_paycheck_after_tax_change_from_stub_cents": 37050
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "14.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1330001,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 51154,
+      "per_paycheck_after_tax_change_from_stub_cents": 39900
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 9500010,
+      "pay_periods_per_year": 26,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "3.00",
+          "employer_pct": "100.00"
+        },
+        {
+          "employee_pct_upto": "5.00",
+          "employer_pct": "50.00"
+        }
+      ],
+      "contribution_pct": "15.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 24,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "5.00",
+      "employer_match_cents_current": 380000,
+      "employer_match_cents_full": 380000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1425002,
+      "employee_annual_cents_full": 475001,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 54808,
+      "per_paycheck_after_tax_change_from_stub_cents": 42750
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "0.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 0,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 280000,
+      "employee_annual_cents_current": 0,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 11667,
+      "per_paycheck_after_tax_cost_cents": 9100,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "1.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 70000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 210000,
+      "employee_annual_cents_current": 70000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 8750,
+      "per_paycheck_after_tax_cost_cents": 6825,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 2917,
+      "per_paycheck_after_tax_change_from_stub_cents": 2275
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "2.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 140000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 140000,
+      "employee_annual_cents_current": 140000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 5833,
+      "per_paycheck_after_tax_cost_cents": 4550,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 5833,
+      "per_paycheck_after_tax_change_from_stub_cents": 4550
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "3.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 210000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 70000,
+      "employee_annual_cents_current": 210000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 2917,
+      "per_paycheck_after_tax_cost_cents": 2275,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 8750,
+      "per_paycheck_after_tax_change_from_stub_cents": 6825
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "4.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 280000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "22.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 11667,
+      "per_paycheck_after_tax_change_from_stub_cents": 9100
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "5.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 350000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 14583,
+      "per_paycheck_after_tax_change_from_stub_cents": 12833
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "6.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 420000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 17500,
+      "per_paycheck_after_tax_change_from_stub_cents": 15400
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "7.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 490000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 20417,
+      "per_paycheck_after_tax_change_from_stub_cents": 17967
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "8.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 560000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 23333,
+      "per_paycheck_after_tax_change_from_stub_cents": 20533
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "9.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 630000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 26250,
+      "per_paycheck_after_tax_change_from_stub_cents": 23100
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "10.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 700000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 29167,
+      "per_paycheck_after_tax_change_from_stub_cents": 25667
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "11.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 770000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 32083,
+      "per_paycheck_after_tax_change_from_stub_cents": 28233
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "12.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 840000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 35000,
+      "per_paycheck_after_tax_change_from_stub_cents": 30800
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "13.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 910000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 37917,
+      "per_paycheck_after_tax_change_from_stub_cents": 33367
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "14.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 980000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 40833,
+      "per_paycheck_after_tax_change_from_stub_cents": 35933
+    }
+  },
+  {
+    "inputs": {
+      "salary_cents": 7000000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4.00",
+          "employer_pct": "100.00"
+        }
+      ],
+      "contribution_pct": "15.00",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0.00"
+    },
+    "result": {
+      "full_match_pct": "4.00",
+      "employer_match_cents_current": 280000,
+      "employer_match_cents_full": 280000,
+      "missed_cents": 0,
+      "employee_annual_cents_current": 1050000,
+      "employee_annual_cents_full": 280000,
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "deferral_limit_cents": 2450000,
+      "capped": false,
+      "compensation_capped": false,
+      "citation_keys": [
+        "k401.employer_match",
+        "k401.pretax_deferral",
+        "k401.deferral_limit",
+        "k401.federal_brackets"
+      ],
+      "per_paycheck_change_from_stub_cents": 43750,
+      "per_paycheck_after_tax_change_from_stub_cents": 38500
     }
   }
 ]

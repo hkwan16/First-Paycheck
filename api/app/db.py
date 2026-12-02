@@ -35,12 +35,16 @@ def make_engine(url: str, *, pool_size: int = POOL_SIZE, max_overflow: int = 5) 
 
     ``prepare_threshold=None`` turns off server-side prepared statements, which
     a transaction-mode pooler cannot route back to the right backend.
+    ``hide_parameters=True`` keeps bound values (a merchant, a pay stub's
+    amounts) out of every database error's text, so a traceback that reaches a
+    log or Sentry names the statement at most (spec 001 rule 28).
     """
     return create_engine(
         url,
         pool_size=pool_size,
         max_overflow=max_overflow,
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args={"prepare_threshold": None},
     )
 

@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from calc.data import available_years
 from calc.health_plans import (
     HDHP_CITATION_KEYS,
     SCAN_STEP_CENTS,
@@ -20,6 +21,7 @@ from calc.health_plans import (
     HealthPlansResult,
     health_plans,
 )
+from calc.types import STORED
 
 A = {
     "name": "Bronze HSA",
@@ -215,8 +217,13 @@ def test_tiny_coinsurance_stops_the_scan_at_a_million_dollars() -> None:
 
 
 def test_employer_hsa_above_the_limit_leaves_no_room() -> None:
+    """Edge case: refused at entry since issue 228 (rule 12a); a decision stored
+    before then, computed again, leaves the employee no room."""
     plan = {**A, "employer_hsa_cents": 500_000}
-    result = run([plan], 6_500_000, 100_000)
+    with pytest.raises(ValidationError):
+        run([plan], 6_500_000, 100_000)
+    stored = HealthPlansInput.model_validate(payload([plan], 6_500_000, 100_000), context=STORED)
+    result = health_plans(stored)
     assert hsa(result, 0) == (True, 0, True, 0)
     assert result.plans[0].employer_hsa_cents == 500_000
 
@@ -242,16 +249,25 @@ def test_invalid_inputs_are_refused(change: dict[str, Any]) -> None:
         HealthPlansInput.model_validate({**payload([A, B], 6_500_000, 0), **change})
 
 
+def test_tax_year_without_constants_names_the_covered_years() -> None:
+    """Issue 324: the refusal names the year and the years the calculators cover."""
+    with pytest.raises(ValidationError, match="2027") as caught:
+        HealthPlansInput.model_validate({**payload([A, B], 6_500_000, 0), "tax_year": 2027})
+    message = str(caught.value)
+    assert "This calculator has the federal tax figures for" in message
+    assert all(str(year) in message for year in available_years())
+
+
 @pytest.mark.parametrize(
     ("change", "sentence"),
     [
         (
             {"plans": [{**B, "deductible_cents": 400_000}]},
-            "A plan's deductible must not be more than its out-of-pocket maximum",
+            "Gold PPO: enter an out-of-pocket maximum of at least the deductible, $4,000.00.",
         ),
         (
             {"plans": [{**B, "employer_hsa_cents": 100}]},
-            "Only a high-deductible plan can have an employer HSA contribution",
+            "Gold PPO: only a high-deductible plan can have an employer HSA contribution.",
         ),
         (
             {"usage_low_cents": 300_000},

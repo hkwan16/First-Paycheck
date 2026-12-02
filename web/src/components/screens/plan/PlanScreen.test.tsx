@@ -22,6 +22,7 @@ import {
 } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { W4_DECISION_ID } from '@/test/fixtures/w4';
+import { queryKeys } from '@/lib/api/keys';
 import { apiUrl, scriptJob } from '@/test/msw/handlers';
 import { planDb } from '@/test/msw/plan-handlers';
 import { server } from '@/test/msw/server';
@@ -81,7 +82,8 @@ describe('PlanScreen with every decision saved', () => {
     const fund = region('Emergency fund');
     expect(figure(fund, 'Target')).toHaveTextContent('$5,469.75');
     expect(figure(fund, 'Monthly contribution')).toHaveTextContent('$300.00');
-    expect(figure(fund, 'Saved so far')).toHaveTextContent('39.12%');
+    // Issue 239: the balance the fund was worked out from, not the goal's "Saved so far".
+    expect(figure(fund, 'Already saved when you decided')).toHaveTextContent('$2,140.00');
     const k401 = region('401(k) match');
     expect(figure(k401, 'Your contribution')).toHaveTextContent('4%');
     expect(figure(k401, 'Employer match a year')).toHaveTextContent('$2,600.00');
@@ -97,6 +99,20 @@ describe('PlanScreen with every decision saved', () => {
     );
     // Issue 209: the sign picks the words; no "negative is owed".
     expect(figure(w4, 'At tax time with your new W-4')).toHaveTextContent('$0.08 refund');
+  });
+
+  it('dates a save on the day the API answers, the person’s, not the browser’s (issue 232)', async () => {
+    // 05:30 on October 22 in Tokyo is still October 21 in UTC and in the Americas:
+    // the PDF prints saved_on, so the page must too (spec 016 rule 11a, spec 019 rule 3).
+    const plan = samplePlan();
+    plan.decisions[1] = {
+      ...plan.decisions[1]!,
+      created_at: '2026-10-21T20:30:00Z',
+      saved_on: '2026-10-22',
+    };
+    planDb.plan = plan;
+    await open();
+    expect(within(region('401(k) match')).getByText('Saved Oct 22, 2026')).toBeInTheDocument();
   });
 
   it('says a health plan that comes out ahead is that much ahead, with no minus sign', async () => {
@@ -174,7 +190,7 @@ describe('PlanScreen with every decision saved', () => {
     expect(goal).toHaveTextContent('By Sep 30, 2027');
     expect(
       within(goal).getByRole('progressbar', { name: 'Emergency fund progress' }),
-    ).toHaveAttribute('aria-valuetext', '39.12% of the target');
+    ).toHaveAttribute('aria-valuetext', '39% of the target');
   });
 
   it('gives a paused goal no date (issue 166)', async () => {
@@ -246,7 +262,7 @@ describe('PlanScreen with decisions that need review (spec 016 rule 3a, issue 22
   const question = {
     kind: 'salary_unconfirmed' as const,
     input: 'salary_cents' as const,
-    text: 'Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
+    text: 'Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
   };
 
   function reviewPlan() {
@@ -337,6 +353,44 @@ describe('PlanScreen when the plan cannot be read', () => {
     );
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+});
+
+describe('PlanScreen when the plan cannot be read again (issue 325)', () => {
+  it('keeps the plan on screen, says it could not refresh, and Try again reads it again', async () => {
+    let refused = false;
+    server.use(
+      http.get(apiUrl('/plan'), () =>
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    const seen = requests();
+    const { user, queryClient } = await open();
+
+    // A save or a time zone change reads the plan again while the page is open.
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.plan() }));
+    const notice = await screen.findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent(
+      'Could not refresh. Showing what loaded before. Something went wrong.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
+    expect(region('401(k) match')).toBeInTheDocument();
+    expect(region('Next 90 days')).toBeInTheDocument();
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(seen.filter((r) => r === 'GET /plan')).toHaveLength(3);
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
   });
 });
 

@@ -3,8 +3,10 @@ import {
   ApiError,
   apiErrorCode,
   apiErrorMessage,
+  fieldProblems,
   formatWait,
   isApiErrorBody,
+  isUnanswered,
   parseRetryAfter,
   rateLimitMessage,
 } from './errors';
@@ -159,5 +161,56 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter(null, now)).toBeNull();
     expect(parseRetryAfter('soon', now)).toBeNull();
     expect(parseRetryAfter('-5', now)).toBeNull();
+  });
+});
+
+describe('fieldProblems (spec 007 rule 2a)', () => {
+  const body = (details: unknown, code = 'validation_error') => ({
+    error: { code, message: 'refused', details },
+  });
+
+  it("lists a validation error's problems with their place in the body", () => {
+    const errors = [
+      { path: ['plans', 1, 'oop_max_cents'], message: 'Gold PPO: enter a maximum.' },
+      { path: [], message: 'Something about the whole body.' },
+    ];
+    expect(fieldProblems(new ApiError(422, body({ errors })))).toEqual(errors);
+  });
+
+  it('is null for any other refusal, or a body it cannot read', () => {
+    expect(fieldProblems(new ApiError(422, body({ errors: [] }, 'result_mismatch')))).toBeNull();
+    expect(fieldProblems(new ApiError(422, body(null)))).toBeNull();
+    expect(fieldProblems(new ApiError(422, body({ errors: [{ path: 'plans' }] })))).toBeNull();
+    expect(fieldProblems(new ApiError(500, null))).toBeNull();
+    expect(fieldProblems(new Error('offline'))).toBeNull();
+  });
+});
+
+describe('isUnanswered (issue 258)', () => {
+  it('is true when the API never answered: no response, or one not in its shape', () => {
+    // fetch threw: the API, or the network, was not there.
+    expect(isUnanswered(new TypeError('Failed to fetch'))).toBe(true);
+    // A request that got no answer, as unwrap reports it.
+    expect(isUnanswered(new ApiError(0, undefined))).toBe(true);
+    // The host's own page while the API wakes up: a 502 with an HTML body.
+    expect(isUnanswered('<html>Bad Gateway</html>')).toBe(true);
+    expect(isUnanswered(new ApiError(502, '<html>Bad Gateway</html>'))).toBe(true);
+    expect(isUnanswered(undefined)).toBe(true);
+  });
+
+  it('is false for every answer the API gave, which carries a code', () => {
+    expect(isUnanswered({ error: { code: 'not_found', message: 'Not found' } })).toBe(false);
+    expect(
+      isUnanswered(new ApiError(500, { error: { code: 'internal_error', message: 'Oops.' } })),
+    ).toBe(false);
+    expect(isUnanswered(new ApiError(429, { error: { code: 'rate_limited', message: '' } }))).toBe(
+      false,
+    );
+    // A session read that timed out has its own notice (issue 225).
+    expect(
+      isUnanswered(
+        new ApiError(0, { error: { code: 'session_unavailable', message: 'No session.' } }),
+      ),
+    ).toBe(false);
   });
 });

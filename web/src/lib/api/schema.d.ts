@@ -207,8 +207,8 @@ export interface paths {
     };
     /**
      * Get Cashflow
-     * @description Gross-to-net lines of each pay stub and the spending summary; the last full UTC
-     *     month by default.
+     * @description Gross-to-net lines of each pay stub and the spending summary; by default the last
+     *     full month before the person's today.
      */
     get: operations['get_cashflow'];
     put?: never;
@@ -386,7 +386,13 @@ export interface paths {
     get: operations['get_document'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Remove Document
+     * @description Remove a failed upload's row and file, or retire a confirmed document a
+     *     newer confirm superseded, which keeps its stub (spec 005 rule 22j) or its
+     *     plans (spec 013 rule 14a).
+     */
+    delete: operations['remove_document'];
     options?: never;
     head?: never;
     patch?: never;
@@ -527,8 +533,8 @@ export interface paths {
     /**
      * Health
      * @description The running commit, the database's migration revision, whether the
-     *     worker was active in the last 5 minutes and whether Plaid is configured
-     *     (setting names only). No auth.
+     *     worker was active in the last three minutes and when its scheduler last
+     *     ticked, and whether Plaid is configured (setting names only). No auth.
      */
     get: operations['health'];
     put?: never;
@@ -734,9 +740,29 @@ export interface paths {
     get: operations['get_profile'];
     /**
      * Put Profile
-     * @description Replace the profile.
+     * @description Replace the profile, except its time zone.
      */
     put: operations['put_profile'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/profile/time-zone': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Put Time Zone
+     * @description Save the browser's time zone, making the profile when there is none (spec 019 rule 5).
+     */
+    put: operations['put_time_zone'];
     post?: never;
     delete?: never;
     options?: never;
@@ -813,7 +839,8 @@ export interface paths {
     };
     /**
      * Spending Summary
-     * @description Income, spending by bucket and what is left over; the last full UTC month by default.
+     * @description Income, spending by bucket and what is left over; by default the last full month
+     *     before the person's today.
      */
     get: operations['spending_summary'];
     put?: never;
@@ -1250,6 +1277,7 @@ export interface components {
         | 'personal_care'
         | 'education'
         | 'gifts_donations'
+        | 'cash'
         | 'fees'
         | 'taxes'
         | 'debt_payment'
@@ -1495,6 +1523,8 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /**
        * Id
        * Format: uuid
@@ -1532,6 +1562,8 @@ export interface components {
        * Format: uuid
        */
       decision_id: string;
+      /** Explain Job Id */
+      explain_job_id: string | null;
       /** Goal Id */
       goal_id: string | null;
       /** Supersedes Id */
@@ -1594,6 +1626,8 @@ export interface components {
     DocumentDetail: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -1635,6 +1669,8 @@ export interface components {
     DocumentOut: {
       /** Can Read Again */
       can_read_again: boolean;
+      /** Can Remove */
+      can_remove: boolean;
       /** Confirmed At */
       confirmed_at: string | null;
       /** Deleted At */
@@ -2120,6 +2156,8 @@ export interface components {
       alembic_revision: string | null;
       /** Git Sha */
       git_sha: string;
+      /** Last Tick At */
+      last_tick_at: string | null;
       plaid: components['schemas']['PlaidHealth'];
       /**
        * Status
@@ -2286,7 +2324,8 @@ export interface components {
       | 'recurring.detect'
       | 'checkin.monthly'
       | 'schedule.tick'
-      | 'plan.export';
+      | 'plan.export'
+      | 'explain.write';
     /** JobOut */
     JobOut: {
       /**
@@ -2348,6 +2387,11 @@ export interface components {
        */
       pay_periods_per_year: 12 | 24 | 26 | 52;
       /**
+       * Pay Stub Contribution Pct
+       * @description The rate the newest confirmed pay stub shows going in now, for rule 8a's comparison only; null means no stub rate is known
+       */
+      pay_stub_contribution_pct?: number | string | null;
+      /**
        * Salary Cents
        * @description Annual base salary in cents
        */
@@ -2388,8 +2432,18 @@ export interface components {
       marginal_rate_used: string;
       /** Missed Cents */
       missed_cents: number;
+      /**
+       * Per Paycheck After Tax Change From Stub Cents
+       * @description Rule 8a: the same after federal income tax at the marginal rate; null without a stub rate
+       */
+      per_paycheck_after_tax_change_from_stub_cents: number | null;
       /** Per Paycheck After Tax Cost Cents */
       per_paycheck_after_tax_cost_cents: number;
+      /**
+       * Per Paycheck Change From Stub Cents
+       * @description Rule 8a: what the chosen rate takes from each paycheck before tax against the rate the pay stub shows, signed (negative: take-home pay goes up); null without a stub rate
+       */
+      per_paycheck_change_from_stub_cents: number | null;
       /** Per Paycheck Cost Delta Cents */
       per_paycheck_cost_delta_cents: number;
     };
@@ -2858,6 +2912,11 @@ export interface components {
       };
       /** Review */
       review: components['schemas']['ReviewReason'][];
+      /**
+       * Saved On
+       * Format: date
+       */
+      saved_on: string;
       /** Version */
       version: number;
     };
@@ -2934,7 +2993,7 @@ export interface components {
       /** Plan Cents */
       plan_cents: number | null;
       /** Status */
-      status: ('on_plan' | 'over' | 'under') | null;
+      status: ('on_plan' | 'ahead' | 'behind' | 'over' | 'under') | null;
     };
     /** PlanOut */
     PlanOut: {
@@ -3108,6 +3167,17 @@ export interface components {
       salary_review: components['schemas']['SalaryReview'] | null;
       /** Start Date */
       start_date?: string | null;
+      /**
+       * Time Zone
+       * @description The IANA zone the browser last reported (spec 019 rule 5), null before the first report; dates are then taken in America/New_York.
+       */
+      time_zone: string | null;
+      /**
+       * Today
+       * Format: date
+       * @description The person's today in their zone (spec 019 rule 2). Computed on read.
+       */
+      today: string;
       /** Updated At */
       updated_at: string | null;
       /** Vesting Years */
@@ -3346,6 +3416,7 @@ export interface components {
         | 'personal_care'
         | 'education'
         | 'gifts_donations'
+        | 'cash'
         | 'fees'
         | 'taxes'
         | 'debt_payment'
@@ -3361,7 +3432,7 @@ export interface components {
     SalaryReview: {
       /**
        * Annual Salary Cents
-       * @description The stub's gross pay times its pay periods a year (spec 005 rule 24a)
+       * @description The stub's gross pay times its pay periods a year (spec 005 rule 24a), to the nearest dollar
        */
       annual_salary_cents: number;
       frequency: components['schemas']['PayFrequency'];
@@ -3494,6 +3565,17 @@ export interface components {
       /** Fields */
       fields: components['schemas']['ProposedField'][];
     };
+    /**
+     * TimeZoneIn
+     * @description The browser's zone, ``Intl.DateTimeFormat().resolvedOptions().timeZone``.
+     */
+    TimeZoneIn: {
+      /**
+       * Time Zone
+       * @example America/Los_Angeles
+       */
+      time_zone: string;
+    };
     /** TransactionOut */
     TransactionOut: {
       /**
@@ -3523,6 +3605,7 @@ export interface components {
             | 'personal_care'
             | 'education'
             | 'gifts_donations'
+            | 'cash'
             | 'fees'
             | 'taxes'
             | 'debt_payment'
@@ -3712,6 +3795,11 @@ export interface components {
        * @description The refund (negative, balance due) at the current withholding, against the same tax; null without it
        */
       current_refund_cents: number | null;
+      /**
+       * Current Standing
+       * @description The same for the refund at the current withholding
+       */
+      current_standing: ('refund' | 'due' | 'about_even') | null;
       /** Health Premium Annual Cents */
       health_premium_annual_cents: number;
       /** K401 Annual Cents */
@@ -3723,6 +3811,11 @@ export interface components {
        * @description Positive is a refund, negative a balance due
        */
       projected_refund_cents: number;
+      /**
+       * Projected Standing
+       * @description How the projected refund reads: a refund, a balance due, or about even (within 50 cents a paycheck of zero, the rounding payroll is allowed)
+       */
+      projected_standing: ('refund' | 'due' | 'about_even') | null;
       /** Projected Tax After Credits Cents */
       projected_tax_after_credits_cents: number;
       /** Projected Tax Cents */
@@ -3741,6 +3834,11 @@ export interface components {
       suggested_extra_withholding_cents: number;
       /** Suggested Refund Cents */
       suggested_refund_cents: number;
+      /**
+       * Suggested Standing
+       * @description The same for the refund with the suggested entries
+       */
+      suggested_standing: ('refund' | 'due' | 'about_even') | null;
       /**
        * Suggestion
        * @enum {string}
@@ -4792,6 +4890,62 @@ export interface operations {
       };
     };
   };
+  remove_document: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   confirm_document: {
     parameters: {
       query?: never;
@@ -5561,6 +5715,48 @@ export interface operations {
       };
     };
   };
+  put_time_zone: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TimeZoneIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProfileOut'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_recurring: {
     parameters: {
       query?: never;
@@ -5983,6 +6179,7 @@ export interface operations {
               | 'personal_care'
               | 'education'
               | 'gifts_donations'
+              | 'cash'
               | 'fees'
               | 'taxes'
               | 'debt_payment'

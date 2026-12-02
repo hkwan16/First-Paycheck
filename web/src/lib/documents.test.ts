@@ -4,7 +4,11 @@ import {
   documentStatusBadge,
   documentSubject,
   documentTypeLabel,
+  earlierCopiesText,
   hiddenText,
+  payStubSubject,
+  removedText,
+  removeLabel,
   statusReasonText,
 } from './documents';
 
@@ -95,6 +99,17 @@ describe('reasons as past events (spec 004 rule 37, issue 163)', () => {
   });
 });
 
+describe('payStubSubject', () => {
+  it('names a stub by its employer and pay date, as a document row does', () => {
+    expect(payStubSubject({ employer_name: 'Acme Corp', pay_date: '2026-10-15' })).toBe(
+      'Acme Corp, paid Oct 15, 2026',
+    );
+    expect(payStubSubject({ employer_name: null, pay_date: '2026-10-15' })).toBe(
+      'paid Oct 15, 2026',
+    );
+  });
+});
+
 describe('documentSubject', () => {
   const nothing = { employer_name: null, pay_date: null, plan_names: [] };
 
@@ -120,5 +135,110 @@ describe('documentSubject', () => {
 
   it('names nothing for a document nothing was confirmed from', () => {
     expect(documentSubject(nothing)).toBeNull();
+  });
+});
+
+describe('earlierCopiesText', () => {
+  it('counts the superseded copies folded under one control (spec 005 rule 22k)', () => {
+    expect(earlierCopiesText(1)).toBe('1 earlier copy');
+    expect(earlierCopiesText(2)).toBe('2 earlier copies');
+  });
+});
+
+describe('removeLabel', () => {
+  it('names each Remove for its own row (spec 005 rule 22j)', () => {
+    expect(
+      removeLabel({
+        type: 'pay_stub',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove failed pay stub');
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove failed benefits summary');
+    expect(
+      removeLabel({
+        type: 'pay_stub',
+        status: 'confirmed',
+        superseded: true,
+        employer_name: 'Acme Corp',
+        pay_date: '2026-10-15',
+        plan_names: [],
+      }),
+    ).toBe('Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026');
+  });
+
+  it('names a benefits summary a newer confirmed summary superseded (spec 013 rule 14b)', () => {
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: ['Bronze HSA', 'Gold PPO'],
+      }),
+    ).toBe('Remove earlier benefits summary: Bronze HSA and Gold PPO');
+    // A summary confirmed for its 401(k) match alone has no plans to name.
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove earlier benefits summary');
+  });
+});
+
+describe('removedText', () => {
+  it('says what left the list, and that a copy still counts', () => {
+    expect(
+      removedText({
+        type: 'pay_stub',
+        status: 'failed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Removed the failed pay stub.');
+    expect(
+      removedText({
+        type: 'pay_stub',
+        status: 'confirmed',
+        superseded: true,
+        employer_name: 'Acme Corp',
+        pay_date: '2026-10-15',
+        plan_names: [],
+      }),
+    ).toBe(
+      'Removed an earlier copy of your pay stub (Acme Corp, paid Oct 15, 2026). The newer copy still counts.',
+    );
+    expect(
+      removedText({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: ['Bronze HSA', 'Gold PPO'],
+      }),
+    ).toBe(
+      'Removed an earlier benefits summary (Bronze HSA and Gold PPO). The newest summary still counts.',
+    );
   });
 });

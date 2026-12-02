@@ -24,6 +24,7 @@ import type {
   PayStubValues,
   Profile,
   ProfileIn,
+  TimeZoneIn,
   Transaction,
 } from '@/lib/api/types';
 import { deepEqual } from '@/lib/deep-equal';
@@ -35,7 +36,13 @@ import {
   sampleFallbackExplanation,
 } from '../fixtures/decisions';
 import { ACCOUNT_KINDS_COUNTED } from '../fixtures/cashflow';
-import { canReadAgain, payScheduleOf, samplePayStub, sampleValues } from '../fixtures/documents';
+import {
+  canReadAgain,
+  canRemove,
+  payScheduleOf,
+  samplePayStub,
+  sampleValues,
+} from '../fixtures/documents';
 import { sampleJob, SAMPLE_NOW, SAMPLE_SYNCED_AT } from '../fixtures/sample';
 import { checkinHandlers } from './checkin-handlers';
 import { db, emptyDb } from './db';
@@ -102,6 +109,31 @@ export function syncJobStates(id: string, kind: Job['kind'] = 'sync.initial'): J
   ];
 }
 
+/**
+ * The `explain.write` job a save queues (spec 008 rule 20a): queued, running,
+ * then succeeded having written the decision's verified explanation.
+ */
+export function explainJobStates(id: string, decisionId: string): Job[] {
+  const job = (overrides: Partial<Job>) =>
+    sampleJob({ id, kind: 'explain.write', created_at: SAMPLE_NOW, ...overrides });
+  return [
+    job({ status: 'queued', progress: 0 }),
+    job({ status: 'running', progress: 10 }),
+    job({
+      status: 'succeeded',
+      progress: 100,
+      result: {
+        status: 'written',
+        explanation_id: `e0000000-0000-4000-8000-${decisionId.slice(-12)}`,
+        verified: true,
+        fallback: false,
+        attempts: 1,
+      },
+      finished_at: SAMPLE_NOW,
+    }),
+  ];
+}
+
 /** The n-th `recurring.detect` job an unlink queued (`DELETE /sync/items/{id}`). */
 export const recurringJobId = (n: number) =>
   `5b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -156,6 +188,7 @@ export function createDocument(type: DocumentType): DocumentSummary {
     replaced_by_id: null,
     can_read_again: false,
     superseded: false,
+    can_remove: false,
     employer_name: null,
     pay_date: null,
     plan_names: [],
@@ -197,11 +230,40 @@ const REPLACED = {
   message: 'This document was replaced by a newer upload',
 };
 
-/** A stored document as the API sends it, with `can_read_again` worked out (spec 004 rule 33). */
+/**
+ * A stored document as the API sends it, with `can_read_again` (spec 004 rule
+ * 33) and `can_remove` (spec 005 rule 22j) worked out.
+ */
 const withReadAgain = (document: DocumentSummary): DocumentSummary => ({
   ...document,
   can_read_again: canReadAgain(document),
+  can_remove: canRemove(document),
 });
+
+/** The id a removed superseded copy is retired as replaced by when its newer copy is not in `db`. */
+const REMOVED_COPY_ID = '9d000000-0000-4000-8000-000000000264';
+
+/**
+ * Do to `db` what `DELETE /docs/{id}` does (spec 005 rule 22j): a failed
+ * upload's row goes; a superseded copy is retired as replaced by the copy that
+ * counts, so it leaves the list and `GET /docs/{id}` still shows it.
+ */
+function removeDocument(document: DocumentSummary) {
+  if (document.status === 'failed') {
+    db.documents = db.documents.filter((d) => d.id !== document.id);
+    return;
+  }
+  const newer = db.documents.find(
+    (d) =>
+      d.id !== document.id &&
+      d.type === document.type &&
+      d.status === 'confirmed' &&
+      !d.superseded &&
+      d.employer_name === document.employer_name &&
+      d.pay_date === document.pay_date,
+  );
+  document.replaced_by_id = newer?.id ?? REMOVED_COPY_ID;
+}
 
 /** What the extraction job writes when it succeeds. */
 function finishExtraction(documentId: string) {
@@ -416,12 +478,23 @@ async function saveDecision(request: Request) {
     created_at: SAMPLE_NOW,
     is_current: true,
     review: [],
+    explain_job_id: null,
   };
   const chainIds = new Set(chain.map((d) => d.id));
   for (const event of db.calendar) {
     if (event.decision_id && chainIds.has(event.decision_id) && event.status === 'upcoming') {
       event.status = 'dismissed';
     }
+  }
+  // Spec 008 rule 20a: the save queues the job that writes the explanation; an
+  // emergency fund is never explained. Polled to its end, the job writes a
+  // verified row, as the worker does with the fake gateway.
+  if (decision.calculator !== 'emergency_fund') {
+    decision.explain_job_id = scriptJob(explainJobStates(nextId('5e000000'), decision.id), () => {
+      if (!db.explanations.has(decision.id)) {
+        db.explanations.set(decision.id, explainRun(decision.id));
+      }
+    });
   }
   db.decisions.push(decision);
   const saved: DecisionSaved = {
@@ -430,6 +503,7 @@ async function saveDecision(request: Request) {
     version,
     supersedes_id: decision.supersedes_id,
     created_at: decision.created_at,
+    explain_job_id: decision.explain_job_id,
     ...calculator.effects(decision),
   };
   return HttpResponse.json(saved, { status: 201 });
@@ -631,6 +705,14 @@ export const handlers = [
     if (type !== 'pay_stub' && type !== 'benefits' && type !== 'offer_letter') {
       return invalid('type: Input should be pay_stub, offer_letter or benefits');
     }
+    if (type === 'offer_letter') {
+      // Spec 004 rule 2a (issue 310): stored rows keep the type; new uploads are refused.
+      return appError(
+        422,
+        'unsupported_document_type',
+        'Offer letters cannot be read yet. Upload a pay stub or a benefits summary.',
+      );
+    }
     if (replaces !== null) {
       const old = db.documents.find((d) => d.id === replaces);
       if (!old) return notFound('Document not found');
@@ -668,6 +750,28 @@ export const handlers = [
       plans: planningDb.benefitsPlans.filter((p) => p.document_id === document.id),
     };
     return HttpResponse.json(detail);
+  }),
+
+  http.delete<{ id: string }>(apiUrl('/docs/:id'), ({ params }) => {
+    const document = db.documents.find((d) => d.id === params.id);
+    if (!document) return notFound('Document not found');
+    if (document.replaced_by_id !== null) return appError(409, REPLACED.code, REPLACED.message);
+    if (document.status !== 'failed' && document.status !== 'confirmed') {
+      return appError(
+        409,
+        'document_in_progress',
+        'This document is still being read or reviewed. To take it back, replace it with a new upload.',
+      );
+    }
+    if (document.status === 'confirmed' && !document.superseded) {
+      return appError(
+        409,
+        'document_in_use',
+        'Your plan uses what you confirmed from this document, so it stays. To correct it, replace it with a new upload.',
+      );
+    }
+    removeDocument(document);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.put<{ id: string }, ReviewDraft>(apiUrl('/docs/:id/review'), async ({ params, request }) => {
@@ -809,10 +913,21 @@ export const handlers = [
       salary_pay_stub_id: stubId,
       salary_review: salaryReviewAfter(db.profile.salary_review, salary, stubId),
       start_date: body.start_date ?? null,
+      // PUT /profile neither takes nor changes these (spec 019 rule 5).
+      time_zone: db.profile.time_zone,
+      today: db.profile.today,
       updated_at: SAMPLE_NOW,
       vesting_years: body.vesting_years ?? null,
       pay_schedule: null,
     };
+    return HttpResponse.json(profileOut());
+  }),
+
+  // Spec 019 rule 5: only the zone changes. Tests that need another today set
+  // db.profile.today themselves; nothing here works a date out.
+  http.put<never, TimeZoneIn>(apiUrl('/profile/time-zone'), async ({ request }) => {
+    const body = await request.json();
+    db.profile = { ...db.profile, time_zone: body.time_zone };
     return HttpResponse.json(profileOut());
   }),
 

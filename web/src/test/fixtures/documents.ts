@@ -151,7 +151,9 @@ const READ_AGAIN_REASONS: ReadonlySet<DocumentStatusReason> = new Set([
  * `can_read_again` as `api/app/routers/docs.py:can_read_again` works it out
  * (spec 004 rule 33), so the test API and the samples answer like the real one.
  */
-export function canReadAgain(document: Omit<DocumentSummary, 'can_read_again'>): boolean {
+export function canReadAgain(
+  document: Omit<DocumentSummary, 'can_read_again' | 'can_remove'>,
+): boolean {
   return (
     document.status === 'manual_entry_required' &&
     document.status_reason !== null &&
@@ -162,8 +164,18 @@ export function canReadAgain(document: Omit<DocumentSummary, 'can_read_again'>):
   );
 }
 
+/**
+ * `can_remove` as `api/app/routers/docs.py:can_remove` works it out (spec 005
+ * rule 22j): a failed upload, or a superseded copy, that nothing has replaced.
+ */
+export function canRemove(
+  document: Omit<DocumentSummary, 'can_read_again' | 'can_remove'>,
+): boolean {
+  return document.replaced_by_id === null && (document.status === 'failed' || document.superseded);
+}
+
 export function sampleDocument(overrides: Partial<DocumentSummary> = {}): DocumentSummary {
-  const document: Omit<DocumentSummary, 'can_read_again'> = {
+  const document: Omit<DocumentSummary, 'can_read_again' | 'can_remove'> = {
     id: PAY_STUB_DOC_ID,
     type: 'pay_stub',
     status: 'proposed',
@@ -180,7 +192,11 @@ export function sampleDocument(overrides: Partial<DocumentSummary> = {}): Docume
     plan_names: [],
     ...overrides,
   };
-  return { ...document, can_read_again: overrides.can_read_again ?? canReadAgain(document) };
+  return {
+    ...document,
+    can_read_again: overrides.can_read_again ?? canReadAgain(document),
+    can_remove: overrides.can_remove ?? canRemove(document),
+  };
 }
 
 export function sampleDocumentDetail(
@@ -319,6 +335,10 @@ export const emptyProfile: Profile = {
   salary_pay_stub_id: null,
   salary_review: null,
   start_date: null,
+  // No zone reported yet: the API dates by America/New_York (spec 019 rule 4),
+  // where SAMPLE_NOW is noon on October 17.
+  time_zone: null,
+  today: SAMPLE_NOW.slice(0, 10),
   updated_at: null,
   vesting_years: null,
 };

@@ -33,7 +33,7 @@ Specs may add an **Open questions** section for decisions not yet made. A spec w
 
 | Spec | Status |
 |---|---|
-| [001 Data model](001-data-model.md) | Draft, M0 |
+| [001 Data model](001-data-model.md) | Implemented, M0 through M10 |
 | [002 Sync pipeline, Plaid, webhooks and jobs](002-sync-pipeline.md) | Implemented, M1 |
 | [003 Categorization, the LLM gateway and transaction routes](003-categorization.md) | Implemented, M1 |
 | [004 Upload, ingest and redaction](004-ingest-and-redaction.md) | Implemented, M2 |
@@ -51,3 +51,4 @@ Specs may add an **Open questions** section for decisions not yet made. A spec w
 | [016 The plan, its calendar file and the PDF export](016-plan-and-export.md) | Implemented, M9 (backend) |
 | [017 Account deletion and unlinking](017-account-deletion-and-unlink.md) | Implemented, M10 (backend) |
 | [018 Decisions as four steps](018-decision-steps.md) | Implemented, M10 (web) |
+| [019 The person's day](019-the-persons-day.md) | Implemented, Hardening |

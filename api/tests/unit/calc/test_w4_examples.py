@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from calc.data import available_years
 from calc.w4 import AtWithholding, W4Input, W4Result, at_withholding, w4
 
 BASE_KEYS = [
@@ -59,6 +60,8 @@ def expect(
     capped: bool = False,
     schedule: str = "standard",
     keys: list[str] = BASE_KEYS,
+    standing: str = "about_even",
+    suggested_standing: str = "about_even",
 ) -> None:
     expected: dict[str, Any] = {
         "taxable_wages_per_paycheck_cents": taxable_pp,
@@ -78,6 +81,9 @@ def expect(
         "k401_capped": capped,
         "withholding_schedule": schedule,
         "citation_keys": keys,
+        # Rule 10b.
+        "projected_standing": standing,
+        "suggested_standing": suggested_standing,
     }
     actual = result.model_dump()
     assert {key: actual[key] for key in expected} == expected
@@ -190,6 +196,7 @@ def test_second_job_without_step2_owes() -> None:
         suggested_4c=9_100,
         suggested_refund=592,
         keys=[*BASE_KEYS, MULTIPLE_JOBS],
+        standing="due",
     )
 
 
@@ -238,6 +245,7 @@ def test_extra_withholding_lowered() -> None:
         tax_after=562_000,
         refund=259_990,
         suggestion="decrease_extra_withholding",
+        standing="refund",
         suggested_4c=0,
         suggested_refund=-10,
     )
@@ -263,6 +271,7 @@ def test_step2_unequal_jobs_adds_deductions() -> None:
         tax_after=1_004_000,
         refund=235_004,
         suggestion="increase_deductions",
+        standing="refund",
         suggested_4b=1_068_300,
         suggested_refund=-10,
         schedule="step2_checkbox",
@@ -290,7 +299,9 @@ def test_401k_capped_at_402g() -> None:
 
 # ------------------------------------------- rule 10a: at the stub's withholding
 
-COMPARISON = {"current_annual_withholding_cents", "current_refund_cents"}
+COMPARISON = {"current_annual_withholding_cents", "current_refund_cents", "current_standing"}
+# Rule 10b: the standings a result stored before the rule has none of.
+STANDINGS = {"projected_standing", "current_standing", "suggested_standing"}
 
 
 def comparison(result: W4Result) -> tuple[int | None, int | None]:
@@ -322,6 +333,7 @@ def test_stub_withholds_less_than_the_entries() -> None:
         keys=[*BASE_KEYS, PRETAX],
     )
     assert comparison(result) == (708_344, -391_870)
+    assert result.current_standing == "due"
 
 
 def test_stub_withholds_more_than_the_entries() -> None:
@@ -348,6 +360,7 @@ def test_stub_withholds_more_than_the_entries() -> None:
         keys=[*BASE_KEYS, PRETAX],
     )
     assert comparison(result) == (714_624, 201_824)
+    assert result.current_standing == "refund"
 
 
 def test_stub_comparison_counts_other_jobs() -> None:
@@ -373,8 +386,10 @@ def test_stub_comparison_counts_other_jobs() -> None:
         suggested_4c=9_100,
         suggested_refund=592,
         keys=[*BASE_KEYS, MULTIPLE_JOBS],
+        standing="due",
     )
     assert comparison(result) == (382_200, -235_800)
+    assert result.current_standing == "due"
 
 
 def test_stub_withholds_nothing() -> None:
@@ -392,11 +407,13 @@ def test_stub_withholds_nothing() -> None:
         refund=-10,
     )
     assert comparison(result) == (0, -562_000)
+    assert result.current_standing == "due"
 
 
 def test_no_stub_no_comparison() -> None:
     result = run(6_500_000, 26, current_withholding_per_paycheck_cents=None)
     assert comparison(result) == (None, None)
+    assert result.current_standing is None
     assert result == run(6_500_000, 26)
     with_stub = run(6_500_000, 26, current_withholding_per_paycheck_cents=0)
     assert result.model_dump(exclude=COMPARISON) == with_stub.model_dump(exclude=COMPARISON)
@@ -456,9 +473,36 @@ def test_at_withholding_is_rule_10a_from_a_saved_result(
 def test_result_without_the_comparison_still_reads() -> None:
     """A result stored before rule 10a has neither field; it reads as null (rule 17a)."""
     stored = run(6_500_000, 26).model_dump(mode="json")
-    for key in COMPARISON:
+    for key in COMPARISON | STANDINGS:
         stored.pop(key, None)
-    assert comparison(W4Result.model_validate(stored)) == (None, None)
+    read = W4Result.model_validate(stored)
+    assert comparison(read) == (None, None)
+    assert (read.projected_standing, read.current_standing, read.suggested_standing) == (
+        None,
+        None,
+        None,
+    )
+
+
+def test_about_even_band_is_50_cents_a_paycheck() -> None:
+    """Rule 10b on example 2a: 26 paychecks, so a figure within 1,300 is about even."""
+    even_refund = run(6_500_000, 26, extra_withholding_cents=50)
+    assert (even_refund.projected_refund_cents, even_refund.projected_standing) == (
+        1_290,
+        "about_even",
+    )
+    refund = run(6_500_000, 26, extra_withholding_cents=51)
+    assert (refund.projected_refund_cents, refund.projected_standing) == (1_316, "refund")
+    even_due = run(6_500_000, 26, other_jobs_wages_cents=10_750)
+    assert (even_due.projected_refund_cents, even_due.projected_standing) == (
+        -1_300,
+        "about_even",
+    )
+    due = run(6_500_000, 26, other_jobs_wages_cents=11_000)
+    assert (due.projected_refund_cents, due.projected_standing) == (-1_330, "due")
+    # Nothing to suggest within $100, so the suggested standing is the projection's.
+    assert due.suggested_standing == "due"
+    assert refund.suggested_standing == "refund"
 
 
 # ------------------------------------------------------------------ edge cases
@@ -533,7 +577,8 @@ def test_premiums_and_deferral_above_salary_are_invalid() -> None:
 
 
 def test_tax_year_without_constants_is_invalid() -> None:
-    with pytest.raises(ValidationError, match="2027"):
+    """Issue 324: the refusal names the year and the years the calculators cover."""
+    with pytest.raises(ValidationError, match="2027") as caught:
         W4Input.model_validate(
             {
                 "salary_cents": 5_000_000,
@@ -542,6 +587,9 @@ def test_tax_year_without_constants_is_invalid() -> None:
                 "tax_year": 2027,
             }
         )
+    message = str(caught.value)
+    assert "This calculator has the federal tax figures for" in message
+    assert all(str(year) in message for year in available_years())
 
 
 @pytest.mark.parametrize(

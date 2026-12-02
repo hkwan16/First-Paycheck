@@ -70,6 +70,44 @@ export function apiErrorCode(error: unknown): string | undefined {
   return typeof error.error.code === 'string' ? error.error.code : undefined;
 }
 
+/**
+ * Whether a failed request never got the API's answer (issue 258): no response
+ * at all (fetch threw, or an `ApiError` with `status` 0), or one that is not
+ * in the API's shape, such as the host's own 502 page while the API wakes up
+ * from sleep. Every answer the API itself gives, a 500 included, carries a
+ * code, and the screen that asked shows those; so does a session read that
+ * timed out (`session_unavailable`, issue 225), which `SessionProblemNotice`
+ * explains. An unanswered first load is what `LoadStatusNotice` offers to try
+ * again.
+ */
+export const isUnanswered = (error: unknown): boolean => apiErrorCode(error) === undefined;
+
+/** One problem in a refused body, at its place in the body (`['plans', 1, 'oop_max_cents']`). */
+export interface FieldProblem {
+  path: (string | number)[];
+  message: string;
+}
+
+const isFieldProblem = (value: unknown): value is FieldProblem =>
+  isRecord(value) &&
+  Array.isArray(value.path) &&
+  value.path.every((part) => typeof part === 'string' || typeof part === 'number') &&
+  typeof value.message === 'string';
+
+/**
+ * A 422 `validation_error`'s problems, each with its path, so a form can show
+ * each message beside its field (spec 007 rule 2a: `details.errors`); null for
+ * any other failure, or a body that does not have them.
+ */
+export function fieldProblems(error: unknown): FieldProblem[] | null {
+  if (!isRecord(error) || !isRecord(error.error) || error.error.code !== 'validation_error') {
+    return null;
+  }
+  const details = error.error.details;
+  const problems = isRecord(details) ? details.errors : undefined;
+  return Array.isArray(problems) && problems.every(isFieldProblem) ? problems : null;
+}
+
 /** A word with an underscore inside: a field, a code or an enum value (`emergency_fund`). */
 const IDENTIFIER = /\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b/;
 

@@ -26,6 +26,7 @@ from app.db import (
     user_session,
 )
 from app.errors import AppError
+from db.person_day import PersonDay, person_day
 from jobs import scheduler
 from llm.gateway import Gateway, LLMNotConfigured, get_gateway
 from sync.crypto import TokenCipher, TokenCipherNotConfigured, cipher_from_settings
@@ -131,6 +132,16 @@ def get_now() -> dt.datetime:
 Now = Annotated[dt.datetime, Depends(get_now)]
 
 
+def get_day(session: UserSession, user: CurrentUser, now: Now) -> PersonDay:
+    """The person's day at the request clock (spec 019 rule 2): their saved zone,
+    read in the request's RLS session, and their date at ``Now``. A test that
+    freezes ``Now`` freezes the person's day too."""
+    return person_day(session, user.id, now)
+
+
+Day = Annotated[PersonDay, Depends(get_day)]
+
+
 def alembic_revision(bind: DbBind) -> str | None:
     """The database's current Alembic revision; 503 when the database is unreachable."""
     try:
@@ -151,13 +162,14 @@ def get_queue_bind() -> Engine | Connection | None:
 
 def worker_state(
     bind: Annotated[Engine | Connection | None, Depends(get_queue_bind)],
-) -> scheduler.WorkerStatus:
-    """``ok`` or ``stale`` (spec 002 rule 38); never an error, so /health stays 200."""
+) -> scheduler.WorkerHealth:
+    """``ok`` or ``stale`` plus the last tick's time (spec 002 rule 38); never
+    an error, so /health stays 200."""
     try:
-        return scheduler.worker_status(bind=bind)
+        return scheduler.worker_health(bind=bind)
     except (SQLAlchemyError, DatabaseNotConfigured) as exc:
         logger.warning("health check could not read the worker's activity: %s", exc)
-        return "stale"
+        return scheduler.WorkerHealth("stale", None)
 
 
 def get_service_session(bind: DbBind) -> Iterator[Session]:

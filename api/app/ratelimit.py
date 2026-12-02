@@ -91,6 +91,10 @@ WRITE_ROUTE_POLICIES: dict[str, Limit | str] = {
         "succeeds once per document (a confirmed document is 409), and documents are"
         " bounded by the upload limit"
     ),
+    "remove_document": (
+        "removes one of the user's own failed or superseded documents, which then is"
+        " gone from the list; documents are bounded by the upload limit"
+    ),
     "delete_item": (
         "deletes one linked institution, which then no longer exists; links are"
         " bounded by the link limit"
@@ -115,6 +119,7 @@ WRITE_ROUTE_POLICIES: dict[str, Limit | str] = {
     "update_goal": _OWN_ROW,
     "update_finding": _OWN_ROW,
     "put_profile": _OWN_ROW,
+    "put_time_zone": _OWN_ROW,
     "save_review": (
         "replaces one document's review draft, a bounded body (at most 200 fields); the"
         " screen sends one per change, never per keystroke"

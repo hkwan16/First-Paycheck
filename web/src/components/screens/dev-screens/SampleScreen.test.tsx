@@ -173,7 +173,7 @@ describe('SampleScreen after Confirm', () => {
       '$62.50, Gold PPO',
     );
     expect(within(w4).getByRole('group', { name: 'Your numbers' })).toHaveTextContent(
-      'A $0.08 refund at tax time',
+      'About even at tax time',
     );
     expect(w4).toHaveTextContent(
       'On your calendar for Oct 31, 2026: Give your employer your updated Form W-4.',
@@ -193,8 +193,11 @@ describe('SampleScreen after Confirm', () => {
       'page',
     );
     expect(screen.getByRole('link', { name: '401(k) match, done' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/setup/spending');
-    expect(screen.getByRole('link', { name: 'Next: 401(k) match' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Spending' })).toHaveAttribute(
+      'href',
+      '/setup/spending',
+    );
+    expect(screen.getByRole('link', { name: 'Next: 401(k)' })).toHaveAttribute(
       'href',
       '/setup/decisions/401k',
     );

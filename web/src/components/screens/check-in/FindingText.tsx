@@ -4,6 +4,7 @@ import type {
   DeadlinePayload,
   ElectionMismatchPayload,
   Finding,
+  FindingAction,
   GoalOffPacePayload,
   PayChangePayload,
   RecurringCadence,
@@ -236,13 +237,27 @@ export function PayChangeText({ payload: p, titleId }: Omit<KindProps<PayChangeP
 /**
  * A date coming up or gone past. No count of days: the payload's counts from
  * the day the check-in ran, which is rarely the day it is read (spec 015
- * rule 9b, issue 233: "in 6 days" on a check-in opened a week later).
+ * rule 9b, issue 233: "in 6 days" on a check-in opened a week later). An
+ * overdue date's advice follows what the person did about it (`userAction`,
+ * read now, so the same on a record; spec 015 rule 26, issue 260: a finding
+ * marked done still said "Mark it done once you have done it.").
  */
-export function DeadlineText({ payload: p, titleId, past }: KindProps<DeadlinePayload>) {
-  const body =
-    p.kind === 'upcoming_deadline'
-      ? `Due ${day(p.due_at)}.`
-      : `It was due ${day(p.due_at)}, and ${tense(past, 'is not marked done. Mark it done once you have done it.', 'was not marked done.')}`;
+export function DeadlineText({
+  payload: p,
+  titleId,
+  past,
+  userAction,
+}: KindProps<DeadlinePayload> & { userAction: FindingAction | null }) {
+  let body: string;
+  if (p.kind === 'upcoming_deadline') {
+    body = `Due ${day(p.due_at)}.`;
+  } else if (userAction === 'done') {
+    body = `It was due ${day(p.due_at)}. You marked it done.`;
+  } else if (userAction === 'dismissed') {
+    body = `It was due ${day(p.due_at)}. You dismissed it.`;
+  } else {
+    body = `It was due ${day(p.due_at)}, and ${tense(past, 'is not marked done. Mark it done once you have done it.', 'was not marked done.')}`;
+  }
   return <Text titleId={titleId} title={p.title} body={body} />;
 }
 
@@ -283,6 +298,13 @@ export function FindingText({
       return <PayChangeText payload={payload} titleId={titleId} />;
     case 'upcoming_deadline':
     case 'overdue_deadline':
-      return <DeadlineText payload={payload} titleId={titleId} past={past} />;
+      return (
+        <DeadlineText
+          payload={payload}
+          titleId={titleId}
+          past={past}
+          userAction={finding.user_action}
+        />
+      );
   }
 }

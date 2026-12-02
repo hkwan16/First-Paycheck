@@ -1,6 +1,6 @@
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
 import { ResultMismatch } from '@/lib/api/hooks';
-import { percentInput, type DecisionSaveState } from '@/lib/decisions';
+import { percentInput, savedDateText, type DecisionSaveState } from '@/lib/decisions';
 import type {
   CalendarEvent,
   Decision,
@@ -38,15 +38,18 @@ export interface ReviewChanges {
  * What a card's "What changed" notice lists for a saved decision that needs
  * review (spec 018 rule 5c): the reasons of kind `changed`, in the API's
  * words. Null when none changed: an open salary question is the card's own
- * question (rule 5d), not a change to list.
+ * question (rule 5d), not a change to list. The save is dated by the person's
+ * day in `timeZone`, the profile's (spec 019 rule 6).
  */
-export function reviewChanges(decision: Decision): ReviewChanges | null {
+export function reviewChanges(decision: Decision, timeZone?: string | null): ReviewChanges | null {
   const changes = decision.review
     .filter((reason) => reason.kind === 'changed')
     .map((reason) => reason.text);
   if (changes.length === 0) return null;
-  return { since: `Since you saved this on ${formatDate(decision.created_at)}:`, changes };
+  return { since: `Since you saved this on ${savedDateText(decision, timeZone)}:`, changes };
 }
+
+const dollars = (cents: number) => formatMoney(cents, { decimals: 0 });
 
 /** How often a stub pays, inside a sentence: "twice a month". */
 const PAYS: Record<SalaryReview['frequency'], string> = {
@@ -67,10 +70,12 @@ export interface SalaryQuestionText {
 /**
  * The salary question's words (spec 005 rule 24c, spec 018 rule 5d), every
  * figure a field the API sent: the stub's gross and its yearly pay, and the
- * saved salary. Nothing is multiplied here.
+ * saved salary. Nothing is multiplied here. The yearly pay is the API's
+ * whole-dollar figure (issue 270), so it reads "$65,000", not "$65,000.00";
+ * the saved salary reads as it was saved.
  */
 export function salaryQuestionText(question: SalaryReview): SalaryQuestionText {
-  const yearly = formatMoney(question.annual_salary_cents);
+  const yearly = dollars(question.annual_salary_cents);
   const saved = formatMoney(question.salary_cents);
   return {
     lead:
@@ -82,8 +87,6 @@ export function salaryQuestionText(question: SalaryReview): SalaryQuestionText {
   };
 }
 
-const dollars = (cents: number) => formatMoney(cents, { decimals: 0 });
-
 export interface ReadAmount {
   /** Integer cents, or null when nothing usable is typed. */
   cents: number | null;
@@ -91,25 +94,52 @@ export interface ReadAmount {
   error: string | null;
 }
 
+export interface ReadAmountOptions {
+  /** What to type, in the messages: "1,823.25". */
+  example: string;
+  /** The most the API takes for the field, in cents (`lib/entry-limits.ts`). */
+  max: number;
+  /** Refuse $0, for amounts the calculator needs above zero. */
+  positive?: boolean;
+}
+
+/** An amount's shape, however many digits follow the point: sign, dollars, cents. */
+const AMOUNT_SHAPE = /^-?\$?(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d*))?$/;
+
 /**
- * An amount a person typed on a card, as cents (`parseMoney`), or what to fix.
- * Empty is not an error: the field is simply not filled in yet. `positive`
- * refuses $0 for amounts the calculator needs above zero.
+ * An amount a person typed on a card, as cents (`parseMoney`), or what to fix,
+ * naming the actual problem (spec 018 rule 5e, issue 238): not an amount, more
+ * than two digits after the point, or outside the field's range, which the
+ * message states. Empty is not an error: the field is not filled in yet.
+ * Comparing what was typed with the range the API publishes is the only
+ * comparison a card makes with an amount.
  */
 export function readAmount(
   text: string,
-  { example, positive = false }: { example: string; positive?: boolean },
+  { example, max, positive = false }: ReadAmountOptions,
 ): ReadAmount {
-  if (text.trim() === '') return { cents: null, error: null };
-  const cents = parseMoney(text);
-  const ok = cents !== null && (positive ? cents > 0 : cents >= 0);
-  if (ok) return { cents, error: null };
-  return {
-    cents: null,
-    error: positive
-      ? `Enter an amount above $0, like ${example}.`
-      : `Enter an amount, like ${example}.`,
-  };
+  const typed = text.trim();
+  if (typed === '') return { cents: null, error: null };
+  const shape = AMOUNT_SHAPE.exec(typed);
+  const [, dollarsTyped = '', centsTyped] = shape ?? [];
+  if (!shape || centsTyped === '' || (dollarsTyped === '' && centsTyped === undefined)) {
+    return { cents: null, error: `Enter an amount, like ${example}.` };
+  }
+  if ((centsTyped ?? '').length > 2) {
+    return {
+      cents: null,
+      error: `Enter at most two digits after the decimal point, like ${example}.`,
+    };
+  }
+  // Null here is only a number too large to hold exactly: out of range too.
+  const cents = parseMoney(typed);
+  if (cents !== null && cents <= max && (positive ? cents > 0 : cents >= 0)) {
+    return { cents, error: null };
+  }
+  const range = positive
+    ? `above $0 and up to ${formatMoney(max)}`
+    : `from $0 to ${formatMoney(max)}`;
+  return { cents: null, error: `Enter an amount ${range}.` };
 }
 
 /**
@@ -146,6 +176,27 @@ export function saveErrorText(error: unknown): string {
     default:
       return apiErrorMessage(error, 'Could not save this decision. Try again.');
   }
+}
+
+/**
+ * Inputs that describe payroll today, not the decision: the rate the newest
+ * pay stub shows (spec 006 rule 8a), which the result compares against. A
+ * saved decision stays saved when only it differs, so a newer stub alone never
+ * makes the 401(k) look changed.
+ */
+export const K401_CONTEXT_INPUTS = [
+  'pay_stub_contribution_pct',
+] as const satisfies readonly (keyof K401MatchInput)[];
+
+/**
+ * A signed per-paycheck change the API computed (spec 006 rule 8a) as a
+ * person reads it: "$108.33 more", "$54.17 less", or "No change". The sign is
+ * the API's, read from `formatMoney`'s own text; this only picks the words.
+ */
+export function paycheckChangeText(cents: number): string {
+  const text = formatMoney(cents);
+  if (text.startsWith('-')) return `${text.slice(1)} less`;
+  return cents === 0 ? 'No change' : `${text} more`;
 }
 
 /** The two rates a 401(k) headline weighs, as the two-place strings the API sends. */

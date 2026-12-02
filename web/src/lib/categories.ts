@@ -1,76 +1,101 @@
 import type { SwatchColor } from '@/components/ui/Swatch';
-import type { Category } from '@/lib/api/types';
+import type { Category, SpendingBucket, SpendingSummary } from '@/lib/api/types';
 
 /*
- * Category labels and their spending buckets.
- *
- * TODO(GET /spending/summary, M5): the API will return the category-to-bucket
- * mapping with the summary (technical spec amendment 16). Replace BUCKETS'
- * membership below with that mapping and keep only the labels here. The ids
- * are the API's `Category` enum; categories.test.ts fails when the schema
- * gains one this file does not know.
+ * Category and bucket labels. Which bucket a category is in is the API's call
+ * (spec 007 rule 20): `GET /spending/summary` sends the whole map as
+ * `category_buckets`, and every screen reads a bucket from that map with
+ * `bucketOf`. Only the words live here. The ids are the API's `Category`
+ * enum; categories.test.ts fails when the schema gains one this file does
+ * not know (issue 305).
  */
 
-export type Bucket = 'income' | 'essentials' | 'flexible' | 'savings' | 'other';
+/** A spending bucket, as the summary names them. */
+export type Bucket = SpendingBucket;
 
-export interface BucketInfo {
-  label: string;
-  /** The bucket's hue: plum income, blue essentials, coral flexible, teal savings. */
-  swatch: SwatchColor;
-}
+/** The summary's map of every category to its bucket. */
+export type CategoryBuckets = SpendingSummary['category_buckets'];
 
-export const BUCKETS: Record<Bucket, BucketInfo> = {
-  income: { label: 'Income', swatch: 'plum' },
-  essentials: { label: 'Essentials', swatch: 'blue' },
-  flexible: { label: 'Flexible', swatch: 'coral' },
-  savings: { label: 'Savings', swatch: 'teal' },
-  other: { label: 'Not spending', swatch: 'flow-tax' },
+export const BUCKET_LABELS: Record<Bucket, string> = {
+  income: 'Income',
+  essentials: 'Essentials',
+  flexible: 'Flexible',
+  savings: 'Savings',
+  /** Fees, taxes, debt payments and other: spending the left over counts (spec 007 rule 24). */
+  other: 'Other spending',
+  /** Money moved between the person's own accounts: in no total (spec 007 rule 23). */
+  transfer: 'Not spending',
 };
 
-const BUCKET_ORDER: readonly Bucket[] = ['income', 'essentials', 'flexible', 'savings', 'other'];
-
-export interface CategoryInfo {
-  label: string;
-  bucket: Bucket;
-}
-
-export const CATEGORIES: Record<Category, CategoryInfo> = {
-  income: { label: 'Income', bucket: 'income' },
-  housing: { label: 'Housing', bucket: 'essentials' },
-  groceries: { label: 'Groceries', bucket: 'essentials' },
-  utilities: { label: 'Utilities', bucket: 'essentials' },
-  phone_internet: { label: 'Phone and internet', bucket: 'essentials' },
-  transport: { label: 'Transport', bucket: 'essentials' },
-  insurance: { label: 'Insurance', bucket: 'essentials' },
-  healthcare: { label: 'Healthcare', bucket: 'essentials' },
-  dining: { label: 'Dining', bucket: 'flexible' },
-  shopping: { label: 'Shopping', bucket: 'flexible' },
-  subscriptions: { label: 'Subscriptions', bucket: 'flexible' },
-  entertainment: { label: 'Entertainment', bucket: 'flexible' },
-  travel: { label: 'Travel', bucket: 'flexible' },
-  personal_care: { label: 'Personal care', bucket: 'flexible' },
-  education: { label: 'Education', bucket: 'flexible' },
-  gifts_donations: { label: 'Gifts and donations', bucket: 'flexible' },
-  savings_investment: { label: 'Savings transfer', bucket: 'savings' },
-  transfer: { label: 'Transfer between accounts', bucket: 'other' },
-  debt_payment: { label: 'Debt payment', bucket: 'other' },
-  fees: { label: 'Fees', bucket: 'other' },
-  taxes: { label: 'Taxes', bucket: 'other' },
-  other: { label: 'Other', bucket: 'other' },
+/** The bucket's hue: plum income, blue essentials, coral flexible, teal savings, gray the rest. */
+const BUCKET_SWATCHES: Record<Bucket, SwatchColor> = {
+  income: 'plum',
+  essentials: 'blue',
+  flexible: 'coral',
+  savings: 'teal',
+  other: 'flow-tax',
+  transfer: 'flow-tax',
 };
 
-export function categoryInfo(category: Category): CategoryInfo {
-  return CATEGORIES[category];
+const BUCKET_ORDER: readonly Bucket[] = [
+  'income',
+  'essentials',
+  'flexible',
+  'savings',
+  'other',
+  'transfer',
+];
+
+/** The swatch for a bucket; the grey of Other when the row has no category yet. */
+export function bucketSwatch(bucket: Bucket | null): SwatchColor {
+  return bucket ? BUCKET_SWATCHES[bucket] : 'flow-tax';
 }
 
-const isCategory = (id: string): id is Category => Object.hasOwn(CATEGORIES, id);
+/** In the API's category order. */
+export const CATEGORY_LABELS: Record<Category, string> = {
+  income: 'Income',
+  transfer: 'Transfer between accounts',
+  housing: 'Housing',
+  utilities: 'Utilities',
+  phone_internet: 'Phone and internet',
+  groceries: 'Groceries',
+  dining: 'Dining',
+  transport: 'Transport',
+  subscriptions: 'Subscriptions',
+  insurance: 'Insurance',
+  healthcare: 'Healthcare',
+  shopping: 'Shopping',
+  entertainment: 'Entertainment',
+  travel: 'Travel',
+  personal_care: 'Personal care',
+  education: 'Education',
+  gifts_donations: 'Gifts and donations',
+  cash: 'Cash',
+  fees: 'Fees',
+  taxes: 'Taxes',
+  debt_payment: 'Debt payment',
+  savings_investment: 'Savings transfer',
+  other: 'Other',
+};
+
+const isCategory = (id: string): id is Category => Object.hasOwn(CATEGORY_LABELS, id);
+
+/**
+ * The bucket the summary files a category under. A category the map does not
+ * name (an id newer than the summary on screen) counts as `other`, the bucket
+ * whose left over the API counts everything unnamed in.
+ */
+export function bucketOf(category: string, categoryBuckets: CategoryBuckets): Bucket {
+  const bucket = Object.hasOwn(categoryBuckets, category) ? categoryBuckets[category] : undefined;
+  return bucket ?? 'other';
+}
 
 /**
  * The label for a category id read as a plain string (the summary's
  * `CategoryTotal.category`); an id this file does not know yet reads as words.
  */
 export function categoryLabel(id: string): string {
-  if (isCategory(id)) return CATEGORIES[id].label;
+  if (isCategory(id)) return CATEGORY_LABELS[id];
   const words = id.replaceAll('_', ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -81,14 +106,17 @@ export interface CategoryGroup {
   categories: { id: Category; label: string }[];
 }
 
-/** Categories grouped by bucket, in bucket order, for the category select's optgroups. */
-export function categoryGroups(): CategoryGroup[] {
-  const entries = Object.entries(CATEGORIES) as [Category, CategoryInfo][];
+/**
+ * Categories grouped by the bucket the summary gives each, in bucket order,
+ * for the category select's optgroups; a bucket with no category is left out.
+ */
+export function categoryGroups(categoryBuckets: CategoryBuckets): CategoryGroup[] {
+  const ids = Object.keys(CATEGORY_LABELS) as Category[];
   return BUCKET_ORDER.map((bucket) => ({
     bucket,
-    label: BUCKETS[bucket].label,
-    categories: entries
-      .filter(([, info]) => info.bucket === bucket)
-      .map(([id, info]) => ({ id, label: info.label })),
-  }));
+    label: BUCKET_LABELS[bucket],
+    categories: ids
+      .filter((id) => bucketOf(id, categoryBuckets) === bucket)
+      .map((id) => ({ id, label: CATEGORY_LABELS[id] })),
+  })).filter((group) => group.categories.length > 0);
 }

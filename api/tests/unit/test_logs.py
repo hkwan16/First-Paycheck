@@ -66,6 +66,36 @@ def test_exceptions_stay_on_one_line() -> None:
     assert "ValueError: boom" in entry["exc"]
 
 
+def database_error_record() -> logging.LogRecord:
+    from sqlalchemy.exc import IntegrityError
+
+    try:
+        raise IntegrityError(
+            "INSERT INTO category_rules (merchant_norm)\n  VALUES (%(merchant)s)",
+            {"merchant": "SECRET-MERCHANT-42"},
+            Exception(
+                'duplicate key value violates unique constraint "category_rules_key"\n'
+                "DETAIL:  Key (merchant_norm)=(SECRET-MERCHANT-42) already exists."
+            ),
+        )
+    except IntegrityError:
+        made = record("job %s failed", "j1")
+        made.exc_info = sys.exc_info()
+    return made
+
+
+@pytest.mark.parametrize("formatter", [logs.JsonFormatter(), logs.TextFormatter()])
+def test_a_database_errors_traceback_keeps_only_the_drivers_first_line(
+    formatter: logging.Formatter,
+) -> None:
+    """Spec 001 rule 28 (issue 321): no statement, parameters or DETAIL in a log line."""
+    line = formatter.format(database_error_record())
+    assert "duplicate key value violates unique constraint" in line
+    assert "sqlalchemy.exc.IntegrityError" in line
+    for leak in ("INSERT", "[SQL", "[parameters", "DETAIL", "SECRET-MERCHANT-42"):
+        assert leak not in line
+
+
 def test_context_fields_join_every_line_in_their_block() -> None:
     formatter = logs.JsonFormatter()
     with logs.log_context(request_id="r1"), logs.log_context(user_id="u1"):

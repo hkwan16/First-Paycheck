@@ -116,7 +116,7 @@ describe('EmergencyFundCard before a decision', () => {
     expect(rows).toEqual([
       ['Target, 3 months of essentials', '$5,469.75'],
       ['Suggested range, 3 to 6 months', '$5,469.75 to $10,939.50'],
-      ['Already saved', '39.12% of the target'],
+      ['Already saved', '39% of the target'],
       ['Still to save', '$3,329.75'],
       ['Months to reach it', '12 months'],
       ['Per paycheck, 24 paychecks a year', '$150.00'],
@@ -154,6 +154,36 @@ describe('EmergencyFundCard before a decision', () => {
     expect(within(result()).getByText('Already there')).toBeInTheDocument();
   });
 
+  it('rounds the funded share down, so 99.6% is not "100% of the target" (issue 285)', async () => {
+    decisionsReady();
+    await renderLoaded();
+    enter('Monthly transfer to savings', '300');
+    const bar = () =>
+      within(result()).getByRole('progressbar', { name: 'Emergency fund progress' });
+    const row = (label: string) =>
+      within(result()).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+
+    // The API's own results for a balance 99.4% and 99.6% of the way there, then at it.
+    enter('Saved so far', '5,436.93');
+    await settle();
+    await waitFor(() => expect(row('Still to save')).toBe('$32.82'));
+    expect(row('Already saved')).toBe('99% of the target');
+    expect(bar()).toHaveAttribute('aria-valuetext', '99% of the target');
+    expect(bar()).toHaveAttribute('aria-valuenow', '99.4');
+
+    enter('Saved so far', '5,447.87');
+    await settle();
+    await waitFor(() => expect(row('Still to save')).toBe('$21.88'));
+    expect(row('Already saved')).toBe('99% of the target');
+    expect(bar()).toHaveAttribute('aria-valuetext', '99% of the target');
+
+    enter('Saved so far', '6,000');
+    await settle();
+    await waitFor(() => expect(row('Still to save')).toBe('$0.00'));
+    expect(row('Already saved')).toBe('100% of the target');
+    expect(bar()).toHaveAttribute('aria-valuetext', '100% of the target');
+  });
+
   it('says what to fix in an amount and sends nothing until it reads', async () => {
     decisionsReady();
     const seen = requests();
@@ -162,9 +192,29 @@ describe('EmergencyFundCard before a decision', () => {
     enter('Essential spending per month', 'a lot');
     await settle();
     expect(field('Essential spending per month')).toHaveAccessibleDescription(
-      'Enter an amount above $0, like 1,823.25.',
+      'Enter an amount, like 1,823.25.',
     );
     expect(result()).toHaveTextContent('Enter your essential spending to see your numbers.');
+    expect(seen.calc).toEqual([]);
+  });
+
+  it('names what is wrong with an amount: too large, or too many digits after the point (issue 238)', async () => {
+    decisionsReady();
+    const seen = requests();
+    await renderLoaded();
+    enter('Essential spending per month', '99999999999999');
+    expect(field('Essential spending per month')).toHaveAccessibleDescription(
+      'Enter an amount above $0 and up to $1,000,000.00.',
+    );
+    enter('Essential spending per month', '1,234.567');
+    expect(field('Essential spending per month')).toHaveAccessibleDescription(
+      'Enter at most two digits after the decimal point, like 1,823.25.',
+    );
+    enter('Saved so far', '-5');
+    expect(field('Saved so far')).toHaveAccessibleDescription(
+      'Enter an amount from $0 to $1,000,000,000.00.',
+    );
+    await settle();
     expect(seen.calc).toEqual([]);
   });
 

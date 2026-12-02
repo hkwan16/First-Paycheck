@@ -24,7 +24,9 @@ import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/dates';
 import { asEmergencyFundInputs, currentDecision, decisionSaveState } from '@/lib/decisions';
 import { toneText } from '@/lib/design/tone';
-import { formatMoney, formatRate } from '@/lib/money';
+import { formatFundedShare, formatMoney } from '@/lib/money';
+import { MAX_BALANCE_CENTS, MAX_PERIOD_CENTS } from '@/lib/entry-limits';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import { ReviewNotice } from './ReviewNotice';
@@ -99,9 +101,16 @@ export function EmergencyFundCard() {
   const contributionValue =
     contribution ?? amountText(goalContribution ?? saved?.monthly_contribution_cents);
 
-  const essentialsRead = readAmount(essentialsValue, { example: '1,823.25', positive: true });
-  const balanceRead = readAmount(balanceValue, { example: '2,140.00' });
-  const contributionRead = readAmount(contributionValue, { example: CONTRIBUTION_EXAMPLE });
+  const essentialsRead = readAmount(essentialsValue, {
+    example: '1,823.25',
+    max: MAX_PERIOD_CENTS,
+    positive: true,
+  });
+  const balanceRead = readAmount(balanceValue, { example: '2,140.00', max: MAX_BALANCE_CENTS });
+  const contributionRead = readAmount(contributionValue, {
+    example: CONTRIBUTION_EXAMPLE,
+    max: MAX_PERIOD_CENTS,
+  });
 
   // The spending summary and accounts only fill in starting values; the card waits for them.
   const loaded =
@@ -132,11 +141,24 @@ export function EmergencyFundCard() {
         }
       : null;
   const calc = useCalc(CALC_PATH, inputs);
-  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null));
+  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null), {
+    timeZone: profile.data?.time_zone,
+  });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with a field changed and not saved asks first (issue 259).
+  const edited =
+    essentials !== null || months !== null || balance !== null || contribution !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: periods !== null && edited && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
 
   const savedResult = current?.result as { funded?: unknown; horizon_months?: unknown } | undefined;
 
@@ -296,7 +318,7 @@ function FundResult({ inputs, missing, calc, periods, monthsValue }: FundResultP
           tone={fundBarTone(result)}
           value={Number(result.funded_pct)}
           label="Emergency fund progress"
-          valueText={`${formatRate(result.funded_pct)} of the target`}
+          valueText={`${formatFundedShare(result.funded_pct)} of the target`}
         />
         <FundResultRows
           result={result}

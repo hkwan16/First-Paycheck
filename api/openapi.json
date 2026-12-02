@@ -742,6 +742,7 @@
               "personal_care",
               "education",
               "gifts_donations",
+              "cash",
               "fees",
               "taxes",
               "debt_payment",
@@ -1309,6 +1310,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1362,7 +1375,8 @@
           "inputs",
           "result",
           "is_current",
-          "review"
+          "review",
+          "explain_job_id"
         ],
         "title": "DecisionOut",
         "type": "object"
@@ -1393,6 +1407,18 @@
             "format": "uuid",
             "title": "Decision Id",
             "type": "string"
+          },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
           },
           "goal_id": {
             "anyOf": [
@@ -1430,7 +1456,8 @@
           "supersedes_id",
           "created_at",
           "calendar_event_id",
-          "goal_id"
+          "goal_id",
+          "explain_job_id"
         ],
         "title": "DecisionSaved",
         "type": "object"
@@ -1535,6 +1562,10 @@
         "properties": {
           "can_read_again": {
             "title": "Can Read Again",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "title": "Can Remove",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -1699,6 +1730,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names",
@@ -1714,6 +1746,10 @@
         "properties": {
           "can_read_again": {
             "title": "Can Read Again",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "title": "Can Remove",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -1841,6 +1877,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names"
@@ -2038,7 +2075,7 @@
           },
           "monthly_contribution_cents": {
             "description": "What the user adds each month",
-            "maximum": 100000000000.0,
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Monthly Contribution Cents",
             "type": "integer"
@@ -2046,7 +2083,7 @@
           "monthly_essentials_cents": {
             "description": "Essential spending per month, as the user confirmed it",
             "exclusiveMinimum": 0.0,
-            "maximum": 100000000000.0,
+            "maximum": 100000000.0,
             "title": "Monthly Essentials Cents",
             "type": "integer"
           },
@@ -2874,7 +2911,7 @@
           "monthly_contribution_cents": {
             "anyOf": [
               {
-                "maximum": 100000000000.0,
+                "maximum": 100000000.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -2938,6 +2975,18 @@
             "title": "Git Sha",
             "type": "string"
           },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tick At"
+          },
           "plaid": {
             "$ref": "#/components/schemas/PlaidHealth"
           },
@@ -2960,6 +3009,7 @@
           "git_sha",
           "alembic_revision",
           "worker",
+          "last_tick_at",
           "plaid"
         ],
         "title": "Health",
@@ -2984,7 +3034,7 @@
             "title": "Coinsurance Pct"
           },
           "deductible_cents": {
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Deductible Cents",
             "type": "integer"
@@ -3013,14 +3063,14 @@
           },
           "oop_max_cents": {
             "description": "The out-of-pocket maximum",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Oop Max Cents",
             "type": "integer"
           },
           "premium_per_period_cents": {
             "description": "The employee's premium per paycheck",
-            "maximum": 100000000000.0,
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Premium Per Period Cents",
             "type": "integer"
@@ -3044,7 +3094,7 @@
         "properties": {
           "employee_hsa_cents": {
             "description": "What the user plans to put into an HSA in the year themselves",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Employee Hsa Cents",
             "type": "integer"
@@ -3102,7 +3152,7 @@
           "salary_cents": {
             "description": "Annual salary, for the marginal rate",
             "exclusiveMinimum": 0.0,
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "title": "Salary Cents",
             "type": "integer"
           },
@@ -3313,7 +3363,8 @@
           "recurring.detect",
           "checkin.monthly",
           "schedule.tick",
-          "plan.export"
+          "plan.export",
+          "explain.write"
         ],
         "title": "JobKind",
         "type": "string"
@@ -3452,10 +3503,27 @@
             "title": "Pay Periods Per Year",
             "type": "integer"
           },
+          "pay_stub_contribution_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate the newest confirmed pay stub shows going in now, for rule 8a's comparison only; null means no stub rate is known",
+            "title": "Pay Stub Contribution Pct"
+          },
           "salary_cents": {
             "description": "Annual base salary in cents",
             "exclusiveMinimum": 0.0,
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "title": "Salary Cents",
             "type": "integer"
           },
@@ -3540,11 +3608,39 @@
             "title": "Missed Cents",
             "type": "integer"
           },
+          "per_paycheck_after_tax_change_from_stub_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": -100000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rule 8a: the same after federal income tax at the marginal rate; null without a stub rate",
+            "title": "Per Paycheck After Tax Change From Stub Cents"
+          },
           "per_paycheck_after_tax_cost_cents": {
             "maximum": 100000000000.0,
             "minimum": 0.0,
             "title": "Per Paycheck After Tax Cost Cents",
             "type": "integer"
+          },
+          "per_paycheck_change_from_stub_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": -100000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rule 8a: what the chosen rate takes from each paycheck before tax against the rate the pay stub shows, signed (negative: take-home pay goes up); null without a stub rate",
+            "title": "Per Paycheck Change From Stub Cents"
           },
           "per_paycheck_cost_delta_cents": {
             "maximum": 100000000000.0,
@@ -3566,7 +3662,9 @@
           "deferral_limit_cents",
           "capped",
           "compensation_capped",
-          "citation_keys"
+          "citation_keys",
+          "per_paycheck_change_from_stub_cents",
+          "per_paycheck_after_tax_change_from_stub_cents"
         ],
         "title": "K401MatchResult",
         "type": "object"
@@ -4663,6 +4761,11 @@
             "title": "Review",
             "type": "array"
           },
+          "saved_on": {
+            "format": "date",
+            "title": "Saved On",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -4673,6 +4776,7 @@
           "calculator",
           "version",
           "created_at",
+          "saved_on",
           "inputs",
           "result",
           "figures",
@@ -4887,6 +4991,8 @@
               {
                 "enum": [
                   "on_plan",
+                  "ahead",
+                  "behind",
                   "over",
                   "under"
                 ],
@@ -5347,7 +5453,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
-                "maximum": 100000000000.0,
+                "maximum": 1000000000.0,
                 "type": "integer"
               },
               {
@@ -5480,7 +5586,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
-                "maximum": 100000000000.0,
+                "maximum": 1000000000.0,
                 "type": "integer"
               },
               {
@@ -5524,6 +5630,24 @@
             ],
             "title": "Start Date"
           },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The IANA zone the browser last reported (spec 019 rule 5), null before the first report; dates are then taken in America/New_York.",
+            "title": "Time Zone"
+          },
+          "today": {
+            "description": "The person's today in their zone (spec 019 rule 2). Computed on read.",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -5552,6 +5676,8 @@
         },
         "required": [
           "updated_at",
+          "time_zone",
+          "today",
           "pay_schedule",
           "salary_review"
         ],
@@ -6104,6 +6230,7 @@
               "personal_care",
               "education",
               "gifts_donations",
+              "cash",
               "fees",
               "taxes",
               "debt_payment",
@@ -6129,7 +6256,7 @@
         "description": "The newest stub's yearly pay beside the saved salary, for the question.",
         "properties": {
           "annual_salary_cents": {
-            "description": "The stub's gross pay times its pay periods a year (spec 005 rule 24a)",
+            "description": "The stub's gross pay times its pay periods a year (spec 005 rule 24a), to the nearest dollar",
             "title": "Annual Salary Cents",
             "type": "integer"
           },
@@ -6472,6 +6599,25 @@
         "title": "TierProposal",
         "type": "object"
       },
+      "TimeZoneIn": {
+        "additionalProperties": false,
+        "description": "The browser's zone, ``Intl.DateTimeFormat().resolvedOptions().timeZone``.",
+        "properties": {
+          "time_zone": {
+            "examples": [
+              "America/Los_Angeles"
+            ],
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone"
+        ],
+        "title": "TimeZoneIn",
+        "type": "object"
+      },
       "TransactionOut": {
         "properties": {
           "account_id": {
@@ -6504,6 +6650,7 @@
                   "personal_care",
                   "education",
                   "gifts_donations",
+                  "cash",
                   "fees",
                   "taxes",
                   "debt_payment",
@@ -6738,7 +6885,7 @@
           "current_withholding_per_paycheck_cents": {
             "anyOf": [
               {
-                "maximum": 100000000000.0,
+                "maximum": 100000000.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -6752,7 +6899,7 @@
           "deductions_cents": {
             "default": 0,
             "description": "Step 4(b), for the year",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Deductions Cents",
             "type": "integer"
@@ -6760,7 +6907,7 @@
           "dependents_credit_cents": {
             "default": 0,
             "description": "Step 3, for the year",
-            "maximum": 100000000000.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Dependents Credit Cents",
             "type": "integer"
@@ -6768,7 +6915,7 @@
           "expected_deductions_cents": {
             "anyOf": [
               {
-                "maximum": 100000000000.0,
+                "maximum": 1000000000.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -6782,7 +6929,7 @@
           "extra_withholding_cents": {
             "default": 0,
             "description": "Step 4(c), per paycheck",
-            "maximum": 100000000000.0,
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Extra Withholding Cents",
             "type": "integer"
@@ -6800,7 +6947,7 @@
           "health_premium_per_paycheck_cents": {
             "default": 0,
             "description": "Pre-tax health premium per paycheck, from the saved health plan",
-            "maximum": 100000000000.0,
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Health Premium Per Paycheck Cents",
             "type": "integer"
@@ -6829,7 +6976,7 @@
           "other_income_cents": {
             "default": 0,
             "description": "Step 4(a), for the year",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Other Income Cents",
             "type": "integer"
@@ -6837,7 +6984,7 @@
           "other_jobs_wages_cents": {
             "default": 0,
             "description": "The household's other jobs' annual wages, for the projection",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Other Jobs Wages Cents",
             "type": "integer"
@@ -6845,7 +6992,7 @@
           "other_jobs_withholding_cents": {
             "default": 0,
             "description": "Federal income tax those jobs withhold in the year",
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Other Jobs Withholding Cents",
             "type": "integer"
@@ -6863,7 +7010,7 @@
           "salary_cents": {
             "description": "Annual salary from this job",
             "exclusiveMinimum": 0.0,
-            "maximum": 100000000000.0,
+            "maximum": 1000000000.0,
             "title": "Salary Cents",
             "type": "integer"
           },
@@ -6932,6 +7079,23 @@
             "description": "The refund (negative, balance due) at the current withholding, against the same tax; null without it",
             "title": "Current Refund Cents"
           },
+          "current_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the refund at the current withholding",
+            "title": "Current Standing"
+          },
           "health_premium_annual_cents": {
             "maximum": 100000000000.0,
             "minimum": 0.0,
@@ -6954,6 +7118,23 @@
             "minimum": -100000000000.0,
             "title": "Projected Refund Cents",
             "type": "integer"
+          },
+          "projected_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the projected refund reads: a refund, a balance due, or about even (within 50 cents a paycheck of zero, the rounding payroll is allowed)",
+            "title": "Projected Standing"
           },
           "projected_tax_after_credits_cents": {
             "maximum": 100000000000.0,
@@ -6992,6 +7173,23 @@
             "minimum": -100000000000.0,
             "title": "Suggested Refund Cents",
             "type": "integer"
+          },
+          "suggested_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the refund with the suggested entries",
+            "title": "Suggested Standing"
           },
           "suggestion": {
             "enum": [
@@ -7047,10 +7245,13 @@
           "projected_refund_cents",
           "current_annual_withholding_cents",
           "current_refund_cents",
+          "projected_standing",
+          "current_standing",
           "suggestion",
           "suggested_extra_withholding_cents",
           "suggested_deductions_cents",
           "suggested_refund_cents",
+          "suggested_standing",
           "citation_keys"
         ],
         "title": "W4Result",
@@ -7733,7 +7934,7 @@
     },
     "/cashflow": {
       "get": {
-        "description": "Gross-to-net lines of each pay stub and the spending summary; the last full UTC\nmonth by default.",
+        "description": "Gross-to-net lines of each pay stub and the spending summary; by default the last\nfull month before the person's today.",
         "operationId": "get_cashflow",
         "parameters": [
           {
@@ -8469,6 +8670,76 @@
       }
     },
     "/docs/{document_id}": {
+      "delete": {
+        "description": "Remove a failed upload's row and file, or retire a confirmed document a\nnewer confirm superseded, which keeps its stub (spec 005 rule 22j) or its\nplans (spec 013 rule 14a).",
+        "operationId": "remove_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Document",
+        "tags": [
+          "docs"
+        ]
+      },
       "get": {
         "description": "One document, with its proposal while it is being reviewed.",
         "operationId": "get_document",
@@ -9006,7 +9277,7 @@
     },
     "/health": {
       "get": {
-        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last 5 minutes and whether Plaid is configured\n(setting names only). No auth.",
+        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last three minutes and when its scheduler last\nticked, and whether Plaid is configured (setting names only). No auth.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -9504,7 +9775,7 @@
         ]
       },
       "put": {
-        "description": "Replace the profile.",
+        "description": "Replace the profile, except its time zone.",
         "operationId": "put_profile",
         "requestBody": {
           "content": {
@@ -9564,6 +9835,63 @@
           }
         ],
         "summary": "Put Profile",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/profile/time-zone": {
+      "put": {
+        "description": "Save the browser's time zone, making the profile when there is none (spec 019 rule 5).",
+        "operationId": "put_time_zone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeZoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Time Zone",
         "tags": [
           "profile"
         ]
@@ -9728,7 +10056,7 @@
     },
     "/spending/summary": {
       "get": {
-        "description": "Income, spending by bucket and what is left over; the last full UTC month by default.",
+        "description": "Income, spending by bucket and what is left over; by default the last full month\nbefore the person's today.",
         "operationId": "spending_summary",
         "parameters": [
           {
@@ -10210,6 +10538,7 @@
                     "personal_care",
                     "education",
                     "gifts_donations",
+                    "cash",
                     "fees",
                     "taxes",
                     "debt_payment",

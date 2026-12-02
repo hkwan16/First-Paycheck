@@ -1,12 +1,15 @@
 """What a saved decision changes besides the ``decisions`` row (spec 007 rules
-14-16, spec 011 rules 9-14, spec 012 rules 14-15, spec 014 rule 18).
+14-16, spec 011 rules 9-14, spec 012 rules 14-15, spec 014 rule 18, spec 008
+rule 20a).
 
 ``POST /decisions`` calls ``check_saveable`` before it inserts anything and
 ``apply`` right after the insert, in the same transaction, so a failure here
 saves nothing. Every read and write runs in the request's RLS session; dates
 come from ``calc/pay_dates.py``. ``reproject_goal`` is the save's projection
 of the emergency fund goal, which ``PATCH /goals/{id}`` reuses when the goal's
-contribution changes (spec 011 rule 17a).
+contribution changes (spec 011 rule 17a). ``queue_explanation`` queues the
+``explain.write`` job that writes the decision's explanation (spec 008 rule
+20a), in the same transaction, so a save that fails queues nothing.
 """
 
 from __future__ import annotations
@@ -14,13 +17,14 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
+from app.explanations import is_explainable
 from app.pay_schedule import pay_schedule
 from calc.emergency_fund import EmergencyFundInput, EmergencyFundResult, emergency_fund
 from calc.health_plans import HealthPlansInput
@@ -32,6 +36,7 @@ from calc.pay_dates import (
     frequency_named,
     next_pay_date,
 )
+from calc.types import STORED
 from calc.w4 import W4Input
 from db.enums import (
     AccountRole,
@@ -40,9 +45,11 @@ from db.enums import (
     CalendarStatus,
     GoalKind,
     GoalStatus,
+    JobKind,
 )
 from db.models import Account, CalendarEvent, Decision, Goal, Profile
 from db.pay_stubs import latest_pay_date
+from jobs import queue
 
 __all__ = [
     "ELECTION_CHECK_TITLE",
@@ -54,6 +61,8 @@ __all__ = [
     "Effects",
     "apply",
     "check_saveable",
+    "explain_idempotency_key",
+    "queue_explanation",
     "reproject_goal",
 ]
 
@@ -70,6 +79,9 @@ REVIEW_AFTER_MONTHS = 3
 class Effects:
     calendar_event_id: uuid.UUID | None = None
     goal_id: uuid.UUID | None = None
+    # The ``explain.write`` job that writes the explanation (spec 008 rule 20a);
+    # None for a calculator that is never explained.
+    explain_job_id: uuid.UUID | None = None
 
 
 def check_saveable(inputs: BaseModel) -> None:
@@ -85,6 +97,13 @@ def check_saveable(inputs: BaseModel) -> None:
 def apply(
     session: Session, decision: Decision, inputs: BaseModel, result: BaseModel, today: dt.date
 ) -> Effects:
+    effects = _calendar_and_goal(session, decision, inputs, result, today)
+    return replace(effects, explain_job_id=queue_explanation(session, decision))
+
+
+def _calendar_and_goal(
+    session: Session, decision: Decision, inputs: BaseModel, result: BaseModel, today: dt.date
+) -> Effects:
     if isinstance(inputs, K401MatchInput):
         return _k401(session, decision, inputs, today)
     if isinstance(inputs, EmergencyFundInput) and isinstance(result, EmergencyFundResult):
@@ -94,6 +113,28 @@ def apply(
     if isinstance(inputs, W4Input):
         return _w4(session, decision, inputs, today)
     return Effects()
+
+
+def explain_idempotency_key(decision_id: uuid.UUID) -> str:
+    return f"{JobKind.EXPLAIN_WRITE.value}:{decision_id}"
+
+
+def queue_explanation(session: Session, decision: Decision) -> uuid.UUID | None:
+    """Spec 008 rule 20a: queue the job that writes the decision's explanation.
+
+    One job per decision: the idempotency key returns the first job to a repeated
+    call. A calculator the explain route does not explain (an emergency fund,
+    spec 011 rule 18) queues nothing.
+    """
+    if not is_explainable(decision.calculator):
+        return None
+    return queue.enqueue(
+        session,
+        user_id=decision.user_id,
+        kind=JobKind.EXPLAIN_WRITE,
+        payload={"decision_id": str(decision.id)},
+        idempotency_key=explain_idempotency_key(decision.id),
+    )
 
 
 def _pay_frequency(session: Session, user_id: uuid.UUID, periods: int) -> PayFrequency:
@@ -127,8 +168,11 @@ def reproject_goal(session: Session, goal: Goal, today: dt.date) -> dt.date | No
     decision = session.get(Decision, goal.decision_id) if goal.decision_id else None
     if decision is None or decision.calculator != CalculatorKind.EMERGENCY_FUND:
         return None
+    # The decision's stored inputs (spec 007 rule 2b); PATCH /goals held the new
+    # contribution to its entry limit (spec 011 rule 8a).
     inputs = EmergencyFundInput.model_validate(
-        {**decision.inputs, "monthly_contribution_cents": goal.monthly_contribution_cents}
+        {**decision.inputs, "monthly_contribution_cents": goal.monthly_contribution_cents},
+        context=STORED,
     )
     first = _next_pay_date(session, decision.user_id, inputs.pay_periods_per_year, today)
     return _target_date(first, emergency_fund(inputs))
