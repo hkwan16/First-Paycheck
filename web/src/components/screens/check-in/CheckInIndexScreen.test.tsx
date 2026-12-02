@@ -16,6 +16,8 @@ import { server } from '@/test/msw/server';
 import { act, renderWithProviders as render, screen, waitFor, within } from '@/test/render';
 import { CheckInIndexScreen } from './CheckInIndexScreen';
 
+afterEach(() => server.events.removeAllListeners());
+
 describe('CheckInIndexScreen', () => {
   it('lists check-ins newest first with their finding and handled counts', async () => {
     render(<CheckInIndexScreen />);
@@ -55,17 +57,33 @@ describe('CheckInIndexScreen', () => {
     expect(await within(card).findByText('As of Nov 15, 2026')).toBeInTheDocument();
   });
 
-  it('says when the list could not load', async () => {
+  it('says when the list could not load, and Try again reads it again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/check-ins') reads += 1;
+    });
     server.use(
-      http.get(apiUrl('/check-ins'), () =>
-        HttpResponse.json(
-          { error: { code: 'internal_error', message: 'Something went wrong.' } },
-          { status: 500 },
-        ),
+      http.get(
+        apiUrl('/check-ins'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
       ),
     );
-    render(<CheckInIndexScreen />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+    const { user } = render(<CheckInIndexScreen />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    expect(screen.queryByRole('list', { name: 'Check-ins' })).toBeNull();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    const list = await screen.findByRole('list', { name: 'Check-ins' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
   });
 });
 

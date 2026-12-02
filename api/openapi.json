@@ -8671,7 +8671,7 @@
     },
     "/docs/{document_id}": {
       "delete": {
-        "description": "Remove a failed upload's row and file, or retire a confirmed copy a newer\nconfirm superseded, which keeps its stub (spec 005 rule 22j).",
+        "description": "Remove a failed upload's row and file, or retire a confirmed document a\nnewer confirm superseded, which keeps its stub (spec 005 rule 22j) or its\nplans (spec 013 rule 14a).",
         "operationId": "remove_document",
         "parameters": [
           {

@@ -397,9 +397,12 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   `db/pay_stubs.py:superseding_document`). The `pay_stubs` row stays: an older copy's
   `superseded_by_id`, the profile's `salary_pay_stub_id` and the check-in's
   `paycheck_id`s point at it, and deleting it would rename findings. Anything else is
-  409 `document_in_use` (a current stub, a benefits summary) or `document_in_progress`
-  (not confirmed yet); `DocumentOut.can_remove` (`routers/docs.py:can_remove`) is the
-  one place the rule lives, and the web offers Remove from it.
+  409 `document_in_use` (a current stub, the newest benefits summary) or
+  `document_in_progress` (not confirmed yet); `DocumentOut.can_remove`
+  (`routers/docs.py:can_remove`) is the one place the rule lives, and the web offers
+  Remove from it. A benefits summary a newer confirmed summary superseded is retired the
+  same way, as replaced by the newest (`db/benefits.py:newest_confirmed_summary`), and
+  its `benefits_plans` rows stay (spec 013 rule 14a, issue 311).
 - **One spelling per employer** (rule 20a, issue 264): `add_confirmed` stores the
   employer name as the user's earliest stub with that `employer_key` spelled it
   (`db/pay_stubs.py:known_employer_name`), inside the confirm's advisory lock, so

@@ -331,6 +331,36 @@ describe('CheckInScreen', () => {
     expect(screen.queryByRole('region', { name: 'Overdue' })).toBeNull();
   });
 
+  it('says when the dates could not load, and Try again reads them again (issue 281)', async () => {
+    db.calendar = novemberCalendar();
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/calendar') reads += 1;
+    });
+    server.use(
+      http.get(
+        apiUrl('/calendar'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { user } = await open();
+    const comingUp = await screen.findByRole('region', { name: 'Coming up' });
+    const alert = await within(comingUp).findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    expect(within(comingUp).queryByRole('list', { name: 'Upcoming dates' })).toBeNull();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await within(comingUp).findByText('Health plan enrollment deadline');
+    expect(within(comingUp).queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
+  });
+
   it('says nothing else is due when only overdue dates remain', async () => {
     db.calendar = [{ ...novemberCalendar()[0]!, due_at: '2026-10-31', overdue: true }];
     await open();
@@ -433,6 +463,37 @@ describe('CheckInScreen', () => {
       expect(screen.queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
     );
     expect(handledBadge(findings)).toHaveTextContent('0 of 7 handled');
+  });
+
+  it('says when the check-in could not load, and Try again reads it again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === `/check-ins/${NOVEMBER_ID}`) reads += 1;
+    });
+    server.use(
+      http.get(
+        apiUrl('/check-ins/:id'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { user } = render(<CheckInScreen checkInId={NOVEMBER_ID} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    expect(screen.getByRole('heading', { level: 1, name: 'Monthly check-in' })).toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'November check-in' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'What changed' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
   });
 
   it('says a check-in it cannot find is not there, and links to the list', async () => {
