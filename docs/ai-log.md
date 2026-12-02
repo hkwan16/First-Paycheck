@@ -1791,3 +1791,21 @@ Every entry has a dated heading and these fields, in this order. A field that do
 **Fix:** Seed markers for existing jobs during migration; save and backfill create a marker in the job's transaction and backfill excludes marked decisions. The marker carries only decision and owner IDs, not the job's text or result.
 
 **Time saved or lost:** Not measured.
+
+## 2026-12-02: Dead scheduler tick rearm delay
+
+**Task:** Repair the full API test failure that appeared after reconciling the about-even verifier branch.
+
+**Tool:** Factory Droid (GPT-6 Sol), disposable local PostgreSQL.
+
+**Prompt or skill:** Reproduce the failure before changing the scheduler.
+
+**What it produced:** A regression assertion for the rearmed tick's delay and a worker change that queues a replacement tick one interval out after a tick dies.
+
+**What was wrong:** A dead tick was immediately replaced. Its timestamp tied queued user work, so Postgres could choose the replacement first and run the known-broken scheduler again instead of serving the waiting jobs.
+
+**How it was caught:** The full CI API suite failed `test_a_dead_tick_is_rearmed_while_other_jobs_keep_worker_busy`; the focused scheduler suite passed after resetting the disposable database and applying the delay.
+
+**Fix:** Keep initial worker startup immediate, but schedule a replacement for a dead tick after the normal 60-second interval.
+
+**Time saved or lost:** Not measured.

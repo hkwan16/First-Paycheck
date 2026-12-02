@@ -218,6 +218,13 @@ def test_a_dead_tick_is_rearmed_after_its_failed_attempt(empty_queue: Connection
         ("dead", 5, "RuntimeError: the scheduler is broken"),
         ("queued", 0, None),
     ]
+    delay = empty_queue.execute(
+        text(
+            "SELECT extract(epoch FROM run_after - now())::int FROM jobs"
+            " WHERE kind = 'schedule.tick' AND status = 'queued'"
+        )
+    ).scalar_one()
+    assert delay == scheduler.TICK_INTERVAL_SECONDS
 
 
 def test_a_dead_tick_is_rearmed_while_other_jobs_keep_worker_busy(
