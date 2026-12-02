@@ -131,7 +131,9 @@ export function Match401kCard() {
   const { data: result, inputs: sent } = calc;
   useUnsavedGuard({
     dirty:
-      planFormDirty ||
+      // A profile save can retire the form before its final dirty notification
+      // settles. Only edits in a form still on screen can block navigation.
+      (planFormDirty && (editing || (loaded && !!payStub && needsPlanDetails(profile.data)))) ||
       (contribution !== null &&
         (state.status !== 'saved' || (editing && Number(saved?.contribution_pct) !== pct))),
     save:
