@@ -34,7 +34,7 @@ import {
 import { toneText } from '@/lib/design/tone';
 import { formatRate } from '@/lib/money';
 import { whyRoute } from '@/lib/routes';
-import { useUnsavedGuard } from '@/lib/unsaved-guard';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
   K401_CONTEXT_INPUTS,
@@ -144,7 +144,9 @@ export function Match401kCard() {
   const { data: result, inputs: sent } = calc;
   useUnsavedGuard({
     dirty:
-      planFormDirty ||
+      // A profile save can retire the form before its final dirty notification
+      // settles. Only edits in a form still on screen can block navigation.
+      (planFormDirty && (editing || (loaded && !!payStub && needsPlanDetails(profile.data)))) ||
       (contribution !== null &&
         (state.status !== 'saved' || (editing && Number(saved?.contribution_pct) !== pct))),
     save:
@@ -176,7 +178,7 @@ export function Match401kCard() {
           This step reads your tax year and pay schedule from a confirmed pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -372,7 +374,7 @@ function Calculator({
             Change plan details
           </Button>
           {whyHref && (
-            <Link href={whyHref} className="text-small">
+            <Link href={whyHref} onClick={guardLeaving} className="text-small">
               Why this decision
             </Link>
           )}

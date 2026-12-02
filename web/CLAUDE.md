@@ -807,10 +807,14 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   current; a save that fails closes the dialog and the card's notice says why). Following a held
   link clicks it again past the guard, so the navigation is the link's own (land at top and
   all). The browser's ways out (close, reload, a typed address) get `beforeunload`, which only
-  the browser can word. Links inside a card (the W-4's to the 401(k) and health plan steps, Why
-  this decision) are not guarded. A Playwright spec that edits a card and then follows a footer
-  or nav link must choose in the dialog; `page.goto` after an edit gets the `beforeunload`
-  prompt, which Playwright accepts when no `dialog` listener is set.
+  the browser can word. Every link inside a card that leaves the step takes the same `onClick`
+  (issue 282, spec 018 rule 6b): the W-4's "Save your 401(k) decision" and "Choose your health
+  plan", each card's "Why this decision", the "Confirm your pay stub" buttons, the "Add them on
+  the 401(k) step" links and the pay schedule's links to Confirm and Link. Not guarded: a button
+  that opens a form in place ("Change plan details", "Edit plans") and the W-4 result's source,
+  which opens a new tab. A Playwright spec that edits a card and then follows a footer, nav or
+  card link must choose in the dialog; `page.goto` after an edit gets the `beforeunload` prompt,
+  which Playwright accepts when no `dialog` listener is set.
 
 - **Needs review** (spec 007 rules 19a-19e, spec 018 rule 5c, issue 222): the API reports on each
   current decision why it needs review (`review`: what its step read, such as the pay schedule or

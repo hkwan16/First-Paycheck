@@ -32,7 +32,7 @@ import {
 import { formatMoney, formatRate } from '@/lib/money';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_PERIOD_CENTS, MAX_STEP3_CREDITS_CENTS, MAX_YEARLY_CENTS } from '@/lib/entry-limits';
-import { useUnsavedGuard } from '@/lib/unsaved-guard';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -313,7 +313,7 @@ export function W4Card() {
           pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -323,7 +323,10 @@ export function W4Card() {
     body = (
       <Notice tone="blue" compact icon={null}>
         This step needs your yearly salary and how often you are paid.{' '}
-        <Link href={decisionStepRoute('401k_match')}>Add them on the 401(k) step</Link>.
+        <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+          Add them on the 401(k) step
+        </Link>
+        .
       </Notice>
     );
   } else if (question !== null) {
@@ -448,7 +451,7 @@ export function W4Card() {
             }}
           />
           {current && (
-            <Link href={whyRoute(current.id)} className="text-small">
+            <Link href={whyRoute(current.id)} onClick={guardLeaving} className="text-small">
               Why this decision
             </Link>
           )}
@@ -507,11 +510,15 @@ function FromYourDecisions({ id, from }: { id: string; from: FromDecisions }) {
         <p className="m-0 text-tiny text-ink-3">
           A decision you have not saved yet counts as zero here.{' '}
           {from.k401Pct === null && (
-            <Link href={decisionStepRoute('401k_match')}>Save your 401(k) decision</Link>
+            <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+              Save your 401(k) decision
+            </Link>
           )}
           {from.k401Pct === null && from.premium === null && ' · '}
           {from.premium === null && (
-            <Link href={decisionStepRoute('health_plan')}>Choose your health plan</Link>
+            <Link href={decisionStepRoute('health_plan')} onClick={guardLeaving}>
+              Choose your health plan
+            </Link>
           )}
         </p>
       ) : (
