@@ -32,7 +32,9 @@ export function StepFooter({ back, next, status }: StepFooterProps) {
     </>
   );
 
-  // Land at the next page's title and ask before leaving an unsaved edit.
+  // A step change lands at the top of the next page, focus on its title
+  // (lib/land-at-top.ts, issues 172 and 329), and asks first when it would leave
+  // an unsaved edit behind (lib/unsaved-guard.ts, issue 259).
   const step = { ...STEP_LINK, onClick: guardLeaving } as const;
 
   return (
