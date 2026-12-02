@@ -9,7 +9,7 @@ import { NO_SCHEDULE_USER, scheduleUser, submitSignIn, waitForHydration } from '
  * person confirmed an older stub paid every two weeks (stub-01: $3,653.85,
  * 26 paychecks, so plan details saved $95,000.10), saved the 401(k), health
  * plan and W-4 on it, and then confirmed the Acme stub, paid twice a month
- * ($2,708.33, 24 paychecks, $64,999.92 a year).
+ * ($2,708.33, 24 paychecks, $64,999.92 a year, $65,000 to the dollar).
  *
  * The history before the new stub is made through the API with the user's own
  * token, with the calls and bodies the screens send (upload, read, confirm
@@ -260,10 +260,10 @@ test('the 401(k) and W-4 steps ask which salary to use (issue 221)', async ({ pa
     const card = await openStep(page, slug, name);
     const question = card.getByRole('group', { name: 'Which yearly salary should we use?' });
     await expect(question).toContainText(
-      'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $64,999.92 a year.',
+      'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $65,000 a year.',
     );
     await expect(question).toContainText('The salary in your plan details is $95,000.10.');
-    await expect(question.getByRole('button', { name: 'Use $64,999.92' })).toBeVisible();
+    await expect(question.getByRole('button', { name: 'Use $65,000' })).toBeVisible();
     await expect(question.getByRole('button', { name: 'Keep $95,000.10' })).toBeVisible();
     // Nothing is worked out from the old salary on the new schedule meanwhile.
     await expect(card.getByRole('group', { name: 'Your numbers' })).toHaveCount(0);
@@ -277,7 +277,7 @@ test("using the stub's salary and saving again settles every step and the plan",
   await signInAndAuthorize(page);
 
   const k401 = await openStep(page, '401k', '401(k) match');
-  await k401.getByRole('button', { name: 'Use $64,999.92' }).click();
+  await k401.getByRole('button', { name: 'Use $65,000' }).click();
   await expect(k401.getByRole('group', { name: 'Your numbers' })).toBeVisible({
     timeout: 15_000,
   });
@@ -291,7 +291,7 @@ test("using the stub's salary and saving again settles every step and the plan",
     const card = await openStep(page, slug, name);
     await expect(card.getByText('Needs review', { exact: true })).toBeVisible();
     await expect(card).toContainText(SCHEDULE_CHANGED);
-    await expect(card).toContainText('Your yearly salary changed from $95,000.10 to $64,999.92.');
+    await expect(card).toContainText('Your yearly salary changed from $95,000.10 to $65,000.00.');
     const result = card.getByRole('group', { name: 'Your numbers' });
     await expect(result).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
     const save = card.getByRole('button', { name: 'Save again' });

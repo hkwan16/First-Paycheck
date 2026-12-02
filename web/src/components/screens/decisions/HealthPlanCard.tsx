@@ -169,6 +169,7 @@ export function HealthPlanCard() {
   // The badge compares what is decided, the usage left out: it is a what-if (spec 012 rule 18).
   const state = decisionSaveState(current, decidable ? decided : (current?.inputs ?? null), {
     ignore: HEALTH_WHAT_IF_INPUTS,
+    timeZone: profile.data?.time_zone,
   });
   const edit = (apply: () => void) => {
     apply();

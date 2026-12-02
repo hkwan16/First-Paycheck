@@ -54,6 +54,7 @@ def inputs(draw: st.DrawFn) -> K401MatchInput:
                 st.sampled_from(["single", "married_filing_jointly", "head_of_household"])
             ),
             "age": draw(st.integers(18, 80)),
+            "pay_stub_contribution_pct": draw(st.none() | percents(0, 10_000)),
         }
     )
 
@@ -203,6 +204,39 @@ def test_rate_change_figures_agree_in_sign_and_size(data: K401MatchInput, start:
     assert type(after) is int
     assert before * after >= 0
     assert abs(after) <= abs(before)
+
+
+# ---------------------------------------------------------------- rule 8a (issue 270)
+
+
+@EXAMPLES
+@given(inputs())
+def test_the_change_from_the_stub_is_rule_15_against_its_rate(data: K401MatchInput) -> None:
+    result = k401_match(data)
+    stub = data.pay_stub_contribution_pct
+    if stub is None:
+        assert result.per_paycheck_change_from_stub_cents is None
+        assert result.per_paycheck_after_tax_change_from_stub_cents is None
+        return
+    moved = rate_change(data, stub)
+    assert result.per_paycheck_change_from_stub_cents == moved.per_paycheck_cents
+    assert (
+        result.per_paycheck_after_tax_change_from_stub_cents == moved.per_paycheck_after_tax_cents
+    )
+    assert type(result.per_paycheck_change_from_stub_cents) is int
+
+
+@EXAMPLES
+@given(inputs())
+def test_the_stub_rate_changes_nothing_else(data: K401MatchInput) -> None:
+    stub_fields = {
+        "per_paycheck_change_from_stub_cents",
+        "per_paycheck_after_tax_change_from_stub_cents",
+    }
+    without = k401_match(data.model_copy(update={"pay_stub_contribution_pct": None}))
+    assert k401_match(data).model_dump(exclude=stub_fields) == without.model_dump(
+        exclude=stub_fields
+    )
 
 
 @EXAMPLES

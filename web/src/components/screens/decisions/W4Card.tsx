@@ -225,6 +225,7 @@ export function W4Card() {
   // A newer stub alone does not change a saved decision (spec 014 rule 17a).
   const state = decisionSaveState(current, ready ? inputs : (current?.inputs ?? null), {
     ignore: W4_CONTEXT_INPUTS,
+    timeZone: profile.data?.time_zone,
   });
   const edit = (apply: () => void) => {
     apply();

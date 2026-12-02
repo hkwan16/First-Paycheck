@@ -56,6 +56,9 @@ def test_example_1_over_http(client: TestClient) -> None:
             "k401.deferral_limit",
             "k401.federal_brackets",
         ],
+        # Spec 006 rule 8a: no stub rate was sent.
+        "per_paycheck_change_from_stub_cents": None,
+        "per_paycheck_after_tax_change_from_stub_cents": None,
     }
 
 
@@ -241,10 +244,14 @@ def test_w4_over_http(client: TestClient) -> None:
         "projected_refund_cents": -236_008,
         "current_annual_withholding_cents": 382_200,
         "current_refund_cents": -235_800,
+        # Spec 014 rule 10b: 592 is inside the 1,300 band at 26 paychecks.
+        "projected_standing": "due",
+        "current_standing": "due",
         "suggestion": "increase_extra_withholding",
         "suggested_extra_withholding_cents": 9_100,
         "suggested_deductions_cents": 0,
         "suggested_refund_cents": 592,
+        "suggested_standing": "about_even",
         "citation_keys": [
             "w4.percentage_method",
             "w4.form_adjustments",

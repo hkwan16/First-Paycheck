@@ -8,7 +8,7 @@ import { resetUnsavedGuard } from '@/lib/unsaved-guard';
 import { SCHEDULE_CHANGED } from '@/test/fixtures/decisions';
 import { EMERGENCY_DECISION_ID } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
-import { db, decisionsReady, savedDecision } from '@/test/msw/db';
+import { db, decisionsReady, salaryQuestionOpen, savedDecision } from '@/test/msw/db';
 import { apiUrl } from '@/test/msw/handlers';
 import {
   benefitsConfirmed,
@@ -93,6 +93,18 @@ describe('DecisionStepScreen (spec 018)', () => {
     expect(await screen.findByText(/of 4 saved/)).toHaveTextContent('0 of 4 saved');
   });
 
+  it("dates the save badge by the person's day, not the browser's (spec 019 rule 6, issue 328)", async () => {
+    // 05:30 UTC on October 17 is 22:30 PDT on October 16; the browser is in UTC here.
+    vi.stubEnv('TZ', 'UTC');
+    savedDecision();
+    db.profile.time_zone = 'America/Los_Angeles';
+    db.decisions[0]!.created_at = '2026-10-17T05:30:00Z';
+    renderWithProviders(<DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />);
+    const card = screen.getByRole('region', { name: '401(k) match' });
+    expect(await within(card).findByText('Saved Oct 16')).toBeInTheDocument();
+    expect(within(card).queryByText('Saved Oct 17')).not.toBeInTheDocument();
+  });
+
   it('counts a saved W-4 with the rest: four of four', async () => {
     savedDecision();
     savedEmergencyFund();
@@ -154,9 +166,10 @@ describe('DecisionStepScreen (spec 018)', () => {
     await waitFor(() => expect(screen.getByText(/of 4 saved/)).toHaveTextContent('1 of 4 saved'));
   });
 
+  const lead =
+    'Try a few choices and watch the numbers change. Save the one you want, and it goes into your plan.';
+
   it('leads with how to use the calculator only when there is one', () => {
-    const lead =
-      'Try a few choices and watch the numbers change. Save the one you want, and it goes into your plan.';
     const { unmount } = renderWithProviders(
       <DecisionStepScreen calculator="401k_match" calculators={['401k_match']} />,
     );
@@ -164,6 +177,22 @@ describe('DecisionStepScreen (spec 018)', () => {
     unmount();
     renderWithProviders(<DecisionStepScreen calculator="w4" calculators={['401k_match']} />);
     expect(screen.queryByText(lead)).toBeNull();
+  });
+
+  it('drops the lead while the salary question stands in for the calculator (issue 270)', async () => {
+    salaryQuestionOpen();
+    const { unmount } = renderWithProviders(
+      <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+    );
+    await screen.findByRole('group', { name: 'Which yearly salary should we use?' });
+    expect(screen.queryByText(lead)).toBeNull();
+    unmount();
+    // The emergency fund reads no salary and never asks, so its lead stays.
+    renderWithProviders(
+      <DecisionStepScreen calculator="emergency_fund" calculators={CALCULATORS} />,
+    );
+    await screen.findByRole('region', { name: 'Emergency fund' });
+    await waitFor(() => expect(screen.getByText(lead)).toBeInTheDocument());
   });
 
   it('shows the 401(k) as a placeholder too when it is off', () => {
@@ -187,12 +216,40 @@ describe('DecisionStepScreen (spec 018)', () => {
     expect(screen.queryByText(/v\d/)).toBeNull();
   });
 
+  it('keeps See your plan secondary while the last step has something to save (rule 5b)', async () => {
+    decisionsReady();
+    benefitsConfirmed();
+    renderWithProviders(<DecisionStepScreen calculator="w4" calculators={CALCULATORS} />);
+    await screen.findByRole('group', { name: 'Filing status' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    expect(screen.getByRole('link', { name: 'See your plan' })).not.toHaveClass('bg-blue');
+  });
+
+  it('makes See your plan the primary action once the last step is saved (rule 5b, issue 270)', async () => {
+    savedDecision();
+    savedEmergencyFund();
+    savedHealthPlan();
+    savedW4();
+    const { container } = renderWithProviders(
+      <DecisionStepScreen calculator="w4" calculators={CALCULATORS} />,
+    );
+    const w4 = screen.getByRole('region', { name: 'W-4, federal only' });
+    expect(await within(w4).findByText('Saved Oct 17')).toBeInTheDocument();
+    const plan = screen.getByRole('link', { name: 'See your plan' });
+    await waitFor(() => expect(plan).toHaveClass('bg-blue'));
+    // Nothing else is primary: the saved card's button is the confirmed green.
+    expect([...container.querySelectorAll('.bg-blue')]).toEqual([plan]);
+  });
+
   it('goes back to Spending from the first step and on to the next', () => {
     renderWithProviders(
       <DecisionStepScreen calculator="emergency_fund" calculators={CALCULATORS} />,
     );
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/setup/spending');
-    expect(screen.getByRole('link', { name: 'Next: 401(k) match' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Spending' })).toHaveAttribute(
+      'href',
+      '/setup/spending',
+    );
+    expect(screen.getByRole('link', { name: 'Next: 401(k)' })).toHaveAttribute(
       'href',
       '/setup/decisions/401k',
     );
@@ -211,7 +268,10 @@ describe('DecisionStepScreen (spec 018)', () => {
     renderWithProviders(
       <DecisionStepScreen calculator="401k_match" calculators={['401k_match']} />,
     );
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/setup/spending');
+    expect(screen.getByRole('link', { name: 'Back to Spending' })).toHaveAttribute(
+      'href',
+      '/setup/spending',
+    );
     expect(screen.getByRole('link', { name: 'See your plan' })).toHaveAttribute('href', '/plan');
   });
 });
@@ -241,7 +301,7 @@ function saves() {
   return bodies;
 }
 
-const NEXT = 'Next: 401(k) match';
+const NEXT = 'Next: 401(k)';
 const dialog = () => screen.getByRole('dialog', { name: 'Save your changes?' });
 const inDialog = (name: string) => within(dialog()).getByRole('button', { name });
 const transferField = () =>
@@ -366,7 +426,7 @@ describe('leaving a step with unsaved edits (issue 259)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(transferField()).toHaveValue('500');
 
-    await user.click(screen.getByRole('link', { name: 'Back' }));
+    await user.click(screen.getByRole('link', { name: 'Back to Spending' }));
     expect(dialog()).toBeVisible();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();

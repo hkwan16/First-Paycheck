@@ -273,7 +273,7 @@ def test_salary_review_after_a_newer_stub(
         "frequency": "semimonthly",
         "periods_per_year": 24,
         "gross_cents": 270_833,
-        "annual_salary_cents": 6_499_992,
+        "annual_salary_cents": 6_500_000,
         "salary_cents": 9_500_010,
     }
     assert client.get("/profile").json()["salary_review"] == review
@@ -283,10 +283,10 @@ def test_salary_review_after_a_newer_stub(
     assert kept.status_code == 200, kept.text
     assert (kept.json()["salary_cents"], kept.json()["salary_review"]) == (9_500_010, None)
 
-    # Use $64,999.92 instead.
+    # Use $65,000 instead: the stub's yearly pay to the dollar (issue 270).
     used = client.put(
         "/profile",
-        json={**ISSUE_221_PROFILE, "salary_cents": 6_499_992, "salary_pay_stub_id": str(acme)},
+        json={**ISSUE_221_PROFILE, "salary_cents": 6_500_000, "salary_pay_stub_id": str(acme)},
     )
     assert used.status_code == 200, used.text
     assert client.get("/profile").json()["salary_review"] is None

@@ -9,7 +9,7 @@ import type {
   K401MatchResult,
   W4Input,
 } from './api/types';
-import { formatDate } from './dates';
+import { type DateStyle, formatDate } from './dates';
 import { deepEqual } from './deep-equal';
 import type { Tone } from './design/tone';
 import { CALCULATORS, type CalculatorId } from './features';
@@ -21,6 +21,35 @@ import { formatNumber } from './money';
  * a result; results come from `POST /calc/*` and are saved as the API
  * recomputes them.
  */
+
+/** The zone the API dates by until the browser reports one (spec 019 rule 1, `api/db/person_day.py`). */
+export const DEFAULT_TIME_ZONE = 'America/New_York';
+
+/**
+ * A decision with its save: `GET /plan` dates each one in the person's day
+ * (`saved_on`); every other read carries only the instant (`created_at`).
+ */
+export interface SavedDecision {
+  created_at: string;
+  saved_on?: string;
+}
+
+/**
+ * The day a decision was saved, in words: the person's day, never the
+ * browser's (spec 019 rule 6, issue 328). `saved_on` where the API gives it,
+ * otherwise `created_at` dated in the profile's `time_zone`, which is the
+ * API's default zone until the browser has reported one (rule 1). Near
+ * midnight, or before `TimeZoneSync` has run, the browser's zone can name a
+ * day other than the one the Plan page and the PDF print for the same save.
+ */
+export function savedDateText(
+  decision: SavedDecision,
+  timeZone?: string | null,
+  style: DateStyle = 'medium',
+): string {
+  if (decision.saved_on) return formatDate(decision.saved_on, style);
+  return formatDate(decision.created_at, style, { timeZone: timeZone ?? DEFAULT_TIME_ZONE });
+}
 
 /** The feature flag id of each calculator, to its API name (`calculator_kind`). */
 export const CALCULATOR_KINDS = {
@@ -160,7 +189,8 @@ export interface DecisionSaveState {
  * decision. `ignore` names inputs that are not what the person decided: the
  * W-4's stub withholding describes payroll today (spec 014 rule 17a), and the
  * health plan's usage is a what-if (spec 012 rule 18). They are left out on
- * both sides, present or not.
+ * both sides, present or not. `timeZone` is the profile's, which dates the
+ * "Saved" label by the person's day (`savedDateText`).
  *
  * A current version the API says needs review (spec 018 rule 5c, issue 222)
  * reads "Needs review" whatever is on screen: the person changed nothing, so
@@ -171,7 +201,7 @@ export interface DecisionSaveState {
 export function decisionSaveState(
   current: Decision | null | undefined,
   inputs: unknown,
-  { ignore = [] }: { ignore?: readonly string[] } = {},
+  { ignore = [], timeZone }: { ignore?: readonly string[]; timeZone?: string | null } = {},
 ): DecisionSaveState {
   if (!current) return { status: 'unsaved', action: 'Save', label: 'Not saved' };
   if (needsReview(current)) {
@@ -185,7 +215,7 @@ export function decisionSaveState(
     return {
       status: 'saved',
       action: 'Saved',
-      label: `Saved ${formatDate(current.created_at, 'short')}`,
+      label: `Saved ${savedDateText(current, timeZone, 'short')}`,
     };
   }
   return { status: 'dirty', action: 'Save changes', label: 'Changes not saved' };
