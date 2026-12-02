@@ -602,7 +602,17 @@ explanation, `GET /calendar` shows the check it implies.
   Tests that save decisions through the API and then run a `Worker` once get
   these jobs first: `tests/support/plan_user.py` drops them after seeding
   (it writes the explanations by hand), and a test's worker without an
-  `explainer` ends them as `no_model`.
+  `explainer` ends them as `no_model`. Decisions saved before the job existed
+  (issue 283): each scheduler tick runs `scheduler.queue_explanation_backfill(connection, limit)`,
+  which queues the same job (key from `app/explain_jobs.py`, the one light
+  module the save and the scheduler both import) for up to
+  `EXPLAIN_BACKFILL_PER_TICK` (20) current explained decisions with no
+  `explanations` row and no job under the key, oldest first (result
+  `explanations_queued`); a fallback or stale row is the person's to redo.
+  Migration `0029_explanation_job_attempts` keeps a compact owner-scoped marker
+  per enqueued decision after 30-day job pruning. Save and backfill create it
+  atomically with the job; backfill also excludes it, so a dead job without an
+  explanation is never queued again after retention.
 - **Error messages are for people** (spec 008 rule 22a): no `snake_case` or
   `SCREAMING_CASE` words, no enum `.value` or `!r` in an f-string;
   `tests/unit/test_error_messages.py` walks every `AppError` call. Name a
