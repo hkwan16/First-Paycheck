@@ -55,7 +55,7 @@
     "@vitest/coverage-v8": "^5.0.5",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "msw": "^2.15.0",
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.31",
