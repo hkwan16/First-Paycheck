@@ -93,6 +93,10 @@ The side nav's "Decisions" item gets a nested list of four sub-items, labeled "E
 
 No row shows a version: v2 saved on screen reads "Saved", never "Saved as v2", and the next save "Save changes", never "Save as v3". Every step's footer next link is the default variant (`step-footer.test.ts`), and `DecisionStepScreen.test.tsx` checks that a step with something to save has one primary button.
 
+### Leaving a changed step (rule 9; `DecisionStepScreen.test.tsx`)
+
+An unsaved edit on a decision step holds a same-tab footer or side-nav link, or the header's home link, until the person chooses Save, Discard, or Keep editing. A changed 401(k) contribution stays unsaved while its plan-details form is open. Changes typed into that form or the health-plan options form also count before submission, even when no calculator result exists yet. Save is unavailable until the current on-screen inputs can be saved; Discard may always leave. Returning a form to its starting values or canceling it clears only that form's edit. A browser reload, address change or tab close receives the browser's own `beforeunload` warning.
+
 ### What a field says (rule 5e; `decision-format.test.ts`, `plan-details.test.ts`, `health-plan-format.test.ts`)
 
 | Field | Typed | Message |

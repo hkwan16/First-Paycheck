@@ -786,10 +786,11 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   its steps open the step as the footer does (`STEP_LINK`: at the top, focus on its title; spec 018
   rule 6a, issue 329). `navKeyForPath` returns the calculator id for a step's path.
 - **Unsaved edits** (issue 259, `lib/unsaved-guard.ts`): each card tells the guard when it is
-  dirty, meaning the person changed one of its inputs (its local edit state is set; the health
-  plan's usage, a what-if, never counts) and `decisionSaveState` is not `saved`, and hands it its
-  save (`mutateAsync`, null while `useCalc` says the result is not current). While dirty, the
-  step footer's Back and next and the side nav's items (`guardLeaving` as their `onClick`; a
+  dirty, meaning the person changed one of its inputs (the health plan's usage, a what-if,
+  never counts) or typed into a plan-details or plan-options form; a changed 401(k) slider stays
+  dirty while its form is open. It hands the guard its save (`mutateAsync`, null while a form is
+  open or `useCalc` says the result is not current). While dirty, the
+  step footer's Back and next, side nav items, and header home link (`guardLeaving` as `onClick`; a
   modified click, a new tab, passes) are held and the step's `UnsavedEditsDialog` (a native
   modal `<dialog>` like `DeleteAccountConfirm`; "Save your changes?") asks: Keep editing (first,
   so it has focus; Escape does the same), Discard (follows the link) or Save (the card's save,
