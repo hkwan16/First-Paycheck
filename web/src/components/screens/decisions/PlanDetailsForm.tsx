@@ -74,7 +74,7 @@ export function PlanDetailsForm({
     payStub && fromStub && stubSalary !== null && draft.salary === stubSalary
       ? `Your ${formatDate(payStub.pay_date)} paycheck times ${fromStub.periods_per_year} paychecks a year. Change it if that paycheck had overtime or a bonus.`
       : null;
-  const update = useUpdateProfile();
+  const update = useUpdateProfile(onSaved);
 
   const change = (next: Partial<PlanDetailsDraft>) => setDraft((d) => ({ ...d, ...next }));
   const changeTier = (index: number, next: Partial<TierDraft>) =>
@@ -93,14 +93,11 @@ export function PlanDetailsForm({
       return;
     }
     setErrors({});
-    update.mutate(
-      {
-        ...profileInput(profile),
-        ...read.values,
-        salary_pay_stub_id: salaryStubId(profile, payStub, read.values.salary_cents),
-      },
-      { onSuccess: onSaved },
-    );
+    update.mutate({
+      ...profileInput(profile),
+      ...read.values,
+      salary_pay_stub_id: salaryStubId(profile, payStub, read.values.salary_cents),
+    });
   };
 
   const fieldId = (name: string) => `${id}-${name}`;

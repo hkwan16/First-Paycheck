@@ -164,6 +164,7 @@ describe('HealthPlanCard from a confirmed benefits summary', () => {
     expect(result()).toHaveAttribute('aria-busy', 'true');
     await settle();
     await waitFor(() => expect(result()).toHaveTextContent('Gold PPO costs the least at high use'));
+    await waitFor(() => expect(seen.calc).toHaveLength(2));
     expect(seen.calc.map((body) => body.expected_usage)).toEqual(['medium', 'high']);
     expect(seen.calcAt[1]! - stoppedAt).toBeGreaterThanOrEqual(CALC_DEBOUNCE_MS);
   });
@@ -277,6 +278,7 @@ describe('HealthPlanCard saving', () => {
     await user.click(within(choice()).getByRole('button', { name: 'Bronze HSA' }));
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
     expect(seen.save[0]).toMatchObject({
@@ -396,6 +398,7 @@ describe('HealthPlanCard saving', () => {
     await user.click(within(choice()).getByRole('button', { name: 'Bronze HSA' }));
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     expect(await within(card()).findByText(/saved in another tab or window/)).toBeInTheDocument();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
@@ -465,6 +468,7 @@ describe('HealthPlanCard save state (spec 012 rules 18 and 18a, issue 206)', () 
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
     expect(badge()).toHaveTextContent('Changes not saved');
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent('Saved'));
     expect(seen.save[0]).toMatchObject({

@@ -16,7 +16,7 @@ installAsyncWrapper();
 installDialog();
 
 // Any request without a handler is a test bug, not a network call.
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();

@@ -403,6 +403,7 @@ describe('Match401kCard saving', () => {
     drag(6);
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
     expect(seen.save[1]).toMatchObject({ supersedes_id: v1, inputs: sampleK401(6).inputs });
@@ -465,6 +466,7 @@ describe('Match401kCard saving', () => {
     drag(6);
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
 
     await user.click(saveButton());
     expect(await within(card()).findByText(/saved in another tab or window/)).toBeInTheDocument();
@@ -755,7 +757,14 @@ describe('Match401kCard focus (issue 167)', () => {
       await screen.findByRole('region', { name: '401(k) match' }),
     ).findByRole('form', { name: 'Your plan details' });
     await user.type(within(details).getByLabelText('Year you were born'), '1996');
+    await waitFor(() =>
+      expect(within(details).getByRole('button', { name: 'Save plan details' })).toBeEnabled(),
+    );
     await user.click(within(details).getByRole('button', { name: 'Save plan details' }));
+    await waitFor(() => expect(db.profile.birth_year).toBe(1996));
+    await waitFor(() =>
+      expect(within(card()).queryByRole('form', { name: 'Your plan details' })).toBeNull(),
+    );
     await waitFor(() => expect(slider()).toHaveFocus());
   });
 

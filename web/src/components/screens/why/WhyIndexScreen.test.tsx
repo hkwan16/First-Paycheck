@@ -164,7 +164,7 @@ describe('WhyIndexScreen', () => {
     it('is busy while the run lasts', async () => {
       savedDecision();
       db.explanations = new Map([[DECISION_V1_ID, [sampleExplanation({ stale: true })]]]);
-      let release: () => void = () => {};
+      let release: (() => void) | undefined;
       server.use(
         http.post(apiUrl('/explain'), async () => {
           await new Promise<void>((resolve) => {
@@ -182,7 +182,8 @@ describe('WhyIndexScreen', () => {
       await waitFor(() => expect(row).toHaveTextContent('Explanation out of date'));
       await user.click(update(row));
       await waitFor(() => expect(update(row)).toHaveAttribute('aria-busy', 'true'));
-      release();
+      await waitFor(() => expect(release).toBeTypeOf('function'));
+      release?.();
       await waitFor(() => expect(row).toHaveTextContent('Explanation up to date'));
     });
 
