@@ -728,6 +728,30 @@ Every entry has a dated heading and these fields, in this order. A field that do
 
 **Time saved or lost:** Not measured.
 
+## 2026-11-09: an end-to-end pass on production with Claude in Chrome, and six fix branches (issues 221 to 243)
+
+**Task:** Drive the production site end to end as a new user would (sign in, Link, Confirm, the three decisions, Spending, the plan and its PDF, check-ins, Why, account menu), write down every bug, then fix them.
+
+**Tool:** Claude Code. One subagent drove Claude in Chrome against production with the e2e account; six Opus 5.5 subagents at high effort, each in its own worktree with its own databases and ports, fixed the findings; the main session wrote the issues, reviewed the reports and looked after CI.
+
+**Prompt or skill:** The tester was told to use only the e2e account, never delete it or unlink its bank, and report each bug with steps, what was expected and what was seen. Each fix brief: spec first, the bug reproduced end to end on the local real-API stack, a failing test, then the code, and no contact with production.
+
+**What it produced:** 23 issues (221 to 243) in `docs/backlog.yaml`, and six pull requests: 244 (past check-ins are frozen records, "Income deposited", overdue deadlines), 245 (a salary that disagrees with the newest stub is asked about, and saved decisions that used old numbers say "Needs review"), 246 (a 401(k) rise is never explained as costing nothing, a replaced decision's Why page says so), 247 (Confirm keeps a draft across a reload, "Confirm none" for a stub with no 401(k) line, CSV re-import says what was already there, roles fit the account kind), 248 (budgeting apps are subscriptions, the cash-flow diagram balances), 249 (Back after Sign out shows nothing, bad ids are a 404 page, a hung session read ends in a notice).
+
+**What was wrong:**
+- `make lint` did not run the prettier check CI runs, so a branch passed locally and failed "lint, types, unit, build". `make lint` now runs `pnpm format:check`, and CLAUDE.md and the cursor rule say so.
+- Two agents wrote `pr-body.md` to the shared scratchpad, and pull request 247 was opened with the Spending description for a few minutes. Agents now need a file name of their own.
+- The intake agent skipped the Plaid-dependent Playwright projects, and CI's "playwright against the API" failed on `import.spec.ts` expecting the old import message. It was sent back, fixed the spec and ran the link, spending, import, confirm and alpha projects with the Plaid keys in its process environment only.
+- Docker is not available on this machine, so every Linux baseline came from the failed smoke run's `playwright-report` artifact, each actual screenshot read before it was committed as the baseline in its own commit.
+- Two flaky tests turned up on the way and were fixed at the cause in 248: `RecurringCard.test.tsx` asserted before the mocked response arrived, and a Hypothesis property in `test_k401_properties.py` did not exclude the case where a limit binds.
+- Three branches each add a migration that revises `0021_paycheck_change`, so they cannot all merge as they are: the later two are renumbered as each lands.
+- Issue 225 (the endless skeleton) is only partly fixed. One way to get there was reproduced and now ends in a notice, but what happened on production was not captured.
+- The zero-cost check on explanations is a wording check for the 401(k) only, and the paid LLM evals were not run.
+
+**How it was caught:** The Chrome pass itself for the 23 bugs; CI for the prettier, import-message and baseline failures; a trial merge of the branches in a scratch worktree for the migration heads and four text conflicts.
+
+**Fix:** As above, in pull requests 244 to 249.
+
 ## 2026-11-11: the plan PDF's words disagreed with the Plan page and with themselves (issue 239)
 
 **Task:** From the November 9 production pass: the PDF printed "Not explained yet" under the emergency fund, which is never explained; "Saved so far 51.79%" in the decision and "Saved so far No linked account" in its goal; and "401(k) contribution" and "Form W-4" where the Plan page says "401(k) match" and "W-4, federal only".
@@ -1737,6 +1761,22 @@ Every entry has a dated heading and these fields, in this order. A field that do
 **Fix:** The two merge commits above; the corrections to `Plan.md` and the Issue-Plans README are owed.
 
 **Time saved or lost:** Not measured.
+
+## 2026-12-02: MSW 3 test migration after shared lockfile upgrades
+
+**Task:** Bring the MSW 3.0.7 dependency PR onto current main without losing the jsdom 31 and jest-dom 8 updates, and restore frontend checks.
+
+**Tool:** Factory Droid (GPT-6 Sol), worker session; no additional subagents.
+
+**Prompt or skill:** Migrate the mock server and fix the web suite without suppressing tests.
+
+**What it produced:** The merged `web/pnpm-lock.yaml`, MSW 3 setup option, test synchronization fixes and a profile-save focus handoff in `web/src/lib/api/hooks/profile.ts` and `web/src/components/screens/decisions/PlanDetailsForm.tsx`.
+
+**What was wrong:** The old `onUnhandledRequest` option no longer typechecked. With MSW 3's asynchronous interception, tests sometimes asserted a stale progress element, clicked Save before the calculator was ready, or reset the shared mock database while a review save was still running. A mutation-level callback for the plan editor could be dropped when its profile update unmounted that editor. Initial local tests also used Node 22.14 (too old for jsdom 31's undici dependency) and the machine's Asia/Shanghai zone, which changed expected fixture dates. Thirteen Darwin screenshots were stale after earlier UI changes on main, not after the MSW change: Link's document types and account roles, Spending's category buckets, rounded emergency fund percentages, Why's navigation and update controls, and check-in wording.
+
+**How it was caught:** TypeScript, the full Vitest suite, isolated failing tests and desktop Playwright smoke.
+
+**Fix:** Use `onUnhandledFrame: 'error'`; await mock writes and enabled controls at the relevant test boundaries, re-query the live progress element, and notify the profile editor before replacing its cached profile. Validate with Node 24 and `TZ=America/Los_Angeles`. After reviewing expected against actual images, refresh only the 13 changed Darwin baselines. All 30 Linux baselines remain pixel-identical when generated in `mcr.microsoft.com/playwright:v1.64.1-noble`; no Linux images change.
 
 ## 2026-12-02: PR 389 explanation attempt retention
 

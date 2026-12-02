@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALC_DEBOUNCE_MS } from '@/lib/api/hooks';
 import { parseMoney } from '@/lib/money';
+import { resetUnsavedGuard, useUnsavedGuardState } from '@/lib/unsaved-guard';
 import {
   cappedK401,
   RAISE_SALARY_CENTS,
@@ -73,6 +74,7 @@ const drag = (percent: number) =>
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(SAMPLE_NOW) }));
 afterEach(() => {
+  resetUnsavedGuard();
   vi.useRealTimers();
   server.events.removeAllListeners();
 });
@@ -377,6 +379,66 @@ describe('Match401kCard and the salary question (spec 018 rule 5d, issue 221)', 
 });
 
 describe('Match401kCard saving', () => {
+  it('lets Why this decision leave after saving plan details and two decision versions', async () => {
+    decisionsReady();
+    db.profile = { ...emptyProfile };
+    function GuardStatus() {
+      const { edits, leaving } = useUnsavedGuardState();
+      return (
+        <output data-testid="guard-status">
+          {edits ? 'dirty' : 'clean'}:{leaving ? 'leaving' : 'idle'}
+        </output>
+      );
+    }
+    const { user } = renderWithProviders(
+      <>
+        <Match401kCard />
+        <GuardStatus />
+      </>,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const form = await within(
+      await screen.findByRole('region', { name: '401(k) match' }),
+    ).findByRole('form', { name: 'Your plan details' });
+    await user.clear(within(form).getByLabelText('Yearly salary'));
+    await user.type(within(form).getByLabelText('Yearly salary'), '65,000');
+    await user.click(within(form).getByRole('button', { name: 'Single' }));
+    await user.type(within(form).getByLabelText('Employer adds, as a % of what you put in'), '100');
+    await user.type(within(form).getByLabelText('Up to this % of your pay'), '4');
+    await user.type(within(form).getByLabelText('Year you were born'), '1996');
+    await user.click(within(form).getByRole('button', { name: 'Save plan details' }));
+    await within(card()).findByRole('slider');
+    drag(4);
+    await settle();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
+    drag(6);
+    await settle();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    await user.click(saveButton());
+    await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
+    expect(screen.getByTestId('guard-status')).toHaveTextContent('clean:idle');
+    const why = within(card()).getByRole('link', { name: 'Why this decision' });
+    // A real guarded click must not be intercepted once the version is saved.
+    const event = {
+      currentTarget: why as HTMLAnchorElement,
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    const { guardLeaving } = await import('@/lib/unsaved-guard');
+    guardLeaving(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.getByTestId('guard-status')).toHaveTextContent('clean:idle');
+  });
+
   it('saves v1, then v2 over it, with the result the calculator returned', async () => {
     decisionsReady();
     const seen = requests();
@@ -406,6 +468,7 @@ describe('Match401kCard saving', () => {
     drag(6);
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
     expect(seen.save[1]).toMatchObject({ supersedes_id: v1, inputs: sampleK401(6).inputs });
@@ -468,6 +531,7 @@ describe('Match401kCard saving', () => {
     drag(6);
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
 
     await user.click(saveButton());
     expect(await within(card()).findByText(/saved in another tab or window/)).toBeInTheDocument();
@@ -758,7 +822,14 @@ describe('Match401kCard focus (issue 167)', () => {
       await screen.findByRole('region', { name: '401(k) match' }),
     ).findByRole('form', { name: 'Your plan details' });
     await user.type(within(details).getByLabelText('Year you were born'), '1996');
+    await waitFor(() =>
+      expect(within(details).getByRole('button', { name: 'Save plan details' })).toBeEnabled(),
+    );
     await user.click(within(details).getByRole('button', { name: 'Save plan details' }));
+    await waitFor(() => expect(db.profile.birth_year).toBe(1996));
+    await waitFor(() =>
+      expect(within(card()).queryByRole('form', { name: 'Your plan details' })).toBeNull(),
+    );
     await waitFor(() => expect(slider()).toHaveFocus());
   });
 

@@ -534,7 +534,7 @@ describe('Check in now on a check-in', () => {
     const { user } = await openAt();
     expect(screen.getByText(/with your plan on Nov 16, 2026/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Check in now' }));
+    await user.click(await screen.findByRole('button', { name: 'Check in now' }));
     expect(await screen.findByRole('progressbar', { name: 'Checking in' })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));
     await act(() => vi.advanceTimersByTimeAsync(JOB_POLL_MS));

@@ -26,7 +26,7 @@ import { formatDate } from '@/lib/dates';
 import { asHealthPlansInputs, currentDecision, decisionSaveState } from '@/lib/decisions';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_YEARLY_CENTS } from '@/lib/entry-limits';
-import { useUnsavedGuard } from '@/lib/unsaved-guard';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -241,7 +241,7 @@ export function HealthPlanCard() {
           This step reads your tax year from a confirmed pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -251,7 +251,11 @@ export function HealthPlanCard() {
     body = (
       <Notice tone="blue" compact icon={null}>
         This step needs your yearly salary, filing status and pay schedule to work out the tax an
-        HSA saves. <Link href={decisionStepRoute('401k_match')}>Add them on the 401(k) step</Link>.
+        HSA saves.{' '}
+        <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+          Add them on the 401(k) step
+        </Link>
+        .
       </Notice>
     );
   } else if (question !== null) {
@@ -403,7 +407,7 @@ export function HealthPlanCard() {
               Edit plans
             </Button>
             {current && (
-              <Link href={whyRoute(current.id)} className="text-small">
+              <Link href={whyRoute(current.id)} onClick={guardLeaving} className="text-small">
                 Why this decision
               </Link>
             )}
