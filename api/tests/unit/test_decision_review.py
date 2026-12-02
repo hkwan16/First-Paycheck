@@ -96,13 +96,13 @@ SCHEDULE = ReviewReason(
 SALARY = ReviewReason(
     kind="changed",
     input="salary_cents",
-    text="Your yearly salary changed from $95,000.10 to $64,999.92.",
+    text="Your yearly salary changed from $95,000.10 to $65,000.00.",
 )
 UNCONFIRMED = ReviewReason(
     kind="salary_unconfirmed",
     input="salary_cents",
     text=(
-        "Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan"
+        "Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan"
         " details. Choose which salary to use."
     ),
 )
@@ -113,7 +113,7 @@ QUESTION = SalaryReview(
     frequency=PayFrequency.SEMIMONTHLY,
     periods_per_year=24,
     gross_cents=270_833,
-    annual_salary_cents=6_499_992,
+    annual_salary_cents=6_500_000,
     salary_cents=9_500_010,
 )
 
@@ -142,12 +142,12 @@ def test_issue_221_the_open_salary_question_comes_last(
 
 @pytest.mark.parametrize(("calculator", "inputs"), READS_SALARY)
 def test_the_stubs_salary_used(calculator: CalculatorKind, inputs: dict[str, Any]) -> None:
-    context = now(pay_periods_per_year=24, salary_cents=6_499_992)
+    context = now(pay_periods_per_year=24, salary_cents=6_500_000)
     assert review(calculator, inputs, context) == [SCHEDULE, SALARY]
 
 
 def test_the_emergency_fund_reads_no_salary() -> None:
-    context = now(salary_cents=6_499_992, salary_review=QUESTION)
+    context = now(salary_cents=6_500_000, salary_review=QUESTION)
     assert review(CalculatorKind.EMERGENCY_FUND, FUND, context) == []
 
 

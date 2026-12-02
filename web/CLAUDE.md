@@ -33,7 +33,8 @@ over a generated OpenAPI client, and Supabase Auth. The visual target is Mockup 
 ## Commands
 
 pnpm comes from Corepack (`"packageManager"` in `package.json`). If `pnpm` is not on your PATH,
-run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.13+ is required.
+run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.22.2+
+(or 24.15.0+ or 26+) is required by jsdom 31.
 
 | Command                                 | What it does                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -278,7 +279,10 @@ or checked for a phone.
   (`PUT /profile/time-zone`) when it differs from the saved zone, each zone at most once per
   page load (a refused one is logged once); the saved profile goes into its cache and
   `invalidateAfterTimeZone` reads everything else again. A sample screen that shows a date
-  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17).
+  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17). Every "Saved" date is
+  the person's day: `savedDateText(decision, profile.time_zone)` (`lib/decisions.ts`) reads
+  `saved_on` where the API gives it (`GET /plan`), else `created_at` in the profile's zone
+  (`DEFAULT_TIME_ZONE`, New York, until one is saved), never the browser's (issue 328).
   `GET /plan` repeats decisions, goals, the calendar, explanation statuses and the newest pay stub,
   so whatever changes one of those invalidates `queryKeys.plan()` too (a goal change, a new
   explanation, a confirm, a sync's balances).
@@ -515,8 +519,10 @@ or checked for a phone.
 - A decision that needs review: set `review` on its `db.decisions` row (`SCHEDULE_CHANGED`,
   `SALARY_UNCONFIRMED` in `fixtures/decisions.ts`); a saved version has none. A plan's: set
   `review` on its decisions and rebuild `completeness` with `completenessOf`.
-  `salaryQuestionOpen()` is `decisionsReady()` with `sampleSalaryReview()` on the profile (the
-  sample stub's $64,999.92 against $65,000.00); `PUT /profile` answers it when the body names its
+  `salaryQuestionOpen()` is `decisionsReady()` with the newest stub paid at a raise
+  (`raisedPayStub()`, $2,916.67 twice a month) and `sampleSalaryReview()` on the profile ($70,000 to
+  the dollar against the saved $65,000.00; the sample stub's own $64,999.92 is $65,000 to the
+  dollar and asks nothing, spec 005 rule 24c); `PUT /profile` answers it when the body names its
   stub or takes its figure.
 - Decisions: `decisionsReady()` seeds a confirmed pay stub (with `SAMPLE_ANNUAL_SALARY_CENTS` and
   `SAMPLE_RETIREMENT_CONTRIBUTION_PCT`, the API's figures for it; the confirm handler keeps them
@@ -759,8 +765,11 @@ done marks and the Plan's completeness badge, and the same words as `savedCountT
 count a `Num` as the chip always drew it, issue 257), the step's question as the h1 (`STEP_TEXT` in
 `lib/decision-steps.ts`, which also has the tab title, the nav label and the footer's name), the
 lead (live calculators only), the one card in its `CardErrorBoundary` in a `max-w-3xl` column,
-and a `StepFooter` from `stepFooter(calculator, live)` (`step-footer.ts`): Back to the previous
-live step or Spending, next to the next live step or "See your plan". Steps that are not live
+and a `StepFooter` from `stepFooter(calculator, live, { settled })` (`step-footer.ts`): "Back to
+{name}" (the previous live step, or Spending) and "Next: {name}" (the next live step), the names
+"emergency fund", "401(k)", "health plan" and "W-4", or "See your plan" after the last, primary
+only once that step's decision is saved and needs no review (spec 018 rules 5b and 6, issue 270).
+The lead is dropped while the salary question stands in for the card (`SALARY_STEPS`). Steps that are not live
 are skipped, so the alpha walks Spending, 401(k), Plan. A calculator off in
 `features.calculators` still has its page, showing the muted "After alpha" `PlaceholderCard`.
 Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
@@ -812,8 +821,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
 - **The salary question** (spec 005 rule 24c, spec 018 rule 5d, issue 221): while
   `profile.salary_review` is set, the 401(k), health plan and W-4 cards show `SalaryQuestion` in
   place of their calculator and send no calculator request: the stub's gross and schedule, its
-  yearly pay and the saved salary (`salaryQuestionText`, every figure the API's), with "Use
-  $64,999.92" (primary) and "Keep $95,000.10". Each saves the profile with `salary_pay_stub_id` set
+  yearly pay to the dollar and the saved salary (`salaryQuestionText`, every figure the API's; the
+  stub's figure reads without cents, "$65,000"), with "Use $65,000" (primary) and "Keep
+  $95,000.10". Each saves the profile with `salary_pay_stub_id` set
   to the stub, which answers it; focus then goes to the card's first control. The plan details form
   names the newest stub only when it saves a salary other than the saved one (`salaryStubId`),
   so saving another field never answers the question. The emergency fund reads no salary.
@@ -837,7 +847,15 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   the stub's dollars. The calculator still takes `age`, which is
   `ageAtYearEnd(tax_year, birth_year)` (`lib/decisions.ts`), a difference of years.
 - Every figure in the result (`K401ResultRows`, `K401Notices`, `matchHeadline`) is a field of the
-  calculator's result. `matchHeadline(result, { chosen, payStub })` speaks in the present ("You
+  calculator's result. The card sends the stub's `retirement_contribution_pct` as
+  `pay_stub_contribution_pct` (null when the stub has none), and the two per-paycheck rows read
+  against that stub ("Each paycheck against your Oct 15 pay stub, before tax": "$108.33 more",
+  "$54.17 less" or "No change", `paycheckChangeText` over the API's signed
+  `per_paycheck_change_from_stub_cents`; spec 006 rule 8a, issue 270) when the card passes
+  `payStubDate` and the result has them; otherwise (the Why screen's stored result, a stub with no
+  rate) they read the cost of reaching the full match from this rate. The save badge ignores that
+  input (`K401_CONTEXT_INPUTS`): it is payroll today, so a newer stub alone never marks the saved
+  401(k) changed. `matchHeadline(result, { chosen, payStub })` speaks in the present ("You
   leave $950 of match behind") only when the result's rate is the stub's, compared as the API's
   two-place strings; any other rate is a choice ("At 5% you would capture the full $3,800
   match"). The rate is `calc.inputs.contribution_pct`, the result's own, so the previous result
@@ -905,7 +923,11 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   Step 4(b) entry) wait behind "Anything else on your W-4?" (spec 014 rule 20): No or Yes, open
   while `hasMoreEntries` says one holds a value, and No sets them back to none. The result
   is the calculator's: a balance due takes the `off` tone, a refund stays neutral (never
-  `confirmed`). The result panel opens with "If you change nothing" (spec 014 rule 10a): the
+  `confirmed`). Each headline words the API's standing (`projected_standing`,
+  `current_standing`, `suggested_standing`; spec 014 rule 10b, issue 270): "About even at tax
+  time" inside payroll's rounding band, else the refund or amount due with its cents; the row
+  under it keeps the figure, and the client compares nothing with the band. The result panel
+  opens with "If you change nothing" (spec 014 rule 10a): the
   refund or balance due at the newest stub's withholding, `current_refund_cents`, with the
   stub's per-paycheck figure and `current_annual_withholding_cents`, and says it assumes every
   paycheck this year is the same; then "If you give your employer this W-4", the projection,
@@ -1445,7 +1467,9 @@ schedule-change) still lands on `/setup/link`.
   `globals.css`, the text color) and hands it back to the platform only in forced colors.
 - `cn()` uses a tailwind-merge config that knows the token names; without it `text-small` and
   `text-ink-3` would collide.
-- jsdom is pinned to 29 because jsdom 30 needs Node 22.22+; bump it with the Node floor.
+- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; keep `web/package.json`'s
+  engine floor aligned when updating it. Older Node 22 releases fail the web
+  tests while loading undici's compression interceptor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
 - `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
   something to show: a build error, or the security "Insight" it adds when the installed Next has
