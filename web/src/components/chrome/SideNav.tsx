@@ -10,6 +10,7 @@ import { features, type CalculatorId } from '@/lib/features';
 import { STEP_LINK } from '@/lib/land-at-top';
 import { decisionStepRoute, firstDecisionRoute } from '@/lib/routes';
 import type { ProgressKey, SetupProgress, SetupStep } from '@/lib/setup-progress';
+import { guardLeaving } from '@/lib/unsaved-guard';
 import { NavStep } from './NavStep';
 
 /** A nav item: a setup step, a decision step (by its calculator), or a plan screen. */
@@ -89,6 +90,9 @@ function ItemLink({
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
+      // Leaving a decision step with an unsaved edit asks first (issue 259); the
+      // current screen's own item leaves nothing.
+      onClick={current ? undefined : guardLeaving}
       className={cn(itemClasses, linkClasses, className)}
       {...(step ? STEP_LINK : undefined)}
     >

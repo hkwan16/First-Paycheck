@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent, type Ref } from 'react';
+import { useEffect, useId, useState, type FormEvent, type Ref } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FieldError } from '@/components/ui/FieldError';
 import { Input } from '@/components/ui/Input';
@@ -9,6 +9,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Select } from '@/components/ui/Select';
 import type { HealthPlanOption, PlanKind } from '@/lib/api/types';
 import { cancelOnEscape } from '@/lib/escape-cancel';
+import { deepEqual } from '@/lib/deep-equal';
 import { useFocusHandoff } from '@/lib/focus-handoff';
 import { AmountField } from './AmountField';
 import {
@@ -35,6 +36,8 @@ export interface PlanOptionsFormProps {
   onCancel?: () => void;
   /** Shown when a confirmed benefits summary has plans to go back to. */
   onUseBenefits?: () => void;
+  /** Whether any typed option differs from the form's starting values. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** The form, which takes focus (its first field) when it opens in place of a button. */
   ref?: Ref<HTMLFormElement>;
 }
@@ -53,6 +56,7 @@ export function PlanOptionsForm({
   onCompare,
   onCancel,
   onUseBenefits,
+  onDirtyChange,
   ref,
 }: PlanOptionsFormProps) {
   const id = useId();
@@ -60,6 +64,11 @@ export function PlanOptionsForm({
   const focus = useFocusHandoff<`plan-${number}`>();
   const [drafts, setDrafts] = useState<PlanDraft[]>(() =>
     initial && initial.length > 0 ? initial.map(draftFromOption) : [{ ...EMPTY_PLAN_DRAFT }],
+  );
+  const [initialDrafts] = useState(drafts);
+  useEffect(
+    () => onDirtyChange?.(!deepEqual(drafts, initialDrafts)),
+    [drafts, initialDrafts, onDirtyChange],
   );
   const [errors, setErrors] = useState<PlanDraftErrors[]>([]);
   // What the API said about the plans as a whole, above the buttons.

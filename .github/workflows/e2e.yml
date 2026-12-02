@@ -6,8 +6,9 @@ name: e2e
 # a local stand-in for Supabase Auth with its own JWKS, LLM_FAKE=true. The
 # Plaid sandbox keys come from the repository's secrets, so the link steps,
 # the sync and Spending run too (the harness always sets PLAID_ENV=sandbox).
-# A pull request from a fork gets no secrets and skips those steps. The smoke
-# and visual checks run in web.yml.
+# A pull request from a fork, or one Dependabot opened, gets no secrets (issue
+# 378) and skips those steps: the link, sync and Spending specs need the keys,
+# and the rest still runs. The smoke and visual checks run in web.yml.
 
 on:
   pull_request:
@@ -76,7 +77,10 @@ jobs:
       # Without this, missing keys would only skip the link steps, and the run
       # would pass without testing the bank link.
       - name: Plaid sandbox keys are set
-        if: github.event.pull_request.head.repo.fork != true
+        # A fork's PR and a Dependabot PR get no repository secrets, so the check
+        # would fail before any test ran (issue 378); the harness runs without
+        # Plaid and the specs that need it skip.
+        if: github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
         env:
           PLAID_CLIENT_ID: ${{ secrets.PLAID_CLIENT_ID }}
           PLAID_SECRET: ${{ secrets.PLAID_SECRET }}

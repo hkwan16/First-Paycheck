@@ -178,6 +178,30 @@ describe('removeLabel', () => {
       }),
     ).toBe('Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026');
   });
+
+  it('names a benefits summary a newer confirmed summary superseded (spec 013 rule 14b)', () => {
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: ['Bronze HSA', 'Gold PPO'],
+      }),
+    ).toBe('Remove earlier benefits summary: Bronze HSA and Gold PPO');
+    // A summary confirmed for its 401(k) match alone has no plans to name.
+    expect(
+      removeLabel({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: [],
+      }),
+    ).toBe('Remove earlier benefits summary');
+  });
 });
 
 describe('removedText', () => {
@@ -203,6 +227,18 @@ describe('removedText', () => {
       }),
     ).toBe(
       'Removed an earlier copy of your pay stub (Acme Corp, paid Oct 15, 2026). The newer copy still counts.',
+    );
+    expect(
+      removedText({
+        type: 'benefits',
+        status: 'confirmed',
+        superseded: false,
+        employer_name: null,
+        pay_date: null,
+        plan_names: ['Bronze HSA', 'Gold PPO'],
+      }),
+    ).toBe(
+      'Removed an earlier benefits summary (Bronze HSA and Gold PPO). The newest summary still counts.',
     );
   });
 });
