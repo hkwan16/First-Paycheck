@@ -33,7 +33,8 @@ over a generated OpenAPI client, and Supabase Auth. The visual target is Mockup 
 ## Commands
 
 pnpm comes from Corepack (`"packageManager"` in `package.json`). If `pnpm` is not on your PATH,
-run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.13+ is required.
+run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.22.2+
+(or 24.15.0+ or 26+) is required by jsdom 31.
 
 | Command                                 | What it does                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -278,7 +279,10 @@ or checked for a phone.
   (`PUT /profile/time-zone`) when it differs from the saved zone, each zone at most once per
   page load (a refused one is logged once); the saved profile goes into its cache and
   `invalidateAfterTimeZone` reads everything else again. A sample screen that shows a date
-  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17).
+  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17). Every "Saved" date is
+  the person's day: `savedDateText(decision, profile.time_zone)` (`lib/decisions.ts`) reads
+  `saved_on` where the API gives it (`GET /plan`), else `created_at` in the profile's zone
+  (`DEFAULT_TIME_ZONE`, New York, until one is saved), never the browser's (issue 328).
   `GET /plan` repeats decisions, goals, the calendar, explanation statuses and the newest pay stub,
   so whatever changes one of those invalidates `queryKeys.plan()` too (a goal change, a new
   explanation, a confirm, a sync's balances).
@@ -1462,7 +1466,9 @@ schedule-change) still lands on `/setup/link`.
   `globals.css`, the text color) and hands it back to the platform only in forced colors.
 - `cn()` uses a tailwind-merge config that knows the token names; without it `text-small` and
   `text-ink-3` would collide.
-- jsdom is pinned to 29 because jsdom 30 needs Node 22.22+; bump it with the Node floor.
+- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; keep `web/package.json`'s
+  engine floor aligned when updating it. Older Node 22 releases fail the web
+  tests while loading undici's compression interceptor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
 - `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
   something to show: a build error, or the security "Insight" it adds when the installed Next has

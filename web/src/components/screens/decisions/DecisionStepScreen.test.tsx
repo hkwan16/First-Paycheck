@@ -93,6 +93,18 @@ describe('DecisionStepScreen (spec 018)', () => {
     expect(await screen.findByText(/of 4 saved/)).toHaveTextContent('0 of 4 saved');
   });
 
+  it("dates the save badge by the person's day, not the browser's (spec 019 rule 6, issue 328)", async () => {
+    // 05:30 UTC on October 17 is 22:30 PDT on October 16; the browser is in UTC here.
+    vi.stubEnv('TZ', 'UTC');
+    savedDecision();
+    db.profile.time_zone = 'America/Los_Angeles';
+    db.decisions[0]!.created_at = '2026-10-17T05:30:00Z';
+    renderWithProviders(<DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />);
+    const card = screen.getByRole('region', { name: '401(k) match' });
+    expect(await within(card).findByText('Saved Oct 16')).toBeInTheDocument();
+    expect(within(card).queryByText('Saved Oct 17')).not.toBeInTheDocument();
+  });
+
   it('counts a saved W-4 with the rest: four of four', async () => {
     savedDecision();
     savedEmergencyFund();

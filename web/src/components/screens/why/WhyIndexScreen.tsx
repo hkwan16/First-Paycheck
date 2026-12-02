@@ -9,10 +9,9 @@ import { IconTile } from '@/components/ui/IconTile';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
-import { useDecisions, useExplain, useExplanation } from '@/lib/api/hooks';
+import { useDecisions, useExplain, useExplanation, useProfile } from '@/lib/api/hooks';
 import type { CalculatorKind } from '@/lib/api/types';
-import { formatDate } from '@/lib/dates';
-import { calculatorIdOf, CALCULATOR_LABELS } from '@/lib/decisions';
+import { calculatorIdOf, CALCULATOR_LABELS, savedDateText } from '@/lib/decisions';
 import type { Tone } from '@/lib/design/tone';
 import { explanationState, isExplained, type ExplanationState } from '@/lib/explanations';
 import { firstDecisionRoute, whyRoute } from '@/lib/routes';
@@ -78,6 +77,8 @@ function ExplanationState({
 export function WhyIndexScreen() {
   const decisions = useDecisions();
   const items = decisions.data?.items;
+  // Every "Saved" date is the person's day in the profile's zone (spec 019 rule 6).
+  const timeZone = useProfile().data?.time_zone;
 
   return (
     <>
@@ -122,7 +123,7 @@ export function WhyIndexScreen() {
                       {CALCULATOR_LABELS[calculator]}
                     </Link>
                     <div className="text-small text-ink-3">
-                      Saved {formatDate(current.created_at)}
+                      Saved {savedDateText(current, timeZone)}
                       {!isExplained(calculator) && ' · No written explanation'}
                     </div>
                   </div>
