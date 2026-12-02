@@ -122,6 +122,7 @@ export function HealthPlanCard() {
   // The salary question is open (spec 005 rule 24c): nothing is compared until it is answered.
   const question = profile.data?.salary_review ?? null;
   const showForm = editing || plans === null;
+  const [planDraftDirty, setPlanDraftDirty] = useState(false);
 
   // What the comparison reads rather than asks, once it is all there.
   const context =
@@ -178,7 +179,7 @@ export function HealthPlanCard() {
   const edited = override !== null || hsa !== null || selected !== undefined || deadline !== null;
   const { data: result, inputs: sent } = calc;
   useUnsavedGuard({
-    dirty: decidable && edited && state.status !== 'saved',
+    dirty: planDraftDirty || (decidable && edited && state.status !== 'saved'),
     save:
       calc.isCurrent && result && sent && selectedValue !== null
         ? () => save.mutateAsync({ inputs: sent, result, current })
@@ -188,6 +189,7 @@ export function HealthPlanCard() {
     edit(() => {
       // Back to the button that opened the table, else on to the comparison's first control.
       focus.moveTo(editing ? 'edit-plans' : 'usage');
+      setPlanDraftDirty(false);
       setOverride({ plans: next, source: from });
       // The chosen plan stays chosen while the new plans still offer it (issue 168).
       setSelected(choiceAmong(plans, selectedValue, next));
@@ -275,11 +277,13 @@ export function HealthPlanCard() {
         <PlanOptionsForm
           ref={focus.target('plans-form')}
           initial={plans}
+          onDirtyChange={setPlanDraftDirty}
           onCompare={comparePlans}
           onCancel={
             plans !== null
               ? () => {
                   focus.moveTo('edit-plans');
+                  setPlanDraftDirty(false);
                   setEditing(false);
                 }
               : undefined

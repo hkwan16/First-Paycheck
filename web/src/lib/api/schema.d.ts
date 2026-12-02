@@ -388,8 +388,9 @@ export interface paths {
     post?: never;
     /**
      * Remove Document
-     * @description Remove a failed upload's row and file, or retire a confirmed copy a newer
-     *     confirm superseded, which keeps its stub (spec 005 rule 22j).
+     * @description Remove a failed upload's row and file, or retire a confirmed document a
+     *     newer confirm superseded, which keeps its stub (spec 005 rule 22j) or its
+     *     plans (spec 013 rule 14a).
      */
     delete: operations['remove_document'];
     options?: never;

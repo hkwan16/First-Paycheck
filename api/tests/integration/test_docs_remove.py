@@ -1,7 +1,9 @@
 """Removing a document's row: a failed upload goes with its blob, a superseded
 copy is retired as replaced and its stub stays (spec 005 rule 22j, hand-worked
-examples "Removing a row", issue 264). The cross-user case is in
-``tests/rls/test_cross_user.py``.
+examples "Removing a row", issue 264), and a benefits summary a newer confirmed
+summary superseded is retired the same way, its plans staying (spec 013 rules
+14a-14b, hand-worked examples "Removing a summary", issue 311). The cross-user
+cases are in ``tests/rls/test_cross_user.py``.
 """
 
 from __future__ import annotations
@@ -18,6 +20,10 @@ from sqlalchemy import Connection, text
 
 from db.enums import DocumentStatus, DocumentStatusReason
 from tests.conftest import FixtureUser
+from tests.integration.test_benefits import BRONZE, SUMMARY_PDF
+from tests.integration.test_benefits import confirm as confirm_benefits
+from tests.integration.test_benefits import proposed as proposed_summary
+from tests.integration.test_docs_flow import PLAN, extracted
 from tests.integration.test_docs_replace import uploaded
 from tests.integration.test_pay_stub_supersede import ONE_ACME, listed, october
 from tests.support.factories import make_document
@@ -231,9 +237,101 @@ def test_a_confirmed_benefits_summary_is_in_use(
         confirmed_at=WHEN,
         deleted_at=WHEN,
     )
+    assert client.get(f"/docs/{document}").json()["can_remove"] is False
 
     refused(client.delete(f"/docs/{document}"), "document_in_use")
     assert listed_documents(client) == [document]
+
+
+SILVER: dict[str, Any] = {**PLAN, "name": "Silver HMO", "kind": "hmo"}
+
+
+def confirm_summary(
+    client: TestClient, connection: Connection, plans: list[dict[str, Any]], **upload: Any
+) -> uuid.UUID:
+    """A benefits summary uploaded (``upload`` adds form fields such as
+    ``replaces``), read by the worker and confirmed with ``plans`` (spec 013)."""
+    connection.execute(text("DELETE FROM jobs"))
+    if upload:
+        document = uploaded(client, SUMMARY_PDF, type="benefits", **upload)
+        assert extracted(client, connection, document)["status"] == "proposed"
+    else:
+        document = proposed_summary(client, connection)
+    assert confirm_benefits(client, document, {"plans": plans}).status_code == 200
+    return uuid.UUID(document)
+
+
+def two_summaries(
+    client: TestClient, connection: Connection
+) -> tuple[uuid.UUID, uuid.UUID, list[tuple[str, str]]]:
+    """Two confirmed summaries ``(B1, B2)`` and what ``GET /benefits-plans`` lists:
+    B2's plans first, as spec 013 rule 14 orders them."""
+    first = confirm_summary(client, connection, [BRONZE, PLAN])
+    second = confirm_summary(client, connection, [SILVER, PLAN])
+    plans = benefits_plans(client)
+    assert plans == [
+        ("Silver HMO", str(second)),
+        ("Gold PPO", str(second)),
+        ("Bronze HSA", str(first)),
+        ("Gold PPO", str(first)),
+    ]
+    return first, second, plans
+
+
+def benefits_plans(client: TestClient) -> list[tuple[str, str]]:
+    response = client.get("/benefits-plans")
+    assert response.status_code == 200, response.text
+    return [(plan["name"], plan["document_id"]) for plan in response.json()]
+
+
+def test_a_superseded_benefits_summary_is_retired_and_its_plans_stay(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    older, newer, before = two_summaries(client, db_connection)
+    can_remove = {uuid.UUID(d["id"]): d["can_remove"] for d in client.get("/docs").json()}
+    assert can_remove == {older: True, newer: False}
+
+    response = client.delete(f"/docs/{older}")
+
+    assert response.status_code == 204, response.text
+    assert listed_documents(client) == [newer]
+    detail = client.get(f"/docs/{older}")
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["replaced_by_id"] == str(newer)
+    assert body["superseded"] is False
+    assert body["can_remove"] is False
+    assert [plan["name"] for plan in body["plans"]] == ["Bronze HSA", "Gold PPO"]
+    plans = db_connection.execute(text("SELECT count(*) FROM benefits_plans")).scalar_one()
+    assert plans == 4
+    # What the health plan step reads: the same list, the newest summary's plans first.
+    assert benefits_plans(client) == before
+
+
+def test_the_newest_benefits_summary_is_in_use(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    older, newer, before = two_summaries(client, db_connection)
+
+    refused(client.delete(f"/docs/{newer}"), "document_in_use")
+    assert set(listed_documents(client)) == {older, newer}
+    assert benefits_plans(client) == before
+
+
+def test_a_superseded_summary_cannot_claim_another_replacements_successor(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    oldest = confirm_summary(client, db_connection, [BRONZE, PLAN])
+    replaced = confirm_summary(client, db_connection, [SILVER, PLAN])
+    newest = confirm_summary(client, db_connection, [PLAN], replaces=str(replaced))
+    assert client.get(f"/docs/{oldest}").json()["can_remove"] is False
+
+    refused(client.delete(f"/docs/{oldest}"), "document_in_use")
+    assert set(listed_documents(client)) == {oldest, newest}
+    assert client.get(f"/docs/{replaced}").json()["replaced_by_id"] == str(newest)
 
 
 @pytest.mark.parametrize(

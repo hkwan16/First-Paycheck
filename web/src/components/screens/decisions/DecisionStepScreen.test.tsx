@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SideNav } from '@/components/chrome/SideNav';
+import { Wordmark } from '@/components/chrome/Wordmark';
 import { CALC_DEBOUNCE_MS } from '@/lib/api/hooks';
 import { CALCULATORS } from '@/lib/features';
 import { resetUnsavedGuard } from '@/lib/unsaved-guard';
@@ -386,6 +387,87 @@ describe('leaving a step with unsaved edits (issue 259)', () => {
     await user.click(inDialog('Discard'));
     expect(links.clicks[1]).toEqual({ name: '3Spending map', stopped: false });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks when a changed 401(k) contribution is still open behind plan details', async () => {
+    savedDecision();
+    const { user } = renderWithProviders(
+      <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const card = await screen.findByRole('region', { name: '401(k) match' });
+    const slider = await within(card).findByRole('slider', { name: /Your contribution/ });
+    fireEvent.change(slider, { target: { value: '7' } });
+    await user.click(within(card).getByRole('button', { name: 'Change plan details' }));
+    expect(within(card).getByRole('form', { name: 'Your plan details' })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Next: health plan' }));
+    expect(dialog()).toBeVisible();
+    expect(inDialog('Save')).toBeDisabled();
+    expect(links.clicks[0]?.stopped).toBe(true);
+  });
+
+  it('asks before leaving typed 401(k) plan details, even without touching the slider', async () => {
+    savedDecision();
+    const { user } = renderWithProviders(
+      <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const card = await screen.findByRole('region', { name: '401(k) match' });
+    await within(card).findByRole('slider', { name: /Your contribution/ });
+    await user.click(within(card).getByRole('button', { name: 'Change plan details' }));
+    fireEvent.change(within(card).getByLabelText('Yearly salary'), {
+      target: { value: '70000' },
+    });
+    await user.click(screen.getByRole('link', { name: 'Back to emergency fund' }));
+    expect(dialog()).toBeVisible();
+    expect(links.clicks[0]?.stopped).toBe(true);
+  });
+
+  it('lets the person leave after canceling the only plan-details edit', async () => {
+    savedDecision();
+    const { user } = renderWithProviders(
+      <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const card = await screen.findByRole('region', { name: '401(k) match' });
+    await within(card).findByRole('slider', { name: /Your contribution/ });
+    await user.click(within(card).getByRole('button', { name: 'Change plan details' }));
+    fireEvent.change(within(card).getByLabelText('Yearly salary'), {
+      target: { value: '70000' },
+    });
+    await user.click(within(card).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('link', { name: 'Next: health plan' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(links.clicks[0]?.stopped).toBe(false);
+  });
+
+  it('asks before leaving typed health plan options that were not compared', async () => {
+    decisionsReady();
+    benefitsConfirmed();
+    const { user } = renderWithProviders(
+      <DecisionStepScreen calculator="health_plan" calculators={CALCULATORS} />,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const card = await screen.findByRole('region', { name: 'Health plan' });
+    await within(card).findByRole('button', { name: 'Edit plans' });
+    await user.click(within(card).getByRole('button', { name: 'Edit plans' }));
+    const form = within(card).getByRole('form', { name: 'Your health plan options' });
+    fireEvent.change(within(form).getAllByLabelText('Plan name')[0]!, {
+      target: { value: 'New plan' },
+    });
+    await user.click(screen.getByRole('link', { name: 'Next: W-4' }));
+    expect(dialog()).toBeVisible();
+    expect(inDialog('Save')).toBeDisabled();
+    expect(links.clicks[0]?.stopped).toBe(true);
+  });
+
+  it('asks before the header wordmark leaves the edited decision', async () => {
+    const { user } = await renderSavedStep();
+    renderWithProviders(<Wordmark />);
+    editTransfer();
+    await user.click(screen.getByRole('link', { name: 'First Paycheck home' }));
+    expect(dialog()).toBeVisible();
+    expect(links.clicks[0]?.stopped).toBe(true);
   });
 
   it('warns before the browser leaves the page, only while an edit is unsaved', async () => {

@@ -39,7 +39,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 # The api directory is the import root: `app`, `db`, `calc`, ... are
