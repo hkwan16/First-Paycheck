@@ -85,20 +85,39 @@ type Removable = Pick<
 >;
 
 /**
- * The Remove control's name, its own for each row (spec 005 rule 22j): "Remove
- * failed pay stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026".
+ * A confirmed row the API lets the person remove and that is not a superseded
+ * stub copy: a benefits summary a newer confirmed summary superseded (spec 013
+ * rule 14a). The API offers Remove on no other confirmed row.
+ */
+const isEarlierSummary = (document: Removable) =>
+  document.status === 'confirmed' && !document.superseded;
+
+/**
+ * The Remove control's name, its own for each row (spec 005 rule 22j, spec 013
+ * rule 14b): "Remove failed pay stub", "Remove earlier copy of pay stub: Acme
+ * Corp, paid Oct 15, 2026", "Remove earlier benefits summary: Bronze HSA and
+ * Gold PPO" (no plans named for a summary confirmed for its match alone).
  */
 export function removeLabel(document: Removable): string {
   const type = documentTypeLabel(document.type).toLowerCase();
   if (document.superseded) return `Remove earlier copy of ${type}: ${documentSubject(document)}`;
+  if (isEarlierSummary(document)) {
+    const subject = documentSubject(document);
+    return subject ? `Remove earlier ${type}: ${subject}` : `Remove earlier ${type}`;
+  }
   return `Remove failed ${type}`;
 }
 
-/** The notice where a removed row was: what left, and that the newer copy still counts. */
+/** The notice where a removed row was: what left, and that the newer one still counts. */
 export function removedText(document: Removable): string {
   const type = documentTypeLabel(document.type).toLowerCase();
   if (document.superseded) {
     return `Removed an earlier copy of your ${type} (${documentSubject(document)}). The newer copy still counts.`;
+  }
+  if (isEarlierSummary(document)) {
+    const subject = documentSubject(document);
+    const named = subject ? ` (${subject})` : '';
+    return `Removed an earlier ${type}${named}. The newest summary still counts.`;
   }
   return `Removed the failed ${type}.`;
 }

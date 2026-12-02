@@ -1,10 +1,9 @@
 'use client';
 
 import { Card } from '@/components/ui/Card';
+import { CardErrorNotice } from '@/components/ui/CardErrorNotice';
 import { ListRows } from '@/components/ui/ListRows';
-import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { apiErrorMessage } from '@/lib/api/errors';
 import { useCalendar } from '@/lib/api/hooks';
 import type { CalendarEvent } from '@/lib/api/types';
 import { calendarParts, formatDate } from '@/lib/dates';
@@ -43,7 +42,9 @@ function DateList({ events, label }: { events: CalendarEvent[]; label: string })
  * (`GET /calendar?to=`, read once), in two cards: "Overdue" for the dates
  * that passed with nothing done, which the API marks `overdue` (spec 015
  * rule 24), and "Coming up" for the dates still ahead. Before issue 260 the
- * overdue dates led the Coming up list with a badge (spec 015 rule 27).
+ * overdue dates led the Coming up list with a badge (spec 015 rule 27). A
+ * read that fails says so under Coming up with Try again, which reads the
+ * dates again (issue 281).
  */
 export function DeadlinesCard({ period }: { period: string }) {
   const dates = checkInWindow(period);
@@ -55,9 +56,13 @@ export function DeadlinesCard({ period }: { period: string }) {
   let body;
   if (calendar.isError) {
     body = (
-      <Notice tone="warning" compact role="alert">
-        {apiErrorMessage(calendar.error, 'Could not load your dates. Reload to try again.')}
-      </Notice>
+      <CardErrorNotice
+        compact
+        error={calendar.error}
+        fallback="Could not load your dates."
+        onRetry={() => void calendar.refetch()}
+        retrying={calendar.isFetching}
+      />
     );
   } else if (!events) {
     body = (
