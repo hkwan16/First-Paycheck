@@ -193,16 +193,65 @@ describe('NetWorthCard', () => {
     expect(within(investments).getByRole('table', { name: 'Investments' })).toBeInTheDocument();
   });
 
-  it('says when net worth could not load', async () => {
+  it('says when net worth could not load, and Try again reads it again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/net-worth') reads += 1;
+    });
     server.use(
-      http.get(apiUrl('/net-worth'), () =>
-        HttpResponse.json(
-          { error: { code: 'internal_error', message: 'Something went wrong.' } },
-          { status: 500 },
-        ),
+      http.get(
+        apiUrl('/net-worth'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
       ),
     );
-    render(<NetWorthCard />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+    const { user } = render(<NetWorthCard />);
+    const card = screen.getByRole('region', { name: 'Net worth' });
+    const alert = await within(card).findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    expect(within(card).queryByText('As of Nov 15, 2026')).toBeNull();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await within(card).findByText('As of Nov 15, 2026')).toBeInTheDocument();
+    expect(within(card).getByRole('list', { name: 'Accounts' })).toBeInTheDocument();
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
+  });
+
+  it('says when the holdings could not load, and Try again reads them again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/holdings') reads += 1;
+    });
+    server.use(
+      http.get(
+        apiUrl('/holdings'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { card, user } = await open();
+    const investments = within(card).getByRole('region', { name: 'Investments' });
+    const alert = await within(investments).findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    // The rest of the card is unaffected.
+    expect(within(card).getByRole('list', { name: 'Accounts' })).toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(investments).findByRole('table', { name: 'Investments' }),
+    ).toHaveTextContent('Vanguard Target Retirement 2070 Fund');
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
   });
 });

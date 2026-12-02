@@ -32,6 +32,7 @@ import {
 import { formatMoney, formatRate } from '@/lib/money';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_PERIOD_CENTS, MAX_STEP3_CREDITS_CENTS, MAX_YEARLY_CENTS } from '@/lib/entry-limits';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -229,6 +230,16 @@ export function W4Card() {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with an entry changed and not saved asks first (issue 259).
+  const edited = Object.keys(texts).length > 0 || status !== null || multipleJobs !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: ready && edited && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
   const setText = (key: TextKey, text: string) =>
     edit(() => setTexts((previous) => ({ ...previous, [key]: text })));
   // No means none (spec 014 rule 20): the box clear, every amount 0 and no expected deductions.
