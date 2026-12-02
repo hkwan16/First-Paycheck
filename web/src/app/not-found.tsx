@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: 'Page not found' };
  * Any address with no page (issue 237), in the app's header, which keeps a
  * signed-in person's account menu (it reads the session, so it streams in).
  * There is no side nav: a signed-out visitor sees this too. The way back is
- * `/`, which sends each of them to the right start (setup or sign in).
+ * `/`, which sends each of them to the right place (where they are in the
+ * app, or sign in).
  */
 export default function NotFound() {
   return (

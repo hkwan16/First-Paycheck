@@ -83,35 +83,14 @@ How sure: 1 2 3 4 5
 | 4   | c      | Targets are counted in months of essential spending; the app's calculator starts at 3 months and goes up to 12.                                                                        |
 | 5   | b      | An HDHP trades lower premiums for a higher deductible, and qualifying HDHPs can be paired with an HSA, which the health plan card's notice explains.                                   |
 
-## Scoring sheet
+## Scoring
 
-One row per participant. Score is the number right (0 to 5); confidence is the average of the five
-"how sure" ratings. Gain is After minus Before.
+Score is the number right (0 to 5); confidence is the average of the five "how sure" ratings. Gain
+is After minus Before. Write both scores on the observation sheet after the session, then copy
+them to the scoring sheet in `results.md`, which also counts, per question, how many people got it
+right in each round.
 
-| Participant | Before score | After score | Gain | Before confidence | After confidence | Finished in one sitting (Y/N) |
-| ----------- | ------------ | ----------- | ---- | ----------------- | ---------------- | ----------------------------- |
-| P01         |              |             |      |                   |                  |                               |
-| P02         |              |             |      |                   |                  |                               |
-| P03         |              |             |      |                   |                  |                               |
-| P04         |              |             |      |                   |                  |                               |
-| P05         |              |             |      |                   |                  |                               |
-| P06         |              |             |      |                   |                  |                               |
-| P07         |              |             |      |                   |                  |                               |
-| P08         |              |             |      |                   |                  |                               |
-| **Average** |              |             |      |                   |                  | **Share Y:**                  |
-
-Per question, count how many people got it right in each round; a question nobody gains on points
-at the screen that should teach it:
-
-| Question          | Right before (of n) | Right after (of n) |
-| ----------------- | ------------------- | ------------------ |
-| 1. 401(k) match   |                     |                    |
-| 2. Pre-tax        |                     |                    |
-| 3. W-4 Step 4(c)  |                     |                    |
-| 4. Emergency fund |                     |                    |
-| 5. HDHP           |                     |                    |
-
-Note that the alpha path only decides the 401(k). Questions 3 to 5 are taught by the W-4,
-emergency fund and health plan cards and their Why pages; if the session runs the alpha flag
-(`calculators=401k_match`), expect gains on questions 1 and 2 only and report the rest as a
-baseline for a later round.
+The deployed app has every decision step on (emergency fund, 401(k), health plan, W-4), but the
+session's tasks reach only the 401(k) step and its Why page, so expect gains on questions 1 and 2
+only. Questions 3 to 5 are taught by the W-4, emergency fund and health plan steps, which the
+tasks skip; report them as a baseline for a later round, not as a result.

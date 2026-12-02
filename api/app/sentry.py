@@ -11,7 +11,8 @@ Privacy: ``send_default_pii=False``, request bodies are never read
 (``max_request_body_size="never"``), frame locals are not sent (they could
 hold a pay stub's values or a token), and ``before_send`` drops whatever
 request body, cookies and ``Authorization`` header an integration still
-attached.
+attached, and cuts a database error's text to the driver's first line (no
+statement, parameters or ``DETAIL``; spec 001 rule 28).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.config import Settings
+from app.logs import scrub_database_error
 from app.version import resolve_git_sha
 
 if TYPE_CHECKING:
@@ -45,6 +47,19 @@ def scrubber(component: Component) -> Callable[[Event, Hint], Event | None]:
                     for name, value in headers.items()
                     if name.lower() != "authorization"
                 }
+        # A dead job's IntegrityError: keep the driver's line, drop the SQL and values.
+        exception = event.get("exception")
+        if exception is not None:
+            for value in exception.get("values") or []:
+                text = value.get("value")
+                if isinstance(text, str):
+                    value["value"] = scrub_database_error(text)
+        logentry = event.get("logentry")
+        if logentry is not None:
+            event["logentry"] = {
+                key: scrub_database_error(text) if isinstance(text, str) else text
+                for key, text in logentry.items()
+            }
         # The API and the worker share one Render service; the tag tells them apart.
         event["tags"] = {**event.get("tags", {}), "component": component}
         return event

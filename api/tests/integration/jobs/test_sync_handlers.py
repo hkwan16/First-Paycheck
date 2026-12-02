@@ -43,7 +43,8 @@ def run_job(
     )
     assert worker.run_once()
     row = connection.execute(
-        text("SELECT status, result, last_error FROM jobs WHERE id = :id"), {"id": job_id}
+        text("SELECT status, result, last_error, attempts FROM jobs WHERE id = :id"),
+        {"id": job_id},
     ).one()
     return dict(row._mapping)
 
@@ -88,10 +89,13 @@ def test_a_sync_job_for_another_users_item_finds_nothing(
     }
 
 
-def test_a_malformed_payload_fails_the_job(empty_queue: Connection, user_a: FixtureUser) -> None:
+def test_a_malformed_payload_kills_the_job_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    """Issue 331: no retry can fix the payload, so the job does not back off five times."""
     row = run_job(empty_queue, user_a, JobKind.SYNC_INCREMENTAL, {"sync_item_id": "nope"})
-    assert row["status"] == "queued"
-    assert str(row["last_error"]).startswith("ValueError: sync_item_id")
+    assert (row["status"], row["attempts"]) == ("dead", 1)
+    assert row["last_error"] == "PermanentFailure: sync_item_id is missing or not a UUID"
 
 
 def test_without_a_provider_the_job_fails_clearly(
@@ -106,7 +110,12 @@ def test_without_a_provider_the_job_fails_clearly(
             payload={"sync_item_id": str(item)},
         )
     Worker(services=Services(), queue_bind=empty_queue, user_bind=empty_queue).run_once()
-    error = empty_queue.execute(
-        text("SELECT last_error FROM jobs WHERE id = :id"), {"id": job_id}
-    ).scalar_one()
-    assert error == "RuntimeError: no sync provider is configured for this worker"
+    row = empty_queue.execute(
+        text("SELECT status, attempts, last_error FROM jobs WHERE id = :id"), {"id": job_id}
+    ).one()
+    # A worker without a provider will not grow one by retrying (issue 331).
+    assert tuple(row) == (
+        "dead",
+        1,
+        "PermanentFailure: no sync provider is configured for this worker",
+    )

@@ -122,6 +122,13 @@ describe('useSaveDecision', () => {
       { calculator: 'k401_match', inputs, result: computed, supersedes_id: null },
     ]);
     expect(result.current.save.data).toMatchObject({ version: 1, supersedes_id: null });
+    // The save queued the explanation's job (spec 008 rule 20a), and the
+    // refreshed decision names it for the Why page to follow.
+    const saved = result.current.save.data!;
+    expect(saved.explain_job_id).toEqual(expect.any(String));
+    expect(result.current.decisions.data?.items[0]?.current.explain_job_id).toBe(
+      saved.explain_job_id,
+    );
     // The refreshed reads are in place by the time the save reports success.
     expect(result.current.decisions.data?.items[0]?.current).toMatchObject({
       version: 1,

@@ -98,6 +98,8 @@ class JobKind(StrEnum):
     SCHEDULE_TICK = "schedule.tick"
     # Render the plan PDF (spec 016); added by 0013_plan_export_job.
     PLAN_EXPORT = "plan.export"
+    # Write a saved decision's explanation (spec 008 rule 20a); added by 0028_explain_write_job.
+    EXPLAIN_WRITE = "explain.write"
 
 
 class JobStatus(StrEnum):

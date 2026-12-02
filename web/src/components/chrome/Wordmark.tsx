@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import { LogoMark } from '@/components/icons';
 
-/** From the mockup's `.wordmark`. */
+/**
+ * From the mockup's `.wordmark`. It links to `/`, home, which takes a signed-in
+ * person to where they are (their plan, an open check-in or their next setup
+ * step; issue 261), never to one fixed screen.
+ */
 export function Wordmark() {
   return (
     <Link

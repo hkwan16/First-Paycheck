@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
 from app.db import user_session_for
-from app.routers.explain import current_setup
+from app.explanations import current_setup
 from db.enums import AccountKind, AccountRole
 from db.models import Decision, Explanation
 from llm.gateway import EXPLAIN_PROMPT
@@ -275,6 +275,9 @@ def seed_plan_user(connection: Connection, client: TestClient, user_id: uuid.UUI
     k401_v2 = save_decision(client, "k401_match", K401_V2, supersedes_id=k401_v1)
     health = save_decision(client, "health_plans", HEALTH_PLANS)
     w4 = save_decision(client, "w4", W4)
+    # The explanations are written by hand below, so the jobs the saves queued
+    # (spec 008 rule 20a) are dropped: a test's worker runs its own job first.
+    connection.execute(text("DELETE FROM jobs WHERE kind = 'explain.write'"))
     plan = PlanUser(
         emergency_fund_id=fund,
         k401_v1_id=k401_v1,

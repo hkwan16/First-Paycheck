@@ -1,6 +1,6 @@
 # First Paycheck: Final Report
 
-Stanford CS146S, Autumn 2026. Final release and report, due December 10, 2026. Draft written November 26, 2026 against `main` at commit `a3946d5`. Every number below comes from a file in the repository, a command named beside it, or a GitHub query run on November 26; HTML comments mark the places that will change before submission.
+Stanford CS146S, Autumn 2026. Final release and report, due December 10, 2026. Draft written November 26, 2026 against `main` at commit `a3946d5`; revised November 30 against `main` at `512ff5e`, after the pull requests the draft described as open had merged. Every number below comes from a file in the repository, a command named beside it, or a GitHub query run on November 26 or November 30. Dates in the prose are Pacific time, the team's own; where a clock time is given it is UTC, as GitHub records it. HTML comments mark the places that will change before submission.
 
 ## 1. Summary
 
@@ -8,12 +8,12 @@ First Paycheck guides a new salaried employee through the money decisions of the
 
 The product is deployed: the web app on Vercel at <https://first-paycheck-silk.vercel.app>; the API and its job worker as one Docker service on Render's free tier at <https://first-paycheck-api.onrender.com>; Postgres with row-level security and sign-in on hosted Supabase; bank data from the Plaid sandbox; Sonnet 5.5 through the Anthropic API. The repository is <https://github.com/hkwan16/First-Paycheck> and the board is <https://github.com/users/hkwan16/projects/1>.
 
-All nine proposed MVP features are functional in production (section 3). Of the nine success criteria in the technical spec, seven are measured by the eval suites and met; two depend on a moderated user test that has not been run (section 5). Coverage is 98% of statements on the API and 97.6% on the web app (`docs/quality.md`).
+All nine proposed MVP features are functional in production (section 3). Of the nine success criteria in the technical spec, seven are measured by the eval suites and met; two depend on a moderated user test that has not been run (section 5). Coverage was 98% of statements on the API and 97.6% on the web app when `docs/quality.md` measured it on November 26; the page is being re-measured on this `main` (issue #307) and holds the current numbers.
 
 <!-- TEAM STATEMENT: confirm wording with both members before submission -->
-The team is two people, and the record shows two different periods. hkwan16 (Hayden Kwan) built the repository alone from the first commit on October 13 to the last merge on November 20: all 781 commits on `main` at `a3946d5` are his (`git shortlog -sn main`). He owns the architecture, the API, the calculators, the eval suites, and the check-in and explain engines. Rosman-Carino (Rosman Cariño) joined for the hardening milestone on November 26, owning the web polish and accessibility fixes, infrastructure (the keep-alive, coverage reporting), the issue board for the hardening work, the follow-up issue filing and this report, with cross-review on every pull request from that date. The first six weeks had one author and no reviewer; the last two have two authors and a review on every PR. We say so plainly rather than imply an even split.
+The team is two people, and the record shows two different periods. hkwan16 (Hayden Kwan) built the repository alone from the first commit on October 13 to the last merge on November 20: all 781 commits on `main` at `a3946d5` are his. He owns the architecture, the API, the calculators, the eval suites, and the check-in and explain engines. Rosman-Carino (Rosman Cariño) joined for the hardening milestone on November 26, owning the web polish and accessibility fixes, infrastructure (the keep-alive, the CI and deploy gates, the dependency audit), the issue board for the hardening work, the follow-up issue filing and this report. On November 30, `main` at `512ff5e` has 910 commits: 827 by hkwan16 and 83 by Rosman-Carino (`git shortlog -sn main`, adding the two spellings of the second name). The first six weeks had one author and no reviewer. The last five days had two authors and 55 pull requests from the second with the first requested as reviewer on each, and still no GitHub review on any of them (section 6). We say so plainly rather than imply an even split or a review record that does not exist.
 
-On November 26, `main` is deployed and green, sixteen pull requests are open awaiting review (twelve fixes from the hardening pass, the quality page, and three of the follow-ups), seven more branches wait for a rebase, and 38 of 233 GitHub issues are open (`gh issue list --state all`), most of them the November 20 production findings the open PRs fix.
+On November 30, `main` is deployed and green at `512ff5e`. Of the 55 pull requests from the hardening work, 49 have merged and six are open (section 6 and the appendix). 22 of 266 GitHub issues are open (`gh issue list --state all --limit 500`): the five owner settings and stretch items that predate the hardening (#33, #49, #103, #104, #145), six whose fixes are the six open PRs, and eleven follow-ups the hardening work filed, each with a plan file.
 
 ## 2. Business Context and Requirements Brief
 
@@ -43,7 +43,7 @@ For the AI tools, the repository carries the context a teammate would get. The r
 
 ### Real prompts, and how they changed
 
-`docs/ai-log.md` has 36 dated entries, each with a "Prompt or skill" line. Five, quoted verbatim, show how the instructions changed and why.
+`docs/ai-log.md` has 61 dated entries (`grep -c "^## 2026" docs/ai-log.md` on `512ff5e`), each with a "Prompt or skill" line. Five, quoted verbatim, show how the instructions changed and why.
 
 **October 21, the parallel build.** "One brief per package, written from the build plan's milestone section. Every brief repeated the repository rules (spec first, failing test first, integer cents only in `calc/`, RLS everywhere, no em dashes) and asked for deviations to be reported with reasons." Sixteen Opus subagents built M3 to M10 in one day. Two agents' Alembic migrations revised the same parent, and three re-chains were needed at merge (0004 onto 0007, 0012 onto 0009, 0013 onto 0012). Later briefs named the current migration head and the problem stopped. After two worktrees' suites rewrote the same cluster-wide role ("tuple concurrently updated"), every brief also named a private test database.
 
@@ -53,7 +53,7 @@ For the AI tools, the repository carries the context a teammate would get. The r
 
 **November 1, the test that had to fail first (issue 172).** "Spec 018 first, then the unit tests (a failing "no button" test), then the code; the issue 172 test had to fail at a desktop width with the fix turned off before it could replace the phone one." The test passed at 1280x820 and 1280x600 with the fix removed. A scan of window heights found the bug only at 625 to 675 px; the test now runs at 1280x650 and, after the coordinator's review, checks its own precondition so a drift in the page's loading height cannot make it pass with the fix gone.
 
-**November 26, the hardening briefs.** Each brief carried the issue's definition of done, required a failing test first, named the exact gate command, and asked for a plan file with the root cause, the change, the tests, the Playwright impact and a ready PR body (`Issue-Plans/README.md`, outside the repo). The coordinating session reviewed each branch and re-ran the gate. Review caught what the gates did not: a loan account left with no way back to "counted in net worth" once marked not used (issue 265, now a checkbox), a chip whose first version would have changed its tone and moved all five decision screenshot baselines (issue 257, the chip stays neutral), and a regenerated screenshot committed with code (issue 268, split into its own commit as `web/CLAUDE.md` asks). CI on real data caught a fourth: a Playwright locator that matched two "Other" nodes (issue 268), which the sample data never triggered.
+**November 26, the hardening briefs.** Each brief carried the issue's definition of done, required a failing test first, named the exact gate command, and asked for a plan file with the root cause, the change, the tests, the Playwright impact and a ready PR body (`Issue-Plans/README.md`, outside the repo). The coordinating session reviewed each branch and re-ran the gate. Review caught what the gates did not: a loan account left with no way back to "counted in net worth" once marked not used (issue 265, now a checkbox), and a regenerated screenshot committed with code (issue 268, split into its own commit as `web/CLAUDE.md` asks). CI caught two more. The saved-count chip's first version drew its number as plain text and lost the `tabular-nums` span, 136 pixels on each of the five decision screenshots on Linux (issue 257; fixed in a second commit with no baseline change). And a Playwright locator matched two "Other" nodes on the sandbox month (issue 268), which the sample data never triggered. The same briefs ran four more rounds through November 30 (section 6).
 
 ## 3. System Design and What Shipped
 
@@ -94,19 +94,19 @@ Planning produced 17 amendments to the finalized spec before any feature code (`
 
 ## 4. AI Tool Integration
 
-**Code generation and refactoring.** The codebase was built with Claude Code. A main session planned the work and wrote the specs; sixteen Opus 5.5 subagents, two to four at a time, each in its own worktree with its own test database and gated command, built M3 to M10 on October 21, and the main session reviewed and merged their branches. Test counts went from 733 to 1,922 on the API and 605 to 1,332 on the web that day; the cost was orchestration, roughly a third of the main session on merges and conflicts (`docs/ai-log.md`, "M3 to M10 built by parallel Opus subagents"). On November 26 the same pattern produced the hardening: twenty branches by parallel agents against written definitions of done, each reviewed by a coordinating session (`Issue-Plans/README.md`).
+**Code generation and refactoring.** The codebase was built with Claude Code. A main session planned the work and wrote the specs; sixteen Opus 5.5 subagents, two to four at a time, each in its own worktree with its own test database and gated command, built M3 to M10 on October 21, and the main session reviewed and merged their branches. Test counts went from 733 to 1,922 on the API and 605 to 1,332 on the web that day; the cost was orchestration, roughly a third of the main session on merges and conflicts (`docs/ai-log.md`, "M3 to M10 built by parallel Opus subagents"). From November 26 to 30 the same pattern produced the hardening: 55 pull requests in five rounds by parallel agents against written definitions of done, each diff read by a coordinating session before its PR was opened (`Issue-Plans/README.md`).
 
 **Automated testing.** The tests are AI-written from the specs' examples; the human role is the spec, the review and the production passes. One AI-written test caught a real bug before it shipped: the Hypothesis property for the W-4 Step 4(c) suggestion found that lowering Step 4(c) to zero can leave a refund that only another job's withholding causes, which the spec's first draft had claimed impossible (`docs/ai-log.md`, October 21, M7). Another: the deletion test that lists every user table from `information_schema` and fails when the fixture leaves one empty (M10). The eval suites are AI-written too, with baselines measured live and a tolerance per case (`evals/CLAUDE.md`).
 
-**Code review and QA.** Four production passes with Claude in Chrome, clicking through the deployed app as the synthetic test user, found 25 issues on October 29 to 31 (#132 to #184), 16 on November 1 (#194 to #209), 23 on November 9 (#221 to #243) and 15 on November 20 (#257 to #271), with CI green each time (`docs/ai-log.md`; issue creation dates from `gh`). The coordinating session's review of agent output caught the three things in section 2. Human review still mattered: the Sankey mockup's clipped column was a person's bug report, and the product decisions (desktop only, supersede rather than refuse a duplicate pay stub, cash is spending) were made by a person and written into specs first. What did not happen until November 26: a GitHub review on any pull request (section 6).
+**Code review and QA.** Four production passes with Claude in Chrome, clicking through the deployed app as the synthetic test user, found 25 issues on October 29 to 31 (#132 to #184), 16 on November 1 (#194 to #209), 23 on November 9 (#221 to #243) and 15 on November 20 (#257 to #271), with CI green each time (`docs/ai-log.md`; issue creation dates from `gh`). The coordinating session's review of agent output caught the two things in section 2. Human review still mattered: the Sankey mockup's clipped column was a person's bug report, and the product decisions (desktop only, supersede rather than refuse a duplicate pay stub, cash is spending) were made by a person and written into specs first. What has not happened as of November 30: a GitHub review on any pull request (section 6).
 
 **UI and UX prototyping.** Two clickable mockups of the setup flow and check-in were generated on October 20, one by the main session and one by a subagent using the `apple-design` skill. Mockup B was chosen, committed verbatim under `docs/mockup/` as the design reference, and ported to React. Its client-side formulas were not ported; every number on screen comes from the API (`docs/mockup/README.md`).
 
-**CI/CD and deployment.** Six AI-written GitHub Actions workflows: `ci.yml` (lint, migrations up and down against Postgres 16, `api-test` with a coverage floor of 85%, `ingest-in-docker` against the image's pinned Tesseract, `types-drift`, `evals-free`, `web-test`), `web.yml` (lint, typecheck, unit tests, the OpenAPI types check, Playwright smoke with axe and screenshots), `e2e.yml` (the real-API Playwright projects against an API, worker, auth stand-in and Postgres), `deploy.yml` (migrate and seed production, then the Render deploy hook; Vercel deploys from `main` itself), `keepalive.yml` (a `/health` ping every 10 minutes) and `nightly.yml` (every eval suite at 09:17 UTC, opening an issue on a regression). Merging to `main` deploys; nothing is manual.
+**CI/CD and deployment.** Six AI-written GitHub Actions workflows: `ci.yml` (lint, migrations up and down against Postgres 16, `api-test` with a coverage floor of 85%, `ingest-in-docker` against the image's pinned Tesseract, `types-drift`, `evals-free`, `web-test`), `web.yml` (lint, typecheck, unit tests, the OpenAPI types check, Playwright smoke with axe and screenshots), `e2e.yml` (the real-API Playwright projects against an API, worker, auth stand-in and Postgres), `deploy.yml` (since PR #361 on November 30: wait for every check on the commit, migrate and seed production, the Render deploy hook, then poll `/health` until it reports that commit; Vercel deploys from `main` itself), `keepalive.yml` (a `/health` ping every 10 minutes) and `nightly.yml` (every eval suite at 09:17 UTC, opening an issue on a regression, and since PR #356 a dependency audit over both lock files, with Dependabot configured alongside). Merging to `main` deploys; nothing is manual.
 
 ## 5. Testing and Quality
 
-Counts are from `docs/quality.md`, measured November 26 at `a3946d5`.
+Counts are from `docs/quality.md`, measured November 26 at `a3946d5`, before the 49 merges of November 28 to 30. The page is being re-measured on `main` at `512ff5e` (issue #307, in progress alongside this revision). The table keeps the November 26 numbers so that each matches a command run on that commit; see `docs/quality.md` for the current ones.
 
 | Layer | Count | Notes |
 |---|---|---|
@@ -119,7 +119,7 @@ Counts are from `docs/quality.md`, measured November 26 at `a3946d5`.
 | Playwright | 19 spec files, 133 test blocks, 68 committed screenshots | Smoke (axe and screenshots) on every PR; real-API projects in `e2e.yml` |
 | Eval suites | 11 suites: 6 free, 5 LLM | Free suites on every PR and nightly; LLM suites locally with a key |
 
-Coverage: the API is at 98% (10,185 statements, 191 missed; 1,764 branches, 85 partial). The uncovered lines are the process supervisor's signal path, the Tesseract and WeasyPrint calls that run only in the Docker job, misconfigured-deployment branches, and live-only Plaid and gateway error paths; `api/calc/` misses nine statements, none arithmetic. The web app is at 97.57% of statements, 93.77% of branches, 98.23% of functions and 98.28% of lines; the gaps are the cash-flow detail panel (driven by Playwright instead), drag-and-drop handlers, and route-group layouts that Next.js renders. Web coverage is not yet run in CI.
+Coverage: the API is at 98% (10,185 statements, 191 missed; 1,764 branches, 85 partial). The uncovered lines are the process supervisor's signal path, the Tesseract and WeasyPrint calls that run only in the Docker job, misconfigured-deployment branches, and live-only Plaid and gateway error paths; `api/calc/` misses nine statements, none arithmetic. The web app is at 97.57% of statements, 93.77% of branches, 98.23% of functions and 98.28% of lines; the gaps are the cash-flow detail panel (driven by Playwright instead), drag-and-drop handlers, and route-group layouts that Next.js renders. Web coverage is not yet run in CI; the floor is PR #337, open.
 
 The scorecard against the nine spec targets (`docs/quality.md`, "Eval scorecard"):
 
@@ -142,19 +142,27 @@ The two unmeasured metrics need people, not CI. The kit for a moderated test wit
 
 ## 6. Collaboration and Process
 
-**Roles.** As in section 1: hkwan16 owns architecture, the API, the calculators, the evals and the check-in and explain engines, and reviews every hardening PR; Rosman-Carino owns the web polish and accessibility fixes, infrastructure, the hardening board, follow-up issue filing and this report, and reviews hkwan16's PRs in return.
+**Roles.** As in section 1: hkwan16 owns architecture, the API, the calculators, the evals and the check-in and explain engines, and is the requested reviewer and the merger of record on the hardening PRs; Rosman-Carino owns the web polish and accessibility fixes, infrastructure and CI, the hardening board, follow-up issue filing and this report.
 
-**The board.** The GitHub Project holds every issue with a status, priority, milestone and assignee. Its source is `docs/backlog.yaml`, synced by `scripts/sync_backlog.py`, which creates issues, sets statuses, closes done items and updates milestones; on November 26 the YAML held 180 entries, 174 done (`Plan.md`). It has drifted from GitHub since November 9: the 15 issues from November 20 and the 13 from November 26 are not in it, and PR #251, which carries the previous batch, is open and conflicting. Issue #290 tracks the resync.
+**The board.** The GitHub Project holds every issue with a status, priority, milestone and assignee. Its source is `docs/backlog.yaml`, synced by `scripts/sync_backlog.py`, which creates issues, sets statuses, closes done items and updates milestones; on November 26 the YAML held 180 entries, 174 done (`Plan.md`). It has drifted from GitHub since November 9: the 15 issues from November 20 and the 46 Rosman-Carino filed from November 26 on are not in it (`gh issue list --state all --author Rosman-Carino --limit 500`: 13 on November 26, 31 on November 29, 2 on November 30; 31 of the 46 are closed), and PR #251, which carries the previous batch, is open and conflicting. Issue #290 tracks the resync.
 
-**Pull requests and reviews.** The repository has 67 pull requests: 50 merged and 17 open (`gh pr list --state all`). The first 50, all by hkwan16, were merged by their author without a GitHub review; the technical spec had promised "AI review on every PR plus a human approval", and that did not happen. Cross-review started with the hardening PRs on November 26: #273 to #278, #291 to #296 and #297 to #300 were opened by Rosman-Carino with hkwan16 requested as reviewer, and each waits on his review before it merges. As of this writing `main` has no branch protection (`gh api .../branches/main/protection` returns 404), so GitHub does not yet require CI or a review; turning it on is the first item on the process list, with `ingest-in-docker` as a required check (issue 33).
+**Pull requests and reviews.** The repository has 113 pull requests: 99 merged and 14 open (`gh pr list --state all --limit 300`; the open ones are PR #251 from hkwan16, seven Dependabot PRs that the audit PR #356 opened on November 30, and six from the hardening work). The first 50, all by hkwan16, were merged by their author without a GitHub review; the technical spec had promised "AI review on every PR plus a human approval", and that did not happen. The 55 since November 26 are all from Rosman-Carino with hkwan16 requested as reviewer. What happened to them, from `gh pr list --state merged --limit 100 --json number,mergedAt,mergedBy,author,reviews` and `git log`:
+
+- November 26 and 27: twenty PRs opened (#273 to #278, #291 to #304), each green on its own CI.
+- November 28, evening: hkwan16 merged #273, #277 and #304 himself, as merge commits with no review comment, and said the rest could go in. That night and just after midnight, Rosman-Carino, through the coordinating Claude Code session, merged the other seventeen in five batches, waiting for `main`'s CI, web and e2e runs to pass between batches.
+- November 29: the seven branches that had waited on a rebase opened as PRs #312 to #318; four small follow-ups as #333 to #336; ten more as #337 to #346; thirteen as #356 and #358 to #369, three of them stacked on an open PR's branch. Issues #305 to #311, #319 to #332 and #347 to #357 were filed the same day, and #240 and #243 were closed with comments naming the PRs that had fixed them.
+- November 29 into 30: hkwan16 merged 29 of the 34 open PRs in a little over an hour (07:38 to 08:47 UTC on the 30th), again as merge commits with no review comment, renumbering PR #317's migration to `0028` himself. `main` moved to `512ff5e`, 910 commits, 83 by Rosman-Carino; CI, web, e2e and the first Deploy run under the new gate passed on it, and the merges closed 29 issues.
+- At the time of writing six PRs are open: #314 and #318 (two of the seven rebased fixes, each with `main` merged in after the conflicts), #365 (stacked on #318), #337 (the web coverage floor), #359 (the em-dash check for commit messages) and #379 (opened November 30 so the e2e job skips the Plaid keys check on a Dependabot PR).
+
+So the number of GitHub reviews on merged pull requests is zero, on all 99. What stood in for a review on the 49 from the hardening: a plan file per issue with the root cause, the change and the tests, written before the code; a reading of each diff by the coordinating session before the PR was opened, which caught the two things in section 2; CI as the gate, every PR green before it merged; and the owner merging after reading, or saying in a message that a batch could go in, which is a review in substance and leaves no record GitHub can show. As of this writing `main` has no branch protection (`gh api .../branches/main/protection` returns 404), so GitHub does not yet require CI or a review; turning it on is the first item on the process list, with `ingest-in-docker` as a required check (issue 33).
 
 <!-- BRANCH PROTECTION: update once protection is on and screenshot it for the appendix -->
 
-**CI gates.** Every PR runs `ci.yml`, `web.yml` and `e2e.yml`: ruff, mypy, the em-dash check, ESLint, Prettier, `tsc`, migrations up and down, about 3,000 Python tests with coverage, the Docker ingest job, the OpenAPI drift check, the free evals, the web unit tests, Playwright smoke with axe, and the real-API Playwright projects. Each November 26 PR's first CI run found something: three sets of expected Linux screenshot baselines (#277, #278, #295), one real e2e locator bug (#278), one chip rendering change that lost tabular numerals (#292), and one cursor-rule mirror test (#296). All were fixed the same day and every PR is green.
+**CI gates.** Every PR runs `ci.yml`, `web.yml` and `e2e.yml`: ruff, mypy, the em-dash check, ESLint, Prettier, `tsc`, migrations up and down, about 3,000 Python tests with coverage, the Docker ingest job, the OpenAPI drift check, the free evals, the web unit tests, Playwright smoke with axe, and the real-API Playwright projects. Each November 26 PR's first CI run found something: three sets of expected Linux screenshot baselines (#277, #278, #295), one real e2e locator bug (#278), one chip rendering change that lost tabular numerals (#292), and one cursor-rule mirror test (#296). All were fixed the same day and every PR was green when it merged. The later rounds were the same: one e2e locator that matched two headers during the home redirect (#313), predicted Linux baselines taken from CI's own screenshots (#317, #318, #344), a timing-fragile test that the coverage run exposed (#337), and one `api-test` job that hung on an apt step and was re-run (#343).
 
-**Merge order.** Twenty branches touch overlapping files in the chrome, the decisions screen and the specs, so a merge order and rebase map were measured with `git merge-tree` across every pair (`Issue-Plans/README.md`). Six conflict with nothing and were opened first (#273 to #278); five are the first of a conflicting pair and were opened next (#291 to #295); seven wait for a rebase on a partner (the appendix table says which). Nine of the thirteen conflicts are in docs only. Two branches each add a migration numbered `0027`; #264 merges first and #266 is renumbered `0028` afterwards, as the repo did for `0023`.
+**Merge order.** Twenty branches touch overlapping files in the chrome, the decisions screen and the specs, so a merge order and rebase map were measured with `git merge-tree` across every pair (`Issue-Plans/README.md`). Six conflicted with nothing and were opened first (#273 to #278); five were the first of a conflicting pair and were opened next (#291 to #295); seven waited for a rebase on a partner and opened as #312 to #318 on November 29, once the twenty had merged. Nine of the thirteen conflicts were in docs only. Two branches each added a migration numbered `0027`; #264 (PR #316) merged first and #266 (PR #317) was renumbered `0028` at merge, as the repo had done for `0023`. `api/alembic/versions/` now holds `0027_remove_documents.py` and `0028_explain_write_job.py`, and PR #363 added a test that fails on a second head.
 
-**A process fix.** Two issues from the November 9 pass stayed open only because the PR bodies that fixed them said "Part of #240" and "Part of #243" instead of "Fixes", so GitHub never closed them. Both are fully fixed on `main` (PRs 246 to 249) and need a closing comment. Every hardening PR body says "Fixes #n" or "Closes #n", which `gh pr list --json closingIssuesReferences` confirms for all fifteen fix PRs (#296 is docs only).
+**A process fix.** Two issues from the November 9 pass stayed open only because the PR bodies that fixed them said "Part of #240" and "Part of #243" instead of "Fixes", so GitHub never closed them. Both were fully fixed on `main` (PRs 246 to 249) and were closed on November 29 with a comment naming the PRs and the tests. Every hardening PR body that fixes an issue says "Fixes #n" or "Closes #n", which `gh pr list --author Rosman-Carino --limit 100 --json closingIssuesReferences` confirms for 51 of the 55 (the quality page, the demo script and this report close nothing; #365 says "Closes #328" but GitHub lists the reference only once its base is `main`).
 
 ## 7. Reflection and Lessons Learned
 
@@ -164,11 +172,11 @@ Writing the context down before the code paid off three times. Grounding the bui
 
 ### Where AI tools succeeded or failed, and how the instructions adapted
 
-They succeeded at volume and discipline: a plan scheduled for five weeks landed in one day, every merge gated on lint, two test suites and the free evals, and the suites now hold about 5,000 tests. Testing production like a person found 79 bugs that green CI did not. They failed in ways a person had to notice. Production ran a day with no model because of a misspelled environment variable; the fix was a refusal to start without the key, not a prompt. A verified explanation misled; the fix was in what the model was shown, plus a judge that reads framing rather than numbers. A regression test tested nothing at the width it ran at; the fix was to make it fail first with the fix off, then to check its own precondition. The instructions adapted in four durable ways: briefs name the migration head and a private test database; a released prompt is only ever versioned, with a live baseline; every bug is reproduced end to end, the way a user hits it, and kept as a regression test; and someone other than the author reads every branch, because the November 26 review caught three things the gates had passed.
+They succeeded at volume and discipline: a plan scheduled for five weeks landed in one day, every merge gated on lint, two test suites and the free evals, and the suites now hold about 5,000 tests. Testing production like a person found 79 bugs that green CI did not. They failed in ways a person had to notice. Production ran a day with no model because of a misspelled environment variable; the fix was a refusal to start without the key, not a prompt. A verified explanation misled; the fix was in what the model was shown, plus a judge that reads framing rather than numbers. A regression test tested nothing at the width it ran at; the fix was to make it fail first with the fix off, then to check its own precondition. The instructions adapted in four durable ways: briefs name the migration head and a private test database; a released prompt is only ever versioned, with a live baseline; every bug is reproduced end to end, the way a user hits it, and kept as a regression test; and someone other than the author reads every branch, because the November 26 review caught two things the gates had passed.
 
 ### What we would do differently
 
-- **Cross-review and branch protection on day one.** Fifty PRs merged without a review, against the spec's own promise. Requiring one from the first PR would have cost minutes a day and made the hardening handoff unnecessary.
+- **Cross-review and branch protection on day one.** Ninety-nine PRs merged without a GitHub review, against the spec's own promise: the first fifty by their author, the next forty-nine read by the owner or cleared by him in a message, with a record on GitHub for none of them. Requiring one from the first PR would have cost minutes a day and left the record.
 - **Run the user test in week three, not week nine.** Two of nine success criteria are unmeasured because recruiting started too late. The kit took a day; the sessions needed a calendar.
 - **File issues from every production pass into the YAML the same day.** The board drifted for two weeks because findings went straight to GitHub and the sync was deferred.
 - **A live-model eval in CI from the start.** The nightly runs only the free suites; `categorize/v4` still has no live baseline. One secret and about $1.30 a day would have caught prompt drift within a night.
@@ -184,41 +192,97 @@ They succeeded at volume and discipline: a plan scheduled for five weeks landed 
 | Project board | <https://github.com/users/hkwan16/projects/1> |
 | Web app (Vercel) | <https://first-paycheck-silk.vercel.app> |
 | API health (Render) | <https://first-paycheck-api.onrender.com/health> |
-| AI tool log | `docs/ai-log.md` (36 entries) |
-| Quality page | `docs/quality.md` (PR #296) |
+| AI tool log | `docs/ai-log.md` (61 entries) |
+| Quality page | `docs/quality.md` (PR #296; being re-measured on this `main` under issue #307) |
 | Alpha document and demo recording | `docs/alpha/README.md`, `docs/alpha/alpha-demo.mp4` (111 seconds, recorded from production November 1) |
 | Feature specs | `docs/specs/README.md` |
 | User test kit | `docs/user-test/README.md` |
 | Issue plans | One Markdown file per hardening issue (root cause, change, tests, CI findings, PR body), kept outside the repository in the course folder `Final Project/Issue-Plans/` because they describe unpushed branches; its `README.md` holds the merge order and rebase map |
 
-### Hardening pull requests, as of November 26
+### Pull requests from the hardening work, as of November 30
 
-<!-- HARDENING TABLE: update states as PRs merge and the seven rebased branches open -->
+<!-- HARDENING TABLE: states as of November 30 at 512ff5e. Source: gh pr list --state all --author Rosman-Carino --limit 100 --json number,state,mergedAt,mergedBy,closingIssuesReferences,title. Update the six open rows before the PDF export. -->
 
-| PR | Issue | Title (short) | State |
+Every PR below is from Rosman-Carino with hkwan16 requested as reviewer, and none carries a GitHub review. The Merged column is the time GitHub records, in UTC, and who pressed the button; the prose in section 6 gives the same events in Pacific dates. Rounds are the order the PRs were opened in.
+
+**Round 1: opened November 26 and 27.** hkwan16 merged three on the evening of November 28 (03:58 to 03:59 UTC on the 29th); Rosman-Carino merged the other seventeen in five batches that night, with `main` green between batches.
+
+| PR | Issue | Title (short) | Merged |
 |---|---|---|---|
-| #273 | #272 | The eval baseline test skips without tesseract | Open, green |
-| #274 | #271 | The create-account page's tab says Create an account | Open, green |
-| #275 | #262 | The side nav stays in view while the page scrolls | Open, green |
-| #276 | #225 | The Link screen's skeletons end with a way out when the session read never answers (test only) | Open, green |
-| #277 | #242, #265 | Plain words for account roles; a loan gets a checkbox, not a picker | Open, green after new Linux baselines |
-| #278 | #268 | Spending tiles account for Left over; one set of words; opaque popover | Open, green after a locator fix and new baselines |
-| #291 | #267 | Delete account a step behind an Account item | Open, green; merge before #258 |
-| #292 | #257 | Count decisions that need review in the saved chip | Open, green after restoring tabular numerals |
-| #293 | #197 | The API keeps its own Render instance warm; staggered cron | Open, green; merge before #264 |
-| #294 | #263 | Show the stub the plan uses on the Confirm step | Open, green; merge before #264 and #270 |
-| #295 | #269 | "Ahead of plan" for extra saving; essentials target dropped | Open, green after new baselines; merge before #260 |
-| #296 | (docs) | Test counts, coverage and the eval scorecard | Open, green |
-| #297 | #287 | Mockup B's README records the Spending card's divergence from the product | Open |
-| #298 | #280 | `make eval` says what is missing when a free suite cannot run | Open |
-| #299 | #285 | The funded share rounds down, so 99.6% is not "100% of the target" | Open |
-| #300 | #289 | A non-2xx answer with no API body is an error, not empty data | Open |
-| branch | #258 | Cold start shows a waking-up message | Awaiting rebase on #267 |
-| branch | #261 | The logo routes a returning user to the plan | Awaiting rebase on #257 |
-| branch | #259 | Leaving a decision page asks about unsaved edits | Awaiting rebase on #257 and #261 |
-| branch | #260 | A saved decision refreshes the open check-in | Awaiting rebase on #269 |
-| branch | #264 | Remove failed or replaced documents (migration 0027) | Awaiting rebase on #197 and #263 |
-| branch | #266 | An explanation is written on save (migration 0028 after #264) | Awaiting rebase on #260 and #264 |
-| branch | #270 | Decision numbers in plain words, no false precision | Awaiting rebase on #257, #259, #263 and #264 |
-| none | #240, #243 | Already fixed on `main` by PRs 246 to 249 | Close with a comment |
-| issues | #279, #281 to #284, #286, #288, #290 | Follow-ups filed from the hardening work that wait on a merge or on hkwan16's PR #251 | Open, unassigned |
+| #273 | #272 | The eval baseline test skips without tesseract | Nov 29 03:58 UTC, hkwan16 |
+| #274 | #271 | The create-account page's tab says Create an account | Nov 29 07:03 UTC, author |
+| #275 | #262 | The side nav stays in view while the page scrolls | Nov 29 07:03 UTC, author |
+| #276 | #225 | The Link screen's skeletons end with a way out when the session read never answers (test only) | Nov 29 07:03 UTC, author |
+| #277 | #242, #265 | Plain words for account roles; a loan gets a checkbox, not a picker | Nov 29 03:59 UTC, hkwan16 |
+| #278 | #268 | Spending tiles account for Left over; one set of words; opaque popover | Nov 29 07:03 UTC, author |
+| #291 | #267 | Delete account a step behind an Account item | Nov 29 07:18 UTC, author |
+| #292 | #257 | Count decisions that need review in the saved chip | Nov 29 07:18 UTC, author |
+| #293 | #197 | The API keeps its own Render instance warm; staggered cron | Nov 29 07:18 UTC, author |
+| #294 | #263 | Show the stub the plan uses on the Confirm step | Nov 29 07:19 UTC, author |
+| #295 | #269 | "Ahead of plan" for extra saving; essentials target dropped | Nov 29 07:19 UTC, author |
+| #296 | (docs) | Test counts, coverage and the eval scorecard | Nov 29 07:34 UTC, author |
+| #297 | #287 | Mockup B's README records the Spending card's divergence from the product | Nov 29 07:34 UTC, author |
+| #298 | #280 | `make eval` says what is missing when a free suite cannot run | Nov 29 07:34 UTC, author |
+| #299 | #285 | The funded share rounds down, so 99.6% is not "100% of the target" | Nov 29 07:34 UTC, author |
+| #300 | #289 | A non-2xx answer with no API body is an error, not empty data | Nov 29 07:34 UTC, author |
+| #301 | (docs) | This report, first draft | Nov 29 08:10 UTC, author |
+| #302 | (docs) | Demo day script and slide outline | Nov 29 07:47 UTC, author |
+| #303 | #288 | Server-side session reads and sign-in requests time out with a stated outcome | Nov 29 08:10 UTC, author |
+| #304 | #279 | Next 16.4.6 per the security advisory; no dev-tools badge under the e2e flag | Nov 29 03:58 UTC, hkwan16 |
+
+**Round 2: the seven rebased branches, opened November 29.** Five merged by hkwan16 on November 30; two open.
+
+| PR | Issue | Title (short) | Merged |
+|---|---|---|---|
+| #312 | #258 | The app says it is waking up on a slow first load, with Try again | Nov 30 08:27 UTC, hkwan16 |
+| #313 | #261 | Home sends a returning person to their plan or open check-in | Nov 30 08:35 UTC, hkwan16 |
+| #314 | #259 | Ask before leaving a decision step with unsaved edits | Open at the time of writing |
+| #315 | #260 | A saved decision refreshes the open check-in's dates | Nov 30 08:06 UTC, hkwan16 |
+| #316 | #264 | Remove failed and replaced document rows (migration 0027) | Nov 30 08:28 UTC, hkwan16 |
+| #317 | #266 | A decision's explanation is written when it is saved (migration 0028) | Nov 30 08:42 UTC, hkwan16 |
+| #318 | #270 | Decision numbers read plainly and the step footers match | Open at the time of writing |
+
+**Round 3: four small follow-ups, opened November 29.** All merged by hkwan16 on November 30.
+
+| PR | Issue | Title (short) | Merged |
+|---|---|---|---|
+| #333 | #332 | Every lint suppression says why, and a check keeps it so | Nov 30 08:11 UTC, hkwan16 |
+| #334 | #320 | Proposal percents round half up to two decimals | Nov 30 08:13 UTC, hkwan16 |
+| #335 | #322 | Expiry clears the proposal with the file | Nov 30 08:13 UTC, hkwan16 |
+| #336 | #319 | AI log: the November 26 to 29 work, one entry per PR | Nov 30 08:11 UTC, hkwan16 |
+
+**Round 4: ten PRs for every issue not blocked on a merge or a decision, opened November 29.** Nine merged by hkwan16 on November 30; one open.
+
+| PR | Issue | Title (short) | Merged |
+|---|---|---|---|
+| #337 | #306 | The web tests fail under 95 percent statements and 90 percent branches | Open at the time of writing |
+| #338 | #329 | A step change moves focus to the new page's title | Nov 30 08:34 UTC, hkwan16 |
+| #339 | #326 | A failed Load more keeps the rows and retries only the next page | Nov 30 08:21 UTC, hkwan16 |
+| #340 | #327 | The Why page says when the decision could not load | Nov 30 08:22 UTC, hkwan16 |
+| #341 | #305 | Each category's bucket is read from the spending summary | Nov 30 08:26 UTC, hkwan16 |
+| #342 | #321 | A database error's message carries no SQL or parameter values | Nov 30 08:28 UTC, hkwan16 |
+| #343 | #324 | The calculators say which years they cover instead of a bare 422 | Nov 30 08:14 UTC, hkwan16 |
+| #344 | #310 | The upload step offers only the types the app can read | Nov 30 08:14 UTC, hkwan16 |
+| #345 | #323 | The scheduler tick restarts after it dies; health says when it last ran | Nov 30 07:52 UTC, hkwan16 |
+| #346 | #331 | A job that cannot succeed dies on its first attempt | Nov 30 08:10 UTC, hkwan16 |
+
+**Round 5: thirteen PRs from the infrastructure sweep, opened November 29, three of them stacked on an open PR.** Eleven merged by hkwan16 on November 30; two open, plus #379 opened on November 30.
+
+| PR | Issue | Title (short) | Merged |
+|---|---|---|---|
+| #356 | #348 | Nightly dependency audit and Dependabot for actions, uv and pnpm | Nov 30 07:47 UTC, hkwan16 |
+| #358 | #350 | The CI secrets block in `.env.example` lists what the workflows read, held by a test | Nov 30 07:50 UTC, hkwan16 |
+| #359 | #351 | The em-dash rule holds for commit messages and PR titles too | Open at the time of writing |
+| #360 | #347 | Every CI job has a timeout; the Playwright jobs cache the pnpm store | Nov 30 07:50 UTC, hkwan16 |
+| #361 | #349 | Deploy waits for every check on the commit, pins uv, verifies `/health` | Nov 30 08:04 UTC, hkwan16 |
+| #362 | #352 | Spec 001 is implemented; its open questions answered or filed | Nov 30 07:50 UTC, hkwan16 |
+| #363 | #354 | Migrations have one head, numbered after their parent, ids matching file names | Nov 30 07:38 UTC, hkwan16 |
+| #364 | #325 | A failed refresh keeps the page and says so (was stacked on #312) | Nov 30 08:34 UTC, hkwan16 |
+| #365 | #328 | Every Saved date is the person's day (stacked on #318) | Open at the time of writing |
+| #366 | #353 | Eval baselines name their prompt versions; every metric checked; floors hold | Nov 30 08:04 UTC, hkwan16 |
+| #367 | #330 | A document whose reading died can be read again (was stacked on #316) | Nov 30 08:47 UTC, hkwan16 |
+| #368 | #355 | The tick prunes finished jobs after 30 days, keeping what is still referenced | Nov 30 08:26 UTC, hkwan16 |
+| #369 | #357 | Lock refresh for pillow 13, certifi, brotli and opentelemetry-api | Nov 30 08:04 UTC, hkwan16 |
+| #379 | #378 | The e2e job skips the Plaid keys check on a Dependabot PR, like a fork's | Open at the time of writing |
+
+Also from the hardening work: issues #240 and #243, already fixed on `main` by PRs 246 to 249, were closed on November 29 with a comment; issues #281 to #284, #286, #290, #307 to #309, #311 and #377 are open with a plan file each.

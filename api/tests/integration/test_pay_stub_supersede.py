@@ -23,6 +23,7 @@ from db.enums import DocumentStatus
 from tests.conftest import FixtureUser
 from tests.support.factories import MOCKUP_STUB, make_document, make_pay_stub
 from tests.support.pay_stub_copies import (
+    ACME,
     confirm,
     confirm_stub,
     document_of,
@@ -302,3 +303,71 @@ def test_documents_say_which_copy_was_superseded(
     assert flags == {first: True, second: False, reading: False, benefits: False}
     assert client.get(f"/docs/{first}").json()["superseded"] is True
     assert client.get(f"/docs/{second}").json()["superseded"] is False
+
+
+# ---------------------------------------------------------------- one spelling per employer
+
+
+def employer_names(client: TestClient) -> dict[str, list[str | None]]:
+    """The employer name every reader shows (rule 20a): the documents list, the
+    stubs and the plan's stub."""
+    documents = client.get("/docs")
+    assert documents.status_code == 200, documents.text
+    stubs = client.get("/pay-stubs")
+    assert stubs.status_code == 200, stubs.text
+    plan = client.get("/plan")
+    assert plan.status_code == 200, plan.text
+    return {
+        "documents": [d["employer_name"] for d in documents.json()],
+        "pay_stubs": [s["employer_name"] for s in stubs.json()],
+        "plan": [plan.json()["pay_stub"]["employer_name"]],
+    }
+
+
+LATE_OCTOBER_DATES = {
+    "pay_date": "2026-10-31",
+    "period_start": "2026-10-16",
+    "period_end": "2026-10-31",
+}
+
+
+def test_a_second_spelling_of_an_employer_stores_the_first(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    """Issue 264: the same employer showed as "Acme Corp" and "ACME CORP"."""
+    client = client_as(user_a)
+    confirm_stub(client, db_connection, user_a, employer_name="Acme Corp")
+    document = proposed_document(db_connection, user_a)
+    response = client.post(
+        f"/docs/{document}/confirm",
+        json={"pay_stub": {**ACME, **LATE_OCTOBER_DATES, "employer_name": "ACME CORP"}},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["pay_stub"]["employer_name"] == "Acme Corp"
+    assert response.json()["document"]["employer_name"] == "Acme Corp"
+
+    assert employer_names(client) == {
+        "documents": ["Acme Corp", "Acme Corp"],
+        "pay_stubs": ["Acme Corp", "Acme Corp"],
+        "plan": ["Acme Corp"],
+    }
+
+
+def test_another_employer_keeps_its_spelling(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    confirm_stub(client, db_connection, user_a, employer_name="Acme Corp")
+    confirm_stub(client, db_connection, user_a, employer_name="Acme Corp.", **LATE_OCTOBER_DATES)
+
+    assert employer_names(client)["pay_stubs"] == ["Acme Corp.", "Acme Corp"]
+
+
+def test_a_missing_employer_is_stored_as_sent(
+    db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> None:
+    client = client_as(user_a)
+    confirm_stub(client, db_connection, user_a, employer_name="Acme Corp")
+    confirm_stub(client, db_connection, user_a, employer_name=None, **LATE_OCTOBER_DATES)
+
+    assert employer_names(client)["pay_stubs"] == [None, "Acme Corp"]

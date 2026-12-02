@@ -158,10 +158,18 @@ test('confirming the same pay stub again counts it once on Spending (issue 190)'
   await expect(stubs.first().getByText('Confirmed', { exact: true })).toBeVisible({
     timeout: 60_000,
   });
+  // The replaced copy is folded under one control until asked for (issue 264).
+  await expect(docs.getByText('Replaced by a newer copy')).toHaveCount(0);
+  await docs.getByRole('button', { name: 'Show 1 earlier copy' }).click();
   const older = stubs.filter({ hasText: 'Replaced by a newer copy' }).first();
   await expect(older).toContainText('You confirmed this paycheck again, so the newer copy counts.');
   await expect(older.getByText('Confirmed', { exact: true })).toHaveCount(0);
   await expect(older.getByRole('button', { name: 'Replace pay stub' })).toHaveCount(0);
+  await expect(
+    older.getByRole('button', {
+      name: 'Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026',
+    }),
+  ).toBeVisible();
 
   // Each confirmed copy is named by its employer and pay date and opens what was
   // confirmed from it, read-only (issue 243).

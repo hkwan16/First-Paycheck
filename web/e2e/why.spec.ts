@@ -47,13 +47,18 @@ async function saveRate(page: Page, percent: number): Promise<string> {
   return id;
 }
 
-/** Open a decision's Why page and write its explanation if it has none. */
+/**
+ * Open a decision's Why page and wait for its explanation. The save queued
+ * its write (spec 008 rule 20a), so the worker is usually writing it already
+ * and the page's button is busy; the button is clicked only when nothing is
+ * writing it, so no second run is started.
+ */
 async function writeExplanation(page: Page, id: string) {
   await page.goto(`/why/${id}`);
   await waitForHydration(page);
   const write = page.getByRole('button', { name: 'Write the explanation' });
   await expect(write.or(note(page))).toBeVisible({ timeout: 30_000 });
-  if (await write.isVisible()) await write.click();
+  if ((await write.isVisible()) && (await write.isEnabled())) await write.click();
   await expect(note(page)).toBeVisible({ timeout: 90_000 });
 }
 
@@ -104,10 +109,14 @@ test('a replaced decision says so and links to the current one (issue 227)', asy
     page.getByRole('region', { name: 'About this decision' }).filter({ visible: true }),
   ).toHaveCount(0);
 
-  // The index: the current 401(k) has no explanation yet.
+  // The index reads the current 401(k)'s state, not the replaced one's: the
+  // worker may already have written the explanation its save queued.
   await page.goto('/why');
   await waitForHydration(page);
-  await expect(k401Row(page)).toContainText('Explanation not written yet', { timeout: 30_000 });
+  await expect(k401Row(page)).toContainText(
+    /Explanation (not written yet|up to date|could not be written)/,
+    { timeout: 30_000 },
+  );
   await expect(k401Row(page).getByRole('link', { name: '401(k) match' })).toHaveAttribute(
     'href',
     `/why/${current}`,

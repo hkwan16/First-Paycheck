@@ -4,9 +4,10 @@ A missing Plaid credential never stops the worker: Plaid and the token cipher ar
 built on first use, so a sync job fails with a clear error and is retried,
 while every other job kind keeps running. The gateway is built at startup.
 Outside production, without ``ANTHROPIC_API_KEY`` (and with ``LLM_FAKE`` off)
-there is none, so categorize runs its rules only (``stopped: "no_model"``) and
-extraction goes to manual entry (``no_model``) until the key is set (specs 003
-rule 12a, 005 rule 12). Production never gets here without a key: settings
+there is none, so categorize runs its rules only (``stopped: "no_model"``),
+extraction goes to manual entry (``no_model``) and a saved decision's
+explanation is not written (``no_model``) until the key is set (specs 003
+rule 12a, 005 rule 12, 008 rule 20a). Production never gets here without a key: settings
 refuse to load (``app/config.py``). A key the API rejects ends those jobs the
 same way, call by call, in every environment.
 """
@@ -65,5 +66,8 @@ def default_services(settings: Settings) -> Services:
         log.warning("no model: categorize runs rules only, extraction is manual: %s", exc)
         gateway = None
     return Services(
-        provider_for=plaid_provider_factory(settings), labeler=gateway, extractor=gateway
+        provider_for=plaid_provider_factory(settings),
+        labeler=gateway,
+        extractor=gateway,
+        explainer=gateway,
     )
