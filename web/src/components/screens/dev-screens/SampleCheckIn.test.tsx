@@ -38,6 +38,28 @@ describe('SampleScreen check-in screens', () => {
     expect(requests).toEqual([]);
   });
 
+  it('renders the check-in with an overdue date apart from the ones coming up, and a handled date finding (issues 260, 315)', () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="check-in-overdue" />);
+    const overdue = screen.getByRole('region', { name: 'Overdue' });
+    const late = within(overdue).getAllByRole('listitem');
+    expect(late).toHaveLength(1);
+    expect(late[0]).toHaveTextContent(
+      'Check that your next pay stub shows your new 401(k) contribution',
+    );
+    expect(late[0]).toHaveTextContent('Was due Nov 15, 2026');
+    const coming = screen.getByRole('region', { name: 'Coming up' });
+    expect(within(coming).getAllByRole('listitem')).toHaveLength(2);
+    expect(coming).not.toHaveTextContent(/Was due|401\(k\) contribution|Form W-4/);
+    const findings = screen.getByRole('region', { name: 'What changed' });
+    expect(within(findings).getByText('1 of 9 handled')).toBeInTheDocument();
+    expect(findings).toHaveTextContent('It was due Nov 6, 2026. You marked it done.');
+    expect(findings).toHaveTextContent(
+      'It was due Nov 15, 2026, and is not marked done. Mark it done once you have done it.',
+    );
+    expect(requests).toEqual([]);
+  });
+
   it('renders the completed November check-in, with no requests', () => {
     const requests = countRequests();
     render(<SampleScreen screen="check-in-complete" />);

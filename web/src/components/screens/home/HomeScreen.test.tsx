@@ -33,6 +33,17 @@ describe('HomeScreen (issue 261)', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('names the page with a heading while it loads, so the page is never without one', () => {
+    // Issue 286: the smoke spec's axe run (best-practice) wants an h1 on every page.
+    render(<HomeScreen />);
+    const heading = screen.getByRole('heading', { level: 1, name: 'Opening First Paycheck' });
+    expect(screen.getByRole('region', { name: 'Opening First Paycheck' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    expect(heading).toHaveClass('sr-only');
+  });
+
   it('sends a returning person with saved decisions to their plan', async () => {
     everyDecisionSaved();
     checkinDb.checkIns = [];
