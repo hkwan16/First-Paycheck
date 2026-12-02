@@ -94,12 +94,15 @@ src/lib/            api/ (schema.d.ts, types.ts, base-url.ts, auth-middleware.ts
                     findings.ts, periods.ts,
                     setup-progress.ts, home.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
                     page-hydration.ts, page-title.ts, log-error.ts, timeout.ts, unsaved-guard.ts
-src/app/dev/screens/{link,account,spending,confirm,confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
-                    confirm/failed,confirm/confirmed,decisions/{emergency-fund,401k,health-plan,w4,
+src/app/dev/screens/{home,link,link/documents,account,spending,spending/load-more-failed,confirm,
+                    confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
+                    confirm/failed,confirm/confirmed,confirm-index,confirm-index/empty,
+                    decisions/{emergency-fund,401k,401k/refused,health-plan,w4,
                     after-alpha},why,why/fallback,why/stale,why/emergency-fund,why/replaced,
-                    why-index,check-in,
-                    check-in/complete,check-in-index,plan,plan/empty}  a screen on the sample data, no
-                    API (development only); `account` is Link with the header's account menu
+                    why/not-loaded,why-index,check-in,check-in/complete,check-in/overdue,
+                    check-in-index,plan,plan/empty,plan/waking,plan/unanswered,plan/refresh-failed}
+                    a screen on the sample data, no API (development only); `account` is Link
+                    with the header's account menu; `home` is the loading card in the root's frame
 src/test/           setup.ts (jest-dom, MSW lifecycle, db reset, Recharts' batched updates settled
                     before jsdom closes: animation-frames.ts; Testing Library's async wrapper
                     taught Vitest's fake timers: async-wrapper.ts), render.tsx, fake-xhr.ts,
@@ -590,9 +593,12 @@ waits. A first load that failed because the API never answered (`isUnanswered` i
 data-less query back to `pending` while it refetches, so the waking notice takes over if the
 retry is slow too. A refusal the API did answer (a 404, a 422, a 500 `internal_error`) carries a
 code and is the screen's to show, so the notice says nothing about it; a session read that timed
-out is `SessionProblemNotice`'s. The smoke spec never sees either state: sample screens seed a
-QueryClient that never fetches, and a local stack answers well under the threshold. Tests shorten
-nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
+out is `SessionProblemNotice`'s. A local stack answers well under the threshold, so the smoke
+spec sees both states only on their samples (issue 286): `/dev/screens/plan/waking` seeds the
+plan's read as still waiting (`seed.waiting`: a fetch in flight that never settles, which the
+hook's own read joins) and its smoke row waits `SLOW_LOAD_MS` for the notice;
+`/dev/screens/plan/unanswered` seeds it as failed with a `NoApiAnswer` (`seed.failed`). Tests
+shorten nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
 
 - **A refresh that fails is not a first load** (issue 325). TanStack keeps the data when a refetch
   fails, and refetches happen while a page is open (`TimeZoneSync` invalidates everything after
@@ -602,6 +608,7 @@ nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
   the API's sentence or the waking words above when it never answered, Try again calls `refetch`)
   sits above it; only a first read that fails shows the error in the data's place. Test it by
   answering the first read and refusing the next, then `invalidateQueries` on the read's key.
+  Sample: `/dev/screens/plan/refresh-failed` (the plan's read seeded failed, its data kept).
 - **A first read that fails offers Try again** (issue 281). A refusal the API answered (a 500
   `internal_error`) is the card's to show, and the chrome says nothing about it, so a card that
   showed a sentence alone left nothing to click. `CheckInIndexScreen`, `CheckInScreen` (any
@@ -1195,7 +1202,12 @@ for the amounts over one SVG of cubic bands. Not d3-sankey and not a chart libra
    `/dev/screens/<screen>` (`SampleScreen` seeds a QueryClient that never fetches) and add it to
    `SCREENS` in `e2e/smoke.spec.ts` with `sample: true` (frozen clock, Plaid's script stubbed). It
    then gets axe, a baseline at both widths and the Tab walk. Add a sample for each state that
-   renders differently. An end-to-end spec against the real API goes in an `authenticated-*`
+   renders differently: a read that failed is `seed.failed(key, error, data?)` (the error the
+   hook's queryFn throws: the API's body from `$api.useQuery`, an `ApiError` from `unwrap`, a
+   `NoApiAnswer` for no answer; `data` keeps what loaded before, as a failed refresh does), one
+   still waiting is `seed.waiting(key)`. A state the page reaches only after an action (the whole
+   transactions list, the cold-start notice) gets a `ready` step on its row, run after hydration
+   and before every check. An end-to-end spec against the real API goes in an `authenticated-*`
    project (below).
 8. Wrap each card in a `CardErrorBoundary` with its title.
 
