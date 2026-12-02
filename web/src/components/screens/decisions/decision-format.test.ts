@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ResultMismatch } from '@/lib/api/hooks';
 import { parseMoney } from '@/lib/money';
 import { cappedK401, sampleDecision, sampleK401 } from '@/test/fixtures/decisions';
@@ -129,7 +129,7 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
   const question = {
     kind: 'salary_unconfirmed' as const,
     input: 'salary_cents' as const,
-    text: 'Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
+    text: 'Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
   };
 
   it("says when the decision was saved and lists the API's words for what changed", () => {
@@ -141,6 +141,15 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
       since: 'Since you saved this on Oct 21, 2026:',
       changes: [schedule.text],
     });
+  });
+
+  it("dates the save by the person's day, not the browser's (spec 019 rule 6, issue 328)", () => {
+    // 05:30 UTC on October 22 is 22:30 PDT on October 21.
+    vi.stubEnv('TZ', 'UTC');
+    const decision = sampleDecision({ created_at: '2026-10-22T05:30:00Z', review: [schedule] });
+    expect(reviewChanges(decision, 'America/Los_Angeles')?.since).toBe(
+      'Since you saved this on Oct 21, 2026:',
+    );
   });
 
   it('is null when nothing changed: an open salary question is asked on its own', () => {
@@ -158,12 +167,14 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
         frequency: 'semimonthly',
         periods_per_year: 24,
         gross_cents: 270_833,
-        annual_salary_cents: 6_499_992,
+        // The API's figure to the dollar (spec 005 rule 24c, issue 270): $2,708.33 x 24 is
+        // $64,999.92, offered as $65,000, with no cents to claim.
+        annual_salary_cents: 6_500_000,
         salary_cents: 9_500_010,
       }),
     ).toEqual({
-      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $64,999.92 a year. The salary in your plan details is $95,000.10.',
-      use: 'Use $64,999.92',
+      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $65,000 a year. The salary in your plan details is $95,000.10.',
+      use: 'Use $65,000',
       keep: 'Keep $95,000.10',
     });
   });
@@ -179,7 +190,7 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
       salary_cents: 6_500_000,
     };
     expect(salaryQuestionText(question).lead).toBe(
-      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000.10 a year. The salary in your plan details is $65,000.00.',
+      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000 a year. The salary in your plan details is $65,000.00.',
     );
   });
 });

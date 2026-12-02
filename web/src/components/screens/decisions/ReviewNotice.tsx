@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Notice } from '@/components/ui/Notice';
+import { useProfile } from '@/lib/api/hooks';
 import type { Decision } from '@/lib/api/types';
 import { reviewChanges } from './decision-format';
 
@@ -12,7 +13,8 @@ import { reviewChanges } from './decision-format';
  */
 export function ReviewNotice({ decision }: { decision: Decision }) {
   const headingId = useId();
-  const changes = reviewChanges(decision);
+  const timeZone = useProfile().data?.time_zone;
+  const changes = reviewChanges(decision, timeZone);
   if (!changes) return null;
   return (
     <Notice tone="warning" role="group" aria-labelledby={headingId}>

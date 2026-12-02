@@ -53,8 +53,10 @@ function Note({
 
 /**
  * A decision a newer version replaced (spec 008 rule 19c, issue 227): said in
- * place of the explanation's note, with the way to the current one. `replacedOn`
- * is the current version's save, unknown until the list of decisions loads.
+ * place of the explanation's note, with the way to the current one. `savedOn`
+ * and `replacedOn` are the saves as the person's days in words
+ * (`savedDateText`); `replacedOn` is the current version's, unknown until the
+ * list of decisions loads.
  */
 export function ReplacedNote({
   savedOn,
@@ -76,8 +78,8 @@ export function ReplacedNote({
       }
     >
       You saved a newer version of this decision
-      {replacedOn ? ` on ${formatDate(replacedOn)}` : ''}. This page keeps the one you saved on{' '}
-      {formatDate(savedOn)} as it was.
+      {replacedOn ? ` on ${replacedOn}` : ''}. This page keeps the one you saved on {savedOn} as it
+      was.
     </Note>
   );
 }

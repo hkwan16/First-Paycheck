@@ -822,6 +822,16 @@ def _decision_fk() -> ForeignKeyConstraint:
     )
 
 
+class ExplanationJobAttempt(Base):
+    """Durable job deduplication after the terminal job row is pruned."""
+
+    __tablename__ = "explanation_job_attempts"
+    __table_args__ = (_decision_fk(),)
+
+    decision_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = _owner()
+
+
 class Goal(Base):
     __tablename__ = "goals"
     __table_args__ = (
