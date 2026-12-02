@@ -1329,3 +1329,21 @@ Every entry has a dated heading and these fields, in this order. A field that do
 **Fix:** Recheck the decision and current verified explanation before the worker writes, keep the button busy from the moment a job id is known, and make `0028_explain_write_job` revise `0027_remove_documents`. Update the migration tests, spec and generated API contract.
 
 **Validation:** The focused backend, migration graph and Why screen tests pass after reconciliation; CI checks the full branch.
+
+## 2026-12-02: PR 389 explanation attempt retention
+
+**Task:** Keep the explanation backfill from retrying a decision whose failed job was pruned.
+
+**Tool:** Factory Droid (GPT-6 Sol), worker subagent with disposable local PostgreSQL.
+
+**Prompt or skill:** Fix the review finding on the scheduler's explanation backfill without retaining the job's payload or error indefinitely.
+
+**What it produced:** Migration `0029_explanation_job_attempts`, a compact owner-scoped marker inserted with each explanation job, plus a scheduler change and regression and migration tests.
+
+**What was wrong:** Before the fix, the tick deleted a 31-day-old dead or succeeded job and queued its decision again in the same tick when no explanation had been written.
+
+**How it was caught:** A failing integration test exercised the save and old-decision backfill paths through the retention tick in a disposable local database.
+
+**Fix:** Seed markers for existing jobs during migration; save and backfill create a marker in the job's transaction and backfill excludes marked decisions. The marker carries only decision and owner IDs, not the job's text or result.
+
+**Time saved or lost:** Not measured.

@@ -226,3 +226,55 @@ def test_a_backfilled_job_writes_the_explanation(
     assert len(gateway.contents) == 1
     body = client.get(f"/decisions/{decision_id}/explanation").json()
     assert (body["verified"], body["fallback"], body["stale"]) == (True, False, False)
+
+
+@pytest.mark.parametrize(("source", "status"), [("save", "dead"), ("backfill", "succeeded")])
+def test_pruning_an_attempt_does_not_backfill_it_again(
+    empty_queue: Connection,
+    client_as: Client,
+    user_a: FixtureUser,
+    source: str,
+    status: str,
+) -> None:
+    """A job without explanation still counts after 30-day retention."""
+    if source == "save":
+        decision_id = uuid.UUID(save(client_as(user_a), EXAMPLE_1)["decision_id"])
+    else:
+        decision_id = old_decision(empty_queue, user_a, created_at=DAY_1)
+        assert scheduler.queue_explanation_backfill(empty_queue, limit=20) == 1
+    [job] = explain_jobs(empty_queue)
+    assert job["idempotency_key"] == explain_idempotency_key(decision_id)
+    empty_queue.execute(
+        text(
+            "UPDATE jobs SET status = CAST(:status AS job_status), finished_at = :finished"
+            " WHERE idempotency_key = :key"
+        ),
+        {
+            "status": status,
+            "finished": NOW - dt.timedelta(days=31),
+            "key": job["idempotency_key"],
+        },
+    )
+    tick = scheduler.tick(bind=empty_queue, now=NOW)
+    assert tick["errors"] == {}
+    assert tick["pruned_jobs"] == 1
+    assert tick["explanations_queued"] == 0
+    assert explain_jobs(empty_queue) == []
+    assert scheduler.tick(bind=empty_queue, now=NOW)["explanations_queued"] == 0
+
+
+def test_attempt_marker_is_owned_by_the_decision_user(
+    empty_queue: Connection, client_as: Client, user_a: FixtureUser, user_b: FixtureUser
+) -> None:
+    decision_id = uuid.UUID(save(client_as(user_a), EXAMPLE_1)["decision_id"])
+    with user_session_for(user_a.id, bind=empty_queue) as session:
+        assert session.execute(
+            text("SELECT decision_id FROM explanation_job_attempts")
+        ).scalars().all() == [decision_id]
+    with user_session_for(user_b.id, bind=empty_queue) as session:
+        assert (
+            session.execute(text("SELECT decision_id FROM explanation_job_attempts"))
+            .scalars()
+            .all()
+            == []
+        )

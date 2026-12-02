@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -48,7 +49,7 @@ from db.enums import (
     GoalStatus,
     JobKind,
 )
-from db.models import Account, CalendarEvent, Decision, Goal, Profile
+from db.models import Account, CalendarEvent, Decision, ExplanationJobAttempt, Goal, Profile
 from db.pay_stubs import latest_pay_date
 from jobs import queue
 
@@ -126,13 +127,19 @@ def queue_explanation(session: Session, decision: Decision) -> uuid.UUID | None:
     """
     if not is_explainable(decision.calculator):
         return None
-    return queue.enqueue(
+    job_id = queue.enqueue(
         session,
         user_id=decision.user_id,
         kind=JobKind.EXPLAIN_WRITE,
         payload={"decision_id": str(decision.id)},
         idempotency_key=explain_idempotency_key(decision.id),
     )
+    session.execute(
+        insert(ExplanationJobAttempt)
+        .values(decision_id=decision.id, user_id=decision.user_id)
+        .on_conflict_do_nothing(index_elements=[ExplanationJobAttempt.decision_id])
+    )
+    return job_id
 
 
 def _pay_frequency(session: Session, user_id: uuid.UUID, periods: int) -> PayFrequency:

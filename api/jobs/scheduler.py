@@ -141,17 +141,30 @@ def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
 
 _QUEUE_EXPLANATIONS = text(
     """
+    WITH candidates AS (
+      SELECT d.id, d.user_id
+      FROM current_decisions AS d
+      WHERE d.calculator::text = ANY(:calculators)
+        AND NOT EXISTS (SELECT 1 FROM explanations AS e WHERE e.decision_id = d.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM explanation_job_attempts AS a WHERE a.decision_id = d.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM jobs AS j
+          WHERE j.user_id = d.user_id AND j.idempotency_key = :prefix || d.id::text)
+      ORDER BY d.created_at, d.id
+      LIMIT :limit
+    ), reserved AS (
+      INSERT INTO explanation_job_attempts (decision_id, user_id)
+      SELECT id, user_id FROM candidates
+      WHERE true
+      ON CONFLICT (decision_id) DO NOTHING
+      RETURNING decision_id, user_id
+    )
     INSERT INTO jobs (user_id, kind, payload, idempotency_key)
-    SELECT d.user_id, 'explain.write',
-      jsonb_build_object('decision_id', d.id::text), :prefix || d.id::text
-    FROM current_decisions AS d
-    WHERE d.calculator::text = ANY(:calculators)
-      AND NOT EXISTS (SELECT 1 FROM explanations AS e WHERE e.decision_id = d.id)
-      AND NOT EXISTS (
-        SELECT 1 FROM jobs AS j
-        WHERE j.user_id = d.user_id AND j.idempotency_key = :prefix || d.id::text)
-    ORDER BY d.created_at, d.id
-    LIMIT :limit
+    SELECT r.user_id, 'explain.write',
+      jsonb_build_object('decision_id', r.decision_id::text), :prefix || r.decision_id::text
+    FROM reserved AS r
+    WHERE true
     ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
     """
 )

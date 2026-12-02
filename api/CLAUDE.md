@@ -603,6 +603,10 @@ explanation, `GET /calendar` shows the check it implies.
   `EXPLAIN_BACKFILL_PER_TICK` (20) current explained decisions with no
   `explanations` row and no job under the key, oldest first (result
   `explanations_queued`); a fallback or stale row is the person's to redo.
+  Migration `0029_explanation_job_attempts` keeps a compact owner-scoped marker
+  per enqueued decision after 30-day job pruning. Save and backfill create it
+  atomically with the job; backfill also excludes it, so a dead job without an
+  explanation is never queued again after retention.
 - **Error messages are for people** (spec 008 rule 22a): no `snake_case` or
   `SCREAMING_CASE` words, no enum `.value` or `!r` in an f-string;
   `tests/unit/test_error_messages.py` walks every `AppError` call. Name a
