@@ -112,6 +112,25 @@ export function useExtractDocument() {
 }
 
 /**
+ * `DELETE /docs/{id}`: remove a failed upload's row and file, or retire a
+ * confirmed copy a newer confirm superseded, whose stub stays (spec 005 rule
+ * 22j). Not optimistic, like every destructive write: the row leaves when
+ * the server says it is gone, then the documents are read again.
+ */
+export function useRemoveDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) =>
+      unwrap(
+        fetchClient.DELETE('/docs/{document_id}', {
+          params: { path: { document_id: documentId } },
+        }),
+      ),
+    onSettled: () => invalidateDocuments(queryClient),
+  });
+}
+
+/**
  * Where the review's progress stands: `unchanged` (nothing changed since the
  * page opened), `saving` (the draft on screen is not stored yet), `saved`, or
  * `failed` (the last save of this draft failed; a reload would lose it).

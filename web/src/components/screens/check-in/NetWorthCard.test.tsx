@@ -4,7 +4,8 @@ import { emptyNetWorth, sampleHoldings } from '@/test/fixtures/checkins';
 import { checkinDb } from '@/test/msw/checkin-handlers';
 import { apiUrl } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
-import { renderWithProviders as render, screen, within } from '@/test/render';
+import { queryKeys } from '@/lib/api/keys';
+import { act, renderWithProviders as render, screen, waitFor, within } from '@/test/render';
 import { NetWorthCard } from './NetWorthCard';
 
 afterEach(() => server.events.removeAllListeners());
@@ -126,16 +127,131 @@ describe('NetWorthCard', () => {
     expect(within(card).queryByText(/ since /)).toBeNull();
   });
 
-  it('says when net worth could not load', async () => {
+  it('keeps the figures when net worth cannot be read again, says so, and Try again reads it again (issue 325)', async () => {
+    let refused = false;
     server.use(
       http.get(apiUrl('/net-worth'), () =>
-        HttpResponse.json(
-          { error: { code: 'internal_error', message: 'Something went wrong.' } },
-          { status: 500 },
-        ),
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
       ),
     );
-    render(<NetWorthCard />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+    const { card, user, queryClient } = await open();
+
+    // A sync or a time zone change reads net worth again while the card is on screen.
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.netWorth() }));
+    const notice = await within(card).findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent(
+      'Could not refresh. Showing what loaded before. Something went wrong.',
+    );
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(within(card).getByText('As of Nov 15, 2026')).toBeInTheDocument();
+    expect(within(card).getByRole('list', { name: 'Accounts' })).toBeInTheDocument();
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(within(card).queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(within(card).getByText('As of Nov 15, 2026')).toBeInTheDocument();
+  });
+
+  it('keeps the holdings when they cannot be read again, and says so under Investments (issue 325)', async () => {
+    let refused = false;
+    server.use(
+      http.get(apiUrl('/holdings'), () =>
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    const { card, user, queryClient } = await open();
+    await within(card).findByRole('table', { name: 'Investments' });
+    const investments = within(card).getByRole('region', { name: 'Investments' });
+
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.holdings() }));
+    const notice = await within(investments).findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent('Something went wrong.');
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(within(investments).getByRole('table', { name: 'Investments' })).toHaveTextContent(
+      'Vanguard Target Retirement 2070 Fund',
+    );
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(within(investments).queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(within(investments).getByRole('table', { name: 'Investments' })).toBeInTheDocument();
+  });
+
+  it('says when net worth could not load, and Try again reads it again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/net-worth') reads += 1;
+    });
+    server.use(
+      http.get(
+        apiUrl('/net-worth'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { user } = render(<NetWorthCard />);
+    const card = screen.getByRole('region', { name: 'Net worth' });
+    const alert = await within(card).findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    expect(within(card).queryByText('As of Nov 15, 2026')).toBeNull();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await within(card).findByText('As of Nov 15, 2026')).toBeInTheDocument();
+    expect(within(card).getByRole('list', { name: 'Accounts' })).toBeInTheDocument();
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
+  });
+
+  it('says when the holdings could not load, and Try again reads them again (issue 281)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/holdings') reads += 1;
+    });
+    server.use(
+      http.get(
+        apiUrl('/holdings'),
+        () =>
+          HttpResponse.json(
+            { error: { code: 'internal_error', message: 'Something went wrong.' } },
+            { status: 500 },
+          ),
+        { once: true },
+      ),
+    );
+    const { card, user } = await open();
+    const investments = within(card).getByRole('region', { name: 'Investments' });
+    const alert = await within(investments).findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong.');
+    expect(alert).not.toHaveTextContent(/[Rr]eload/);
+    // The rest of the card is unaffected.
+    expect(within(card).getByRole('list', { name: 'Accounts' })).toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(investments).findByRole('table', { name: 'Investments' }),
+    ).toHaveTextContent('Vanguard Target Retirement 2070 Fund');
+    expect(within(card).queryByRole('alert')).toBeNull();
+    expect(reads).toBe(2);
   });
 });

@@ -298,6 +298,42 @@ def test_benefits_proposal_with_a_missing_band() -> None:
     assert tiers[2]["employee_pct_upto"].note == "Type it if the document shows it."
 
 
+def benefits_answer(*path: str | int, value: float) -> BenefitsSummaryExtraction:
+    """The fake fixture's answer with one value changed, validated as the gateway does."""
+    data = json.loads((FAKE_FIXTURES / "extract_benefits.json").read_text())
+    target: Any = data
+    for step in path[:-1]:
+        target = target[step]
+    target[path[-1]] = value
+    return BenefitsSummaryExtraction.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("printed", "shown"),
+    [(4.125, "4.13"), (4.135, "4.14"), (4.1249, "4.12"), (4, "4.00")],
+)
+def test_percent_values_round_half_up_to_two_places(printed: float, shown: str) -> None:
+    """Spec 005 rule 16 (issue 320): 4.125 is "4.13", never banker's "4.12"."""
+    answer = benefits_answer("plans", 1, "coinsurance_pct", "value", value=printed)
+    proposal = benefits_proposal(answer, PAGES, withheld_pages=[])
+    assert by_key(proposal.plans[1].fields)["coinsurance_pct"].value == shown
+
+
+@pytest.mark.parametrize(
+    ("printed", "band", "bound"),
+    [(4.125, "4.13", "7.13"), (4.135, "4.14", "7.14"), (4.1249, "4.12", "7.12")],
+)
+def test_match_bands_round_half_up_before_they_accumulate(
+    printed: float, band: str, bound: str
+) -> None:
+    """Spec 005 rule 16 and spec 013 rules 8 and 9 (issue 320): the second band's
+    two places are half up, in its bound (3 + band) and in its note."""
+    answer = benefits_answer("match_tiers", 1, "band_pct", "value", value=printed)
+    tiers = [by_key(t.fields) for t in benefits_proposal(answer, PAGES, []).match_tiers]
+    assert tiers[1]["employee_pct_upto"].value == bound
+    assert tiers[1]["employee_pct_upto"].note == f"Cumulative: {band}% added to the tiers before it"
+
+
 def test_manual_entry_benefits_proposal_has_an_empty_retirement_part() -> None:
     proposal = manual_entry_proposal("benefits", PAGES, withheld_pages=[])
     assert (proposal.plans, proposal.match_tiers) == ([], [])

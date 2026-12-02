@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from calc.data import available_years
 from calc.health_plans import (
     HDHP_CITATION_KEYS,
     SCAN_STEP_CENTS,
@@ -246,6 +247,15 @@ def test_employer_hsa_above_the_limit_leaves_no_room() -> None:
 def test_invalid_inputs_are_refused(change: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         HealthPlansInput.model_validate({**payload([A, B], 6_500_000, 0), **change})
+
+
+def test_tax_year_without_constants_names_the_covered_years() -> None:
+    """Issue 324: the refusal names the year and the years the calculators cover."""
+    with pytest.raises(ValidationError, match="2027") as caught:
+        HealthPlansInput.model_validate({**payload([A, B], 6_500_000, 0), "tax_year": 2027})
+    message = str(caught.value)
+    assert "This calculator has the federal tax figures for" in message
+    assert all(str(year) in message for year in available_years())
 
 
 @pytest.mark.parametrize(

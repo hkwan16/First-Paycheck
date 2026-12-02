@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CardErrorBoundary } from '@/components/ui/CardErrorBoundary';
 import { Notice } from '@/components/ui/Notice';
+import { RefreshFailedNotice } from '@/components/ui/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { usePlan } from '@/lib/api/hooks';
@@ -48,26 +49,28 @@ function StillToDecide({ completeness }: { completeness: PlanCompleteness }) {
  * figures the API chose for it and the state of its explanation,
  * the pay stub it is built on, the goals, the next 90 days, and the PDF and
  * calendar exports. One read (`GET /plan`); every number is a field of it.
+ * A read that fails once the plan is on screen (a refresh after a save or a
+ * time zone change) keeps it there, with a notice that it could not refresh
+ * (issue 325); only a first read that fails shows the error in its place.
  */
 export function PlanScreen() {
   const plan = usePlan();
   const data = plan.data;
 
-  if (plan.isError) {
-    return (
-      <>
-        <PageTitle title={TITLE} />
-        <Notice tone="warning" role="alert">
-          {apiErrorMessage(
-            plan.error,
-            'We could not load your plan. Reload the page to try again.',
-          )}
-        </Notice>
-      </>
-    );
-  }
-
   if (!data) {
+    if (plan.isError) {
+      return (
+        <>
+          <PageTitle title={TITLE} />
+          <Notice tone="warning" role="alert">
+            {apiErrorMessage(
+              plan.error,
+              'We could not load your plan. Reload the page to try again.',
+            )}
+          </Notice>
+        </>
+      );
+    }
     return (
       <>
         <PageTitle title={TITLE} />
@@ -80,10 +83,19 @@ export function PlanScreen() {
     );
   }
 
+  const refreshFailed = plan.isError && (
+    <RefreshFailedNotice
+      error={plan.error}
+      onRetry={() => void plan.refetch()}
+      retrying={plan.isFetching}
+    />
+  );
+
   if (data.decisions.length === 0) {
     return (
       <>
         <PageTitle title={TITLE} lead={LEAD} />
+        {refreshFailed}
         <Card gap={14} aria-label="Your plan">
           <p className="m-0">No decisions saved yet.</p>
           <p className="m-0 text-small text-ink-3">
@@ -111,6 +123,7 @@ export function PlanScreen() {
           </Badge>
         }
       />
+      {refreshFailed}
       <StillToDecide completeness={data.completeness} />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-6">

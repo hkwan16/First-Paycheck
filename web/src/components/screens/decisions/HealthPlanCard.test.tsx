@@ -54,6 +54,9 @@ const saveButton = () =>
   within(card()).getByRole('button', { name: /^(Save|Save changes|Saved)$/ });
 const badge = () => within(card()).getByText(/^(Not saved|Changes not saved|Saved \w+ \d+)$/);
 const settle = () => act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+/** The API's refusal of a pay stub dated a year it has no tables for (issue 324). */
+const NO_TABLES_FOR_2027 =
+  'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.';
 
 function renderCard() {
   return renderWithProviders(<HealthPlanCard />, { advanceTimers: vi.advanceTimersByTime });
@@ -185,6 +188,28 @@ describe('HealthPlanCard from a confirmed benefits summary', () => {
     await settle();
     await waitFor(() => expect(result()).toHaveTextContent('capped at $3,800.00'));
     expect(result()).toHaveTextContent('Bronze HSA costs the least at medium use');
+  });
+
+  it("shows the calculator's refusal as a sentence", async () => {
+    // Issue 324: the API's sentence for a pay stub dated a year it has no tables for.
+    decisionsReady();
+    benefitsConfirmed();
+    server.use(
+      http.post(apiUrl('/calc/health-plans'), () =>
+        HttpResponse.json(
+          { error: { code: 'validation_error', message: NO_TABLES_FOR_2027 } },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderCard();
+    await within(await screen.findByRole('region', { name: 'Health plan' })).findByRole('group', {
+      name: 'Expected healthcare use',
+    });
+    await settle();
+    expect(await within(result()).findByRole('alert')).toHaveTextContent(NO_TABLES_FOR_2027);
+    expect(result()).not.toHaveTextContent('costs the least');
+    expect(saveButton()).toBeDisabled();
   });
 
   it('warns about a plan labeled high-deductible that misses the HSA rules', async () => {

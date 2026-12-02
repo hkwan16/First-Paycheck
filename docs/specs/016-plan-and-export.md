@@ -98,7 +98,7 @@ The data read, all under the user's RLS session: `current_decisions` and `decisi
 12. **Print-safe Ledger look.** Ink `#16181D` text on white, secondary text `#3F4650` and `#5B6370`, hairlines `#D0D3D9`; no background fills, shadows, images or screenshots; US Letter with 0.6 in margins; `"DejaVu Sans"` first in the font stack (the Docker image installs `fonts-dejavu-core`); a footer with "Page n of m".
 13. **Rendering** is `export/pdf.py:render_pdf(html) -> bytes`, which imports WeasyPrint inside the function. Only the worker calls it; the API process never imports `weasyprint`, `export.pdf` or `export.html` (`tests/unit/test_boundaries.py`).
 14. **Storage.** `plan_exports` (migration `0013_plan_export_job`): `job_id uuid` primary key, `user_id` (as convention), `bytes bytea NOT NULL` with `CHECK (octet_length(bytes) > 0)`, `content_type text NOT NULL` with `CHECK (content_type = 'application/pdf')`, `created_at timestamptz NOT NULL DEFAULT now()`; foreign key `(job_id, user_id) -> jobs(id, user_id) ON DELETE CASCADE`, for which `jobs` gains `UNIQUE (id, user_id)`; index `(created_at)` for retention. `enable_rls("plan_exports", privileges=("SELECT", "INSERT"))`. `export/store.py` is the only module that touches the table.
-15. **Retention.** The scheduler tick deletes exports older than 7 days (`export/store.py:expire_old(connection, now)`, on the scheduler's privileged connection), as it expires unconfirmed uploads (spec 004 rule 21).
+15. **Retention.** The scheduler tick deletes exports older than 7 days (`export/store.py:expire_old(connection, now)`, on the scheduler's privileged connection), as it expires unconfirmed uploads (spec 004 rule 21). The tick then prunes finished jobs (spec 001 rule 30) and keeps any job an export row still points at (`export/store.py:still_exported(job_id)`, an `EXISTS` condition the store builds so it stays the only module that names the table), so a PDF is never lost to the cascade before its 7 days; the job goes on the tick after its export.
 16. **Download.** `GET /plan/export/{job_id}` returns the bytes when, under RLS, the job exists, is a `plan.export` job, has `succeeded`, and its export row still exists. Anything else, including another user's job, is `404 not_found`.
 17. **The job kind.** `job_kind` gains `plan.export` (migration `0013_plan_export_job`, which also creates the table). The downgrade drops the table, deletes `plan.export` jobs and rebuilds `job_kind` with its earlier labels.
 
@@ -177,6 +177,7 @@ The next pay date is 2026-10-31 (semimonthly, anchored on the 15th, spec 007 rul
 - A job id that is not a `plan.export` job (for example an `ingest.extract` the user owns) is 404 from the download route.
 - An export past 7 days is gone: the download is 404 and the user exports again.
 - A WeasyPrint failure fails the job, which backs off and retries (spec 002); nothing is stored.
+- The web Plan screen keeps the plan on screen when a read of `GET /plan` fails after one has answered (a refresh after a save or a time zone change), with a compact notice that it could not refresh, the API's sentence when it wrote one, and Try again, which reads it again; only a first read that fails shows the error in place of the plan (issue 325).
 
 ## Out of scope
 
