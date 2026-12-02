@@ -116,6 +116,17 @@ describe('layoutCashFlow', () => {
     expect(color('category:savings_investment')).toBe('teal');
   });
 
+  it("colors a category by the bucket the summary's category_buckets gives it (issue 305)", () => {
+    const flow = sampleCashflow();
+    flow.spending.category_buckets = { ...flow.spending.category_buckets, dining: 'essentials' };
+    const moved = layoutCashFlow(flow, 928);
+    expect(node(moved, 'category:dining').color).toBe('blue-soft');
+    expect(node(moved, 'category:shopping').color).toBe('coral-soft');
+    // A category the map does not name is drawn in the grey of Other.
+    delete flow.spending.category_buckets['housing'];
+    expect(node(layoutCashFlow(flow, 928), 'category:housing').color).toBe('flow-tax');
+  });
+
   it('derives the scale from a target height for the largest node, and shows it to no one', () => {
     expect(layout.scale).not.toBeNull();
     expect(layout.scale!.pxPerCent).toBeCloseTo(TARGET_GROSS_PX / 541_666, 12);

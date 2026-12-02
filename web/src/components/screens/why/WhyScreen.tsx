@@ -14,6 +14,7 @@ import {
   useDecisions,
   useExplain,
   useExplanation,
+  useJob,
   usePayStubs,
 } from '@/lib/api/hooks';
 import type { Decision, Explanation } from '@/lib/api/types';
@@ -55,18 +56,26 @@ const taxYearOf = (decision: Decision | undefined): number | null => {
  * The explanation comes from `GET /decisions/{id}/explanation`: verified
  * (every number checked against the saved decision) or one that could not be
  * written (the saved numbers instead). With none yet, the person can ask for
- * one; `POST /explain` answers when the run is over. One note says which
+ * one; `POST /explain` answers when the run is over. A save queues that run
+ * itself (spec 008 rule 20a; the decision names the job): while it is queued
+ * or running, the page says the explanation is being written and offers no
+ * second run, then reads it when the job ends. One note says which
  * state it is in (spec 008 rule 19b). An emergency fund is never explained
  * (spec 011 rule 18): its page shows the saved result and offers no
  * explanation. A version a newer one replaced says so in place of that note,
  * links to the current one and offers nothing that acts on it (spec 008 rule
- * 19c).
+ * 19c). A decision that is not there is "Decision not found"; one that could
+ * not be read for any other reason says so with Try again (issue 327).
  */
 export function WhyScreen({ decisionId }: { decisionId: string }) {
   const decision = useDecision(decisionId);
   const decisions = useDecisions();
   const explanation = useExplanation(decisionId);
   const explain = useExplain();
+  // The write the save queued (spec 008 rule 20a), named by the decision itself.
+  const explainJob = useJob(decision.data?.explain_job_id);
+  const writing =
+    Boolean(decision.data?.explain_job_id) && !explainJob.isTerminal && !explainJob.isFailed;
   const calendar = useCalendar();
   const employer = usePayStubs().data?.[0]?.employer_name ?? 'Your employer';
 
@@ -78,6 +87,27 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
           <Button href="/why" variant="primary">
             See your saved decisions
           </Button>
+        </div>
+      </>
+    );
+  }
+
+  // Issue 327: any other failed read (a 500, no answer) is said, with a way to
+  // read again, instead of a skeleton title that never fills in.
+  if (decision.isError) {
+    return (
+      <>
+        <PageTitle title="Could not load this decision" lead="Nothing you saved has changed." />
+        <Notice tone="warning" role="alert" className="items-center">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{apiErrorMessage(decision.error, 'Check your connection and try again.')}</span>
+            <Button size="sm" onClick={() => void decision.refetch()}>
+              Try again
+            </Button>
+          </div>
+        </Notice>
+        <div>
+          <Button href="/why">See your saved decisions</Button>
         </div>
       </>
     );
@@ -109,7 +139,7 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
     </Button>
   );
 
-  const progress = explain.isPending && (
+  const progress = (explain.isPending || writing) && (
     <p role="status" className="m-0 text-small text-ink-3">
       Writing the explanation and checking its numbers. This can take up to half a minute.
     </p>
@@ -205,7 +235,11 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
           </p>
           {progress}
           <div>
-            <Button variant="primary" loading={explain.isPending} onClick={() => write(false)}>
+            <Button
+              variant="primary"
+              loading={explain.isPending || writing}
+              onClick={() => write(false)}
+            >
               Write the explanation
             </Button>
           </div>
@@ -247,6 +281,11 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
         }
         title={current ? title(current) : <Skeleton className="w-80 max-w-full" />}
         lead={explained ? LEAD : UNEXPLAINED_LEAD}
+        aside={
+          <Button href="/why" size="sm">
+            All saved decisions
+          </Button>
+        }
       />
       {body}
     </>

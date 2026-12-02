@@ -290,6 +290,38 @@ def test_model_errors_retry_then_fall_back_to_manual_entry(
     assert (row["status"], row["status_reason"]) == ("manual_entry_required", "extraction_failed")
 
 
+def test_any_crash_on_the_last_attempt_hands_over_before_the_job_dies(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    """Rule 13a (issue 330): an error no branch names retries like an API error,
+    and the fifth attempt still hands the document to the person before the job
+    dies with that error on record."""
+    document = make_document(empty_queue, user_a.id, data=STUB_PDF)
+    job_id = queue_extract(empty_queue, user_a, document)
+    gateway = SpyGateway(empty_queue, error=RuntimeError("the image library gave up"))
+
+    for attempt in range(1, queue.MAX_ATTEMPTS):
+        run_worker(empty_queue, gateway)
+        job = job_row(empty_queue, job_id)
+        assert (job["status"], job["attempts"]) == ("queued", attempt)
+        assert document_row(empty_queue, document)["status"] == "extracting"
+        empty_queue.execute(
+            text("UPDATE jobs SET run_after = now() WHERE id = :id"), {"id": job_id}
+        )
+
+    run_worker(empty_queue, gateway)
+
+    assert len(gateway.contents) == queue.MAX_ATTEMPTS
+    job = job_row(empty_queue, job_id)
+    assert (job["status"], job["attempts"]) == ("dead", queue.MAX_ATTEMPTS)
+    assert "RuntimeError" in job["last_error"]
+    row = document_row(empty_queue, document)
+    assert (row["status"], row["status_reason"]) == ("manual_entry_required", "extraction_failed")
+    # Nothing filled in, and no lines: the attempt produced none it can vouch for.
+    assert row["proposal"]["source_lines"] == []
+    assert all(field["value"] is None for field in row["proposal"]["fields"])
+
+
 def test_missing_blob_is_skipped(empty_queue: Connection, user_a: FixtureUser) -> None:
     document = make_document(empty_queue, user_a.id, data=STUB_PDF)
     job_id = queue_extract(empty_queue, user_a, document)

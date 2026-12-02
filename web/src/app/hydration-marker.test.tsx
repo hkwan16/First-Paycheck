@@ -46,8 +46,6 @@ describe('HydrationMarker', () => {
 });
 
 describe('every page', () => {
-  // Pages that never render (they only redirect) have nothing to hydrate.
-  const REDIRECT_ONLY = ['./page.tsx'];
   const pages = import.meta.glob<string>('./**/page.tsx', {
     query: '?raw',
     import: 'default',
@@ -60,7 +58,6 @@ describe('every page', () => {
     // then touched dehydrated inputs (a hydration mismatch in CI).
     expect(Object.keys(pages).length).toBeGreaterThan(5);
     for (const [path, source] of Object.entries(pages)) {
-      if (REDIRECT_ONLY.includes(path)) continue;
       expect(source, path).toContain('<HydrationMarker />');
     }
   });

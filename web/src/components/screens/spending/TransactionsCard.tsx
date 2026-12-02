@@ -10,7 +10,7 @@ import { apiErrorMessage } from '@/lib/api/errors';
 import { useAccounts, useFixCategory, useTransactions } from '@/lib/api/hooks';
 import type { TransactionFilters } from '@/lib/api/keys';
 import type { Category, Transaction } from '@/lib/api/types';
-import { categoryInfo } from '@/lib/categories';
+import { CATEGORY_LABELS, type CategoryBuckets } from '@/lib/categories';
 import { formatNumber } from '@/lib/money';
 import { periodText } from './spending-format';
 import { TransactionTable } from './TransactionTable';
@@ -62,6 +62,11 @@ export interface TransactionsCardProps {
    * null while it is not known yet.
    */
   filters: TransactionFilters | null;
+  /**
+   * The summary's category-to-bucket map (spec 007 rule 20), from the cash
+   * flow the screen reads; undefined until it answers or when it cannot.
+   */
+  categoryBuckets: CategoryBuckets | undefined;
 }
 
 /**
@@ -70,9 +75,10 @@ export interface TransactionsCardProps {
  * optimistic); the notice says it was saved for the merchant from now on, or
  * that it went back, until the list changes under it (another period, Show
  * all, Load more: issue 240). While another period loads, the last rows stay
- * on screen and the card is busy.
+ * on screen and the card is busy. A Load more that fails keeps the rows and
+ * says so under them, with its own Try again for that page (issue 326).
  */
-export function TransactionsCard({ filters }: TransactionsCardProps) {
+export function TransactionsCard({ filters, categoryBuckets }: TransactionsCardProps) {
   const list = useTransactions(filters);
   const accounts = useAccounts().data;
   const fix = useFixCategory();
@@ -96,7 +102,7 @@ export function TransactionsCard({ filters }: TransactionsCardProps) {
 
   const onCategoryChange = (txn: Transaction, category: Category) => {
     const merchant = txn.merchant_clean ?? txn.merchant_raw;
-    const previous = txn.category ? categoryInfo(txn.category).label : 'no category';
+    const previous = txn.category ? CATEGORY_LABELS[txn.category] : 'no category';
     setResult(null);
     fix.mutate(
       { transactionId: txn.id, category },
@@ -107,7 +113,7 @@ export function TransactionsCard({ filters }: TransactionsCardProps) {
               ? {
                   kind: 'saved',
                   merchant,
-                  category: categoryInfo(category).label,
+                  category: CATEGORY_LABELS[category],
                   relabeled: saved.relabeled,
                 }
               : null,
@@ -160,6 +166,7 @@ export function TransactionsCard({ filters }: TransactionsCardProps) {
           id={tableId}
           transactions={expanded ? list.transactions : list.transactions.slice(0, PREVIEW_ROWS)}
           masks={masks}
+          categoryBuckets={categoryBuckets}
           onCategoryChange={onCategoryChange}
         />
         {more && (
@@ -188,6 +195,19 @@ export function TransactionsCard({ filters }: TransactionsCardProps) {
               Load more transactions
             </Button>
           </div>
+        )}
+        {list.isFetchNextPageError && (
+          <Notice tone="warning" compact role="alert" className="items-center">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                Could not load more transactions.{' '}
+                {apiErrorMessage(list.error, 'Check your connection.')}
+              </span>
+              <Button size="sm" onClick={() => void list.fetchNextPage()}>
+                Try again
+              </Button>
+            </div>
+          </Notice>
         )}
       </>
     );

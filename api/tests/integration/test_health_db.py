@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import signal
@@ -45,6 +46,7 @@ def test_health_reports_a_stale_worker_and_stays_200(
     response = TestClient(app).get("/health")
     assert response.status_code == 200
     assert response.json()["worker"] == "stale"
+    assert response.json()["last_tick_at"] is None
 
 
 def test_health_reports_a_worker_that_just_ticked(app: FastAPI, db_connection: Connection) -> None:
@@ -55,7 +57,10 @@ def test_health_reports_a_worker_that_just_ticked(app: FastAPI, db_connection: C
             " VALUES ('schedule.tick', 'succeeded', now())"
         )
     )
-    assert TestClient(app).get("/health").json()["worker"] == "ok"
+    body = TestClient(app).get("/health").json()
+    assert body["worker"] == "ok"
+    last_tick_at = dt.datetime.fromisoformat(body["last_tick_at"])
+    assert dt.datetime.now(dt.UTC) - last_tick_at < dt.timedelta(minutes=1)
 
 
 def test_the_deployed_process_reports_its_worker(

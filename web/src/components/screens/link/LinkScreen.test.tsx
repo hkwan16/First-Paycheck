@@ -982,6 +982,9 @@ describe('LinkScreen documents', () => {
     server.resetHandlers();
     await user.click(within(row!).getByRole('button', { name: 'Read pay stub' }));
     await waitFor(() => expect(within(docsCard()).queryByRole('alert')).toBeNull());
+    // Let the reading start before the test ends: a request landing after the
+    // next test seeds the same document id would mark that one as being read.
+    await within(docsCard()).findByRole('progressbar', { name: 'Reading pay stub' });
   });
 
   it('reads a document again that went to manual entry while the AI was unavailable', async () => {
