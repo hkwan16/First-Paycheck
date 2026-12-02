@@ -5,7 +5,7 @@ import { JOB_POLL_MS } from '@/lib/api/hooks';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { apiUrl } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
-import { act, renderWithProviders, screen, within } from '@/test/render';
+import { act, renderWithProviders, screen, waitFor, within } from '@/test/render';
 import { LinkScreen } from './LinkScreen';
 
 // Plaid Link never opens here: its script is ready and the widget is inert.
@@ -47,9 +47,12 @@ describe('AccountsCard', () => {
       await within(chase()).findByRole('progressbar', { name: 'Syncing Chase' }),
     ).toBeInTheDocument();
     await poll();
+    await waitFor(() => expect(within(chase()).getByRole('status')).toHaveTextContent('Working'));
     await poll();
-    expect(await within(chase()).findByRole('status')).toHaveTextContent(
-      'Synced Chase. 12 new transactions.',
+    await waitFor(() =>
+      expect(within(chase()).getByRole('status')).toHaveTextContent(
+        'Synced Chase. 12 new transactions.',
+      ),
     );
   });
 
