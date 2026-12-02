@@ -304,7 +304,7 @@ describe('WhyScreen with no explanation yet', () => {
     const card = await screen.findByRole('region', { name: 'No explanation yet' });
     const write = within(card).getByRole('button', { name: 'Write the explanation' });
 
-    expect(write).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(write).toHaveAttribute('aria-busy', 'true'));
     await user.click(write);
     expect(bodies).toEqual([]);
     answer();

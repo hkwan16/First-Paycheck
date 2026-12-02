@@ -30,11 +30,14 @@ export function useProfile() {
  * and the decisions and the plan are read again: whether a saved decision
  * needs review depends on the profile (spec 007 rule 19b).
  */
-export function useUpdateProfile() {
+export function useUpdateProfile(onSaved?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (profile: ProfileIn) => unwrap(fetchClient.PUT('/profile', { body: profile })),
     onSuccess: async (saved) => {
+      // The profile update can unmount its editor. Notify it before replacing
+      // the cached profile, while its focus handoff is still mounted.
+      onSaved?.();
       queryClient.setQueryData(queryKeys.profile(), saved);
       await invalidateAfterProfile(queryClient);
     },

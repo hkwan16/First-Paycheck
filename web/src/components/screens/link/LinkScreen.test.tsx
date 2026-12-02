@@ -858,7 +858,7 @@ describe('LinkScreen documents', () => {
 
     const created = createDocument('pay_stub');
     act(() => xhr.last().respond(201, { document_id: created.id }));
-    const reading = await within(docsCard()).findByRole('progressbar', {
+    await within(docsCard()).findByRole('progressbar', {
       name: 'Reading pay stub',
     });
     await waitFor(() => expect(extracts).toHaveLength(1));
@@ -867,7 +867,11 @@ describe('LinkScreen documents', () => {
     ).toBeNull();
 
     await poll();
-    await waitFor(() => expect(reading).toHaveAttribute('aria-valuenow', '50'));
+    await waitFor(() =>
+      expect(
+        within(docsCard()).getByRole('progressbar', { name: 'Reading pay stub' }),
+      ).toHaveAttribute('aria-valuenow', '50'),
+    );
     await poll();
     const [row] = await firstStubRow();
     await waitFor(() => expect(row).toHaveTextContent('Review needed'));
@@ -985,6 +989,7 @@ describe('LinkScreen documents', () => {
     // Let the reading start before the test ends: a request landing after the
     // next test seeds the same document id would mark that one as being read.
     await within(docsCard()).findByRole('progressbar', { name: 'Reading pay stub' });
+    await waitFor(() => expect(db.documents[0]?.status).toBe('extracting'));
   });
 
   it('reads a document again that went to manual entry while the AI was unavailable', async () => {
@@ -1003,6 +1008,7 @@ describe('LinkScreen documents', () => {
     expect(
       await within(docsCard()).findByRole('progressbar', { name: 'Reading pay stub' }),
     ).toBeInTheDocument();
+    await waitFor(() => expect(db.documents[0]?.status).toBe('extracting'));
   });
 
   it('offers no reading again once the AI read the document and declined', async () => {
@@ -1071,6 +1077,7 @@ describe('LinkScreen documents', () => {
     expect(
       await within(docsCard()).findByRole('progressbar', { name: 'Reading pay stub' }),
     ).toBeInTheDocument();
+    await waitFor(() => expect(db.documents[0]?.status).toBe('extracting'));
   });
 
   it('says so when reading cannot start, and keeps the upload', async () => {
