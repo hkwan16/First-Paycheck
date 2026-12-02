@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.config import REPO_ROOT
-from calc.money import pct_of, per_period, round_half_up
+from calc.money import pct_of, per_period, round_half_up, whole_dollars_cents
 
 CALC = REPO_ROOT / "api" / "calc"
 
@@ -34,6 +34,24 @@ def test_round_half_up_rounds_ties_away_from_zero(value: Decimal, expected: int)
 def test_round_half_up_rejects_floats() -> None:
     with pytest.raises(TypeError, match="Decimal"):
         round_half_up(0.5)  # type: ignore[arg-type]  # the point of the test
+
+
+@pytest.mark.parametrize(
+    ("cents", "expected"),
+    [
+        (6_499_992, 6_500_000),
+        (7_000_008, 7_000_000),
+        (6_499_950, 6_500_000),
+        (6_499_949, 6_499_900),
+        (6_500_000, 6_500_000),
+        (0, 0),
+        (49, 0),
+        (50, 100),
+    ],
+)
+def test_whole_dollars_cents_rounds_half_up_to_the_dollar(cents: int, expected: int) -> None:
+    """Spec 005 rule 24c: the Acme stub's 270,833 x 24 is $65,000 to the dollar."""
+    assert whole_dollars_cents(cents) == expected
 
 
 def test_pct_of_is_exact() -> None:

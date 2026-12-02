@@ -7,9 +7,13 @@ Cases: the mockup's sample (J. Rivera, $65,000.00, semi-monthly, Acme matches
 100% of the first 4%, single, age 30) at every slider stop from 0% to 15%,
 spec 006 example 9, where the 402(g) and compensation limits both bind, and
 the same new user at 0% on the salary the Acme stub implies (spec 005 rule
-24a: 270,833 x 24 = 6,499,992 cents), saved without retyping it, and issue
+24a: 270,833 x 24 = 6,499,992 cents), saved without retyping it, issue
 132's user (the stub-01 salary, 100% up to 3% then 50% up to 5%) at every
-slider stop.
+slider stop, and the sample after a raise to $70,000 (the salary question's
+"Use $70,000", spec 005 rule 24c) at every stop. Each set is computed with
+the rate its pay stub shows (`pay_stub_contribution_pct`, spec 006 rule 8a:
+the sample's 0.00, stub-01's 3.00) and, where a test gives the stub no rate
+or another one, with null or that rate.
 
 Run from api/, then format:
     uv run python ../web/src/test/fixtures/make-k401-results.py
@@ -60,16 +64,25 @@ STUB_01 = {
 }
 
 
-def case(raw: dict[str, object]) -> dict[str, object]:
-    inputs = K401MatchInput.model_validate(raw)
+# The sample after a raise: $2,916.67 twice a month, $70,000 to the dollar.
+RAISE = {**SAMPLE, "salary_cents": 7_000_000}
+
+
+def case(raw: dict[str, object], stub: str | None) -> dict[str, object]:
+    inputs = K401MatchInput.model_validate({**raw, "pay_stub_contribution_pct": stub})
     return {
         "inputs": inputs.model_dump(mode="json"),
         "result": k401_match(inputs).model_dump(mode="json"),
     }
 
 
-cases = [case({**SAMPLE, "contribution_pct": f"{pct}.00"}) for pct in range(16)]
-cases.append(case(CAPPED))
-cases.append(case({**SAMPLE, "salary_cents": 6_499_992, "contribution_pct": "0.00"}))
-cases += [case({**STUB_01, "contribution_pct": f"{pct}.00"}) for pct in range(16)]
+def stops(raw: dict[str, object], stub: str | None) -> list[dict[str, object]]:
+    return [case({**raw, "contribution_pct": f"{pct}.00"}, stub) for pct in range(16)]
+
+
+cases = stops(SAMPLE, "0.00") + stops(SAMPLE, None)
+cases += [case(CAPPED, "0.00"), case(CAPPED, None)]
+cases.append(case({**SAMPLE, "salary_cents": 6_499_992, "contribution_pct": "0.00"}, "0.00"))
+cases += stops(STUB_01, "3.00") + stops(STUB_01, "0.00")
+cases += stops(RAISE, "0.00")
 Path(__file__).with_name("k401-results.json").write_text(json.dumps(cases, indent=2) + "\n")

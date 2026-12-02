@@ -27,7 +27,8 @@ export interface W4ResultProps {
 /**
  * The W-4 card's result panel: every figure is a field of the calculator's
  * result or of its inputs. What the stub's withholding leaves at tax time
- * comes first (spec 014 rule 10a), then what this W-4 would.
+ * comes first (spec 014 rule 10a), then what this W-4 would; each headline
+ * words the result's standing (rule 10b), and the row keeps the figure.
  */
 export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
   const result = calc.data;
@@ -45,7 +46,7 @@ export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
       </Notice>
     );
   } else if (result) {
-    const tone = refundTone(result.projected_refund_cents);
+    const tone = refundTone(result.projected_refund_cents, result.projected_standing);
     // The inputs of the result on screen (the previous one stays while the next loads).
     const shown = calc.inputs ?? inputs;
     const current = result.current_refund_cents;
@@ -56,8 +57,13 @@ export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
       result.current_annual_withholding_cents !== null ? (
         <div role="group" aria-label="If you change nothing" className="flex flex-col gap-1">
           <div className="text-small font-semibold text-ink-2">If you change nothing</div>
-          <div className={cn('text-headline font-bold', toneText[refundTone(current)])}>
-            {refundHeadline(current)}
+          <div
+            className={cn(
+              'text-headline font-bold',
+              toneText[refundTone(current, result.current_standing)],
+            )}
+          >
+            {refundHeadline(current, result.current_standing)}
           </div>
           <p className="m-0 text-tiny text-ink-3">
             Your {formatDate(payStub.pay_date, 'short')} pay stub takes out{' '}
@@ -76,7 +82,7 @@ export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
             If you give your employer this W-4
           </div>
           <div className={cn('text-headline font-bold', toneText[tone])} aria-live="polite">
-            {refundHeadline(result.projected_refund_cents)}
+            {refundHeadline(result.projected_refund_cents, result.projected_standing)}
           </div>
         </div>
         <KVList rules="all" spacing="panel">

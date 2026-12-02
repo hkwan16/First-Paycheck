@@ -15,7 +15,7 @@ EXAMPLES = settings(max_examples=150)
 
 SIGNED = {"projected_refund_cents", "suggested_refund_cents", "current_refund_cents"}
 # Rule 10a: null exactly when there is no current withholding to compare with.
-COMPARISON = {"current_annual_withholding_cents", "current_refund_cents"}
+COMPARISON = {"current_annual_withholding_cents", "current_refund_cents", "current_standing"}
 
 
 @st.composite
@@ -181,6 +181,27 @@ def test_suggested_entries_reproduce_the_suggested_refund(
         )
     )
     assert again.projected_refund_cents == result.suggested_refund_cents
+
+
+@EXAMPLES
+@given(SALARY, entries())
+def test_standings_follow_the_rounding_band(salary: int, rest: dict[str, Any]) -> None:
+    """Rule 10b: about even within 50 cents a paycheck either way, else by sign."""
+    data = build(salary, rest)
+    result = w4(data)
+    band = 50 * data.pay_periods_per_year
+
+    def standing(cents: int) -> str:
+        if cents > band:
+            return "refund"
+        return "due" if cents < -band else "about_even"
+
+    assert result.projected_standing == standing(result.projected_refund_cents)
+    assert result.suggested_standing == standing(result.suggested_refund_cents)
+    if result.current_refund_cents is None:
+        assert result.current_standing is None
+    else:
+        assert result.current_standing == standing(result.current_refund_cents)
 
 
 @EXAMPLES
