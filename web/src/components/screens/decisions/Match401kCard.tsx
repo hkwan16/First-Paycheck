@@ -134,6 +134,7 @@ export function Match401kCard() {
   // The stub's rate is payroll today, not the decision (spec 006 rule 8a).
   const state = decisionSaveState(current, ready ? inputs : (current?.inputs ?? null), {
     ignore: K401_CONTEXT_INPUTS,
+    timeZone: profile.data?.time_zone,
   });
   const edit = (apply: () => void) => {
     apply();

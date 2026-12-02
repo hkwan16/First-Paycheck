@@ -1,6 +1,6 @@
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
 import { ResultMismatch } from '@/lib/api/hooks';
-import { percentInput, type DecisionSaveState } from '@/lib/decisions';
+import { percentInput, savedDateText, type DecisionSaveState } from '@/lib/decisions';
 import type {
   CalendarEvent,
   Decision,
@@ -38,14 +38,15 @@ export interface ReviewChanges {
  * What a card's "What changed" notice lists for a saved decision that needs
  * review (spec 018 rule 5c): the reasons of kind `changed`, in the API's
  * words. Null when none changed: an open salary question is the card's own
- * question (rule 5d), not a change to list.
+ * question (rule 5d), not a change to list. The save is dated by the person's
+ * day in `timeZone`, the profile's (spec 019 rule 6).
  */
-export function reviewChanges(decision: Decision): ReviewChanges | null {
+export function reviewChanges(decision: Decision, timeZone?: string | null): ReviewChanges | null {
   const changes = decision.review
     .filter((reason) => reason.kind === 'changed')
     .map((reason) => reason.text);
   if (changes.length === 0) return null;
-  return { since: `Since you saved this on ${formatDate(decision.created_at)}:`, changes };
+  return { since: `Since you saved this on ${savedDateText(decision, timeZone)}:`, changes };
 }
 
 const dollars = (cents: number) => formatMoney(cents, { decimals: 0 });

@@ -282,7 +282,10 @@ or checked for a phone.
   (`PUT /profile/time-zone`) when it differs from the saved zone, each zone at most once per
   page load (a refused one is logged once); the saved profile goes into its cache and
   `invalidateAfterTimeZone` reads everything else again. A sample screen that shows a date
-  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17).
+  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17). Every "Saved" date is
+  the person's day: `savedDateText(decision, profile.time_zone)` (`lib/decisions.ts`) reads
+  `saved_on` where the API gives it (`GET /plan`), else `created_at` in the profile's zone
+  (`DEFAULT_TIME_ZONE`, New York, until one is saved), never the browser's (issue 328).
   `GET /plan` repeats decisions, goals, the calendar, explanation statuses and the newest pay stub,
   so whatever changes one of those invalidates `queryKeys.plan()` too (a goal change, a new
   explanation, a confirm, a sync's balances).
@@ -1005,7 +1008,10 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   An out-of-date row also offers "Update the <calculator> explanation" ("Update the 401(k) match
   explanation"; spec 008 rule 19b, issue 266): `useExplain` without `force`, as the page's "Write
   it again", busy while the run lasts; the answer lands where `useExplanation` reads, so the badge
-  flips to up to date; an error is the API's sentence in an alert under the row.
+  flips to up to date; an error is the API's sentence in an alert under the row. Issue 283: a row
+  whose decision names an `explain_job_id` still queued or running (`useJob`, as the Why page)
+  shows a busy "Writing the explanation" status instead, with no button, and reads its
+  explanation again when the job ends.
 - **"Your numbers" labels** go through `sentenceCase` (rule 19d, issue 243): only a lowercase
   first letter changes, so "401(k) ..." and "W-4 ..." stay as written.
 - `e2e/why.spec.ts` (project `authenticated-why`, after plan and check-in) saves two 401(k)
