@@ -33,7 +33,8 @@ over a generated OpenAPI client, and Supabase Auth. The visual target is Mockup 
 ## Commands
 
 pnpm comes from Corepack (`"packageManager"` in `package.json`). If `pnpm` is not on your PATH,
-run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.13+ is required.
+run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.22.2+
+(or 24.15.0+ or 26+) is required by jsdom 31.
 
 | Command                                 | What it does                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -92,7 +93,7 @@ src/lib/            api/ (schema.d.ts, types.ts, base-url.ts, auth-middleware.ts
                     escape-cancel.ts, features.ts, focus-handoff.ts, land-at-top.ts,
                     findings.ts, periods.ts,
                     setup-progress.ts, home.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
-                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts
+                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts, unsaved-guard.ts
 src/app/dev/screens/{link,account,spending,confirm,confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
                     confirm/failed,confirm/confirmed,decisions/{emergency-fund,401k,health-plan,w4,
                     after-alpha},why,why/fallback,why/stale,why/emergency-fund,why/replaced,
@@ -785,6 +786,23 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   its label (its name ends ", After alpha") and still links to its placeholder page. Decisions and
   its steps open the step as the footer does (`STEP_LINK`: at the top, focus on its title; spec 018
   rule 6a, issue 329). `navKeyForPath` returns the calculator id for a step's path.
+- **Unsaved edits** (issue 259, `lib/unsaved-guard.ts`): each card tells the guard when it is
+  dirty, meaning the person changed one of its inputs (the health plan's usage, a what-if,
+  never counts) or typed into a plan-details or plan-options form; a changed 401(k) slider stays
+  dirty while its form is open. It hands the guard its save (`mutateAsync`, null while a form is
+  open or `useCalc` says the result is not current). While dirty, the
+  step footer's Back and next, side nav items, and header home link (`guardLeaving` as `onClick`; a
+  modified click, a new tab, passes) are held and the step's `UnsavedEditsDialog` (a native
+  modal `<dialog>` like `DeleteAccountConfirm`; "Save your changes?") asks: Keep editing (first,
+  so it has focus; Escape does the same), Discard (follows the link) or Save (the card's save,
+  then the link; disabled with "Your numbers are not ready to save yet." until the result is
+  current; a save that fails closes the dialog and the card's notice says why). Following a held
+  link clicks it again past the guard, so the navigation is the link's own (land at top and
+  all). The browser's ways out (close, reload, a typed address) get `beforeunload`, which only
+  the browser can word. Links inside a card (the W-4's to the 401(k) and health plan steps, Why
+  this decision) are not guarded. A Playwright spec that edits a card and then follows a footer
+  or nav link must choose in the dialog; `page.goto` after an edit gets the `beforeunload`
+  prompt, which Playwright accepts when no `dialog` listener is set.
 
 - **Needs review** (spec 007 rules 19a-19e, spec 018 rule 5c, issue 222): the API reports on each
   current decision why it needs review (`review`: what its step read, such as the pay schedule or
@@ -1425,7 +1443,9 @@ schedule-change) still lands on `/setup/link`.
   `globals.css`, the text color) and hands it back to the platform only in forced colors.
 - `cn()` uses a tailwind-merge config that knows the token names; without it `text-small` and
   `text-ink-3` would collide.
-- jsdom is pinned to 29 because jsdom 30 needs Node 22.22+; bump it with the Node floor.
+- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; keep `web/package.json`'s
+  engine floor aligned when updating it. Older Node 22 releases fail the web
+  tests while loading undici's compression interceptor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
 - `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
   something to show: a build error, or the security "Insight" it adds when the installed Next has
