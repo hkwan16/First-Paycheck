@@ -45,7 +45,7 @@ export const STEP_TEXT: Record<CalculatorId, StepText> = {
 export const stepNumber = (calculator: CalculatorId) => DECISION_STEPS.indexOf(calculator) + 1;
 
 /** The live steps in step order. */
-const liveSteps = (live: readonly CalculatorId[]) =>
+export const liveSteps = (live: readonly CalculatorId[]): CalculatorId[] =>
   DECISION_STEPS.filter((step) => live.includes(step));
 
 /**

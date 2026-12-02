@@ -665,6 +665,39 @@ describe('SpendingScreen transactions', () => {
     expect(swatch('Transfer to Chase Savings')).toHaveClass('bg-teal');
   });
 
+  it("files each row under the bucket the summary's category_buckets gives it, not a table of its own (issue 305)", async () => {
+    // Were the API to move dining to essentials, the row's swatch and its select group follow.
+    spendingDb.cashflow.spending.category_buckets = {
+      ...spendingDb.cashflow.spending.category_buckets,
+      dining: 'essentials',
+    };
+    await renderSpending();
+    const select = categoryOf('Sweetgreen');
+    expect(select).toHaveValue('dining');
+    expect(select.parentElement!.querySelector('i')).toHaveClass('bg-blue');
+    const groupOf = (option: string) =>
+      within(select).getByRole('option', { name: option }).closest('optgroup')!.label;
+    expect(groupOf('Dining')).toBe('Essentials');
+    expect(groupOf('Shopping')).toBe('Flexible');
+    expect(groupOf('Transfer between accounts')).toBe('Not spending');
+    expect(groupOf('Fees')).toBe('Other spending');
+  });
+
+  it('still offers every category, ungrouped, when the summary that places them cannot be read', async () => {
+    server.use(
+      http.get(apiUrl('/cashflow'), () =>
+        HttpResponse.json({ error: { code: 'x', message: 'Database is busy' } }, { status: 503 }),
+      ),
+    );
+    await renderSpending();
+    const select = categoryOf('Sweetgreen');
+    expect(select).toHaveValue('dining');
+    expect(within(select).getAllByRole('option')).toHaveLength(23);
+    expect(select.querySelector('optgroup')).toBeNull();
+    // No bucket is known, so the swatch is the dashed grey of a row with no category.
+    expect(select.parentElement!.querySelector('i')).toHaveClass('border-dashed');
+  });
+
   it('loads more pages on request', async () => {
     db.transactions = Array.from({ length: 60 }, (_, i) => ({
       ...sampleTransactions[i % 16]!,
@@ -681,6 +714,61 @@ describe('SpendingScreen transactions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Load more transactions' }));
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(61));
+    expect(
+      screen.queryByRole('button', { name: 'Load more transactions' }),
+    ).not.toBeInTheDocument();
+  });
+  it('keeps the loaded rows when a next page cannot be read, and tries that page again (issue 326)', async () => {
+    db.transactions = Array.from({ length: 60 }, (_, i) => ({
+      ...sampleTransactions[i % 16]!,
+      id: `7c000000-0000-4000-8000-${String(1000 - i).padStart(12, '0')}`,
+    }));
+    const pages: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname === '/transactions') pages.push(url.searchParams.get('cursor') ?? 'first');
+    });
+    server.use(
+      http.get(
+        apiUrl('/transactions'),
+        () =>
+          HttpResponse.json({ error: { code: 'x', message: 'Database is busy' } }, { status: 500 }),
+        { once: true },
+      ),
+    );
+    // The first page fails once, so the card's first-page error shows before any row.
+    const { user } = renderWithProviders(<SpendingScreen />);
+    const firstPageAlert = await screen.findByRole('alert');
+    expect(firstPageAlert).toHaveTextContent('Could not load your transactions. Database is busy');
+    await user.click(within(firstPageAlert).getByRole('button', { name: 'Try again' }));
+    await screen.findAllByRole('combobox', { name: 'Category for Sweetgreen' });
+    const table = screen.getByRole('table', { name: 'Transactions' });
+    await showAll(user);
+    expect(within(table).getAllByRole('row')).toHaveLength(51);
+
+    // The second page fails once: the 50 rows stay, the error sits under them.
+    server.use(
+      http.get(
+        apiUrl('/transactions'),
+        () =>
+          HttpResponse.json({ error: { code: 'x', message: 'Database is busy' } }, { status: 500 }),
+        { once: true },
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Load more transactions' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load more transactions. Database is busy');
+    expect(screen.getByRole('table', { name: 'Transactions' })).toBe(table);
+    expect(within(table).getAllByRole('row')).toHaveLength(51);
+    expect(screen.queryByText('Could not load your transactions.')).not.toBeInTheDocument();
+
+    // Try again asks for the second page only, and the error goes once it arrives.
+    const asked = pages.length;
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(61));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(pages.slice(asked)).toHaveLength(1);
+    expect(pages.slice(asked)[0]).not.toBe('first');
     expect(
       screen.queryByRole('button', { name: 'Load more transactions' }),
     ).not.toBeInTheDocument();

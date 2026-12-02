@@ -9,7 +9,8 @@ import { IconTile } from '@/components/ui/IconTile';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiErrorCode, apiErrorMessage } from '@/lib/api/errors';
-import { useDecisions, useExplanation } from '@/lib/api/hooks';
+import { useDecisions, useExplain, useExplanation } from '@/lib/api/hooks';
+import type { CalculatorKind } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
 import { calculatorIdOf, CALCULATOR_LABELS } from '@/lib/decisions';
 import type { Tone } from '@/lib/design/tone';
@@ -25,24 +26,54 @@ const STATE_BADGES: Record<ExplanationState, { text: string; tone: Tone }> = {
   none: { text: 'Explanation not written yet', tone: 'neutral' },
 };
 
-/** The state of a decision's latest explanation; nothing until it is known. */
-function ExplanationStateBadge({ decisionId }: { decisionId: string }) {
+/**
+ * The state of a decision's latest explanation; nothing until it is known. An
+ * out-of-date one offers its update here (spec 008 rule 19b, issue 266): the
+ * same `POST /explain` without `force` as the Why page's "Write it again", so
+ * a row another tab already wrote comes back instead of a second run.
+ */
+function ExplanationState({
+  decisionId,
+  calculator,
+}: {
+  decisionId: string;
+  calculator: CalculatorKind;
+}) {
   const explanation = useExplanation(decisionId);
+  const explain = useExplain();
   const missing = apiErrorCode(explanation.error) === 'not_found';
   if (!explanation.data && !missing) return null;
-  const { text, tone } = STATE_BADGES[explanationState(explanation.data ?? null)];
+  const state = explanationState(explanation.data ?? null);
+  const { text, tone } = STATE_BADGES[state];
   return (
-    <Badge tone={tone} className="ml-auto">
-      {text}
-    </Badge>
+    <div className="ml-auto flex flex-col items-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {state === 'stale' && (
+          <Button
+            size="sm"
+            loading={explain.isPending}
+            onClick={() => explain.mutate({ decisionId, force: false })}
+          >
+            Update the {CALCULATOR_LABELS[calculator]} explanation
+          </Button>
+        )}
+        <Badge tone={tone}>{text}</Badge>
+      </div>
+      {explain.isError && (
+        <p role="alert" className="m-0 text-small text-ink-3">
+          {apiErrorMessage(explain.error, 'We could not update the explanation. Try again.')}
+        </p>
+      )}
+    </div>
   );
 }
 
 /**
  * `/why`: every current decision, each linking to its page and saying what
- * state its explanation is in (spec 008 rule 19c, issue 227), or for an
- * emergency fund, which is never explained, linking to its saved numbers
- * (spec 011 rule 18).
+ * state its explanation is in (spec 008 rule 19c, issue 227), with the way to
+ * update one that is out of date (rule 19b, issue 266), or for an emergency
+ * fund, which is never explained, linking to its saved numbers (spec 011 rule
+ * 18).
  */
 export function WhyIndexScreen() {
   const decisions = useDecisions();
@@ -95,7 +126,9 @@ export function WhyIndexScreen() {
                       {!isExplained(calculator) && ' · No written explanation'}
                     </div>
                   </div>
-                  {isExplained(calculator) && <ExplanationStateBadge decisionId={current.id} />}
+                  {isExplained(calculator) && (
+                    <ExplanationState decisionId={current.id} calculator={calculator} />
+                  )}
                 </li>
               );
             })}

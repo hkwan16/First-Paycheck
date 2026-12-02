@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HydrationMarker } from '@/app/hydration-marker';
 import { requestLandAtTop } from '@/lib/land-at-top';
+import { PageTitle } from './PageTitle';
 import { StepFooter } from './StepFooter';
 
 // What each Next link was given, besides what it renders.
@@ -19,13 +21,23 @@ vi.mock('next/link', () => ({
     onNavigate?: () => void;
   }) => {
     links.push({ href, scroll, onNavigate });
+    // Following the link: Next calls `onNavigate`, then swaps the page.
     return (
-      <a href={href} className={className}>
+      <a
+        href={href}
+        className={className}
+        onClick={(event) => {
+          event.preventDefault();
+          onNavigate?.();
+        }}
+      >
         {children}
       </a>
     );
   },
 }));
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('StepFooter', () => {
   it('lands the next step at the top of the page, not where Next would scroll (issue 172)', () => {
@@ -40,6 +52,28 @@ describe('StepFooter', () => {
       { href: '/setup/decisions/emergency-fund', scroll: false, onNavigate: requestLandAtTop },
       { href: '/setup/decisions/health-plan', scroll: false, onNavigate: requestLandAtTop },
     ]);
+  });
+
+  it("moves focus to the next step's title, not the document body (issue 329)", async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const step = render(
+      <StepFooter next={{ href: '/setup/decisions/401k', label: 'Next: 401(k) match' }} />,
+    );
+    screen.getByRole('link', { name: 'Next: 401(k) match' }).focus();
+    await user.keyboard('{Enter}');
+    // The pressed link leaves with its page, and focus falls to <body>.
+    step.unmount();
+    expect(document.activeElement).toBe(document.body);
+
+    // The next step's page, with the marker every page renders last.
+    render(
+      <>
+        <PageTitle title="How much to put in your 401(k)" />
+        <HydrationMarker />
+      </>,
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('puts Back on the left and a primary next link with an arrow on the right', () => {

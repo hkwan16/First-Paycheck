@@ -33,6 +33,7 @@ from evals.suites.live import live_gateway
 from ingest.pipeline import prepare_document
 from ingest.proposal import PLAN_FIELDS, Proposal, benefits_proposal
 from llm.gateway import (
+    EXTRACT_BENEFITS_PROMPT,
     LLMError,
     ModelPage,
 )
@@ -137,4 +138,6 @@ def run(budget: Budget) -> SuiteResult:
     return replace(result, cost_cents=live.spent_cents)
 
 
-SUITE = Suite(name="benefits-extraction", llm=True, run=run)
+SUITE = Suite(
+    name="benefits-extraction", llm=True, run=run, prompts=dict([EXTRACT_BENEFITS_PROMPT])
+)

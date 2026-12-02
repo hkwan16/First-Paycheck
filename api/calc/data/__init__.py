@@ -34,6 +34,7 @@ __all__ = [
     "UnknownTaxYear",
     "WithholdingRow",
     "available_years",
+    "covered_years_message",
     "pub15t",
     "tax_year",
 ]
@@ -134,6 +135,33 @@ def _path(year: int) -> Path:
 def available_years() -> frozenset[int]:
     """Every tax year with a constants file."""
     return frozenset(int(path.stem) for path in DATA_DIR.glob("*.json") if path.stem.isdigit())
+
+
+def _pub15t_years() -> frozenset[int]:
+    """Every tax year with Publication 15-T tables."""
+    return frozenset(
+        int(path.stem.removeprefix("pub15t_"))
+        for path in DATA_DIR.glob("pub15t_*.json")
+        if path.stem.removeprefix("pub15t_").isdigit()
+    )
+
+
+def _years_in_words(years: list[int]) -> str:
+    if len(years) <= 1:
+        return "".join(str(year) for year in years)
+    return ", ".join(str(year) for year in years[:-1]) + f" and {years[-1]}"
+
+
+def covered_years_message(year: int) -> str:
+    """Why a calculator refuses ``year`` (issue 324): a sentence for people (spec
+    008 rule 22a) naming the years every calculator covers, those with both a
+    constants file and Publication 15-T tables, so a person with a 2027 pay stub
+    reads what is missing. The web shows it as it is."""
+    covered = sorted(available_years() & _pub15t_years())
+    return (
+        f"This calculator has the federal tax figures for {_years_in_words(covered)} only;"
+        f" it cannot use a {year} pay stub until the {year} figures are added."
+    )
 
 
 @cache

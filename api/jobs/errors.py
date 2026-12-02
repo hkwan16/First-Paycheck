@@ -1,4 +1,8 @@
-"""Exceptions a job handler raises to steer the queue."""
+"""Exceptions a job handler raises to steer the queue (spec 002 rule 34).
+
+``RetryLater`` asks for a later attempt; ``PermanentFailure`` says no attempt
+can succeed. Anything else is an ordinary failure, which backs off.
+"""
 
 from __future__ import annotations
 
@@ -19,5 +23,14 @@ class RetryLater(Exception):
         self.after_seconds = after_seconds
 
 
-class UnknownJobKind(LookupError):
+class PermanentFailure(Exception):
+    """An error no retry can fix: a malformed payload, a kind with no handler,
+    a worker with no provider for the job.
+
+    The queue marks the job ``dead`` after the attempt that raised it, with
+    the error recorded, instead of backing off five times (issue 331).
+    """
+
+
+class UnknownJobKind(PermanentFailure, LookupError):
     """No handler is registered for a job's kind."""
