@@ -129,7 +129,7 @@ describe('reviewChanges (spec 018 rule 5c)', () => {
   const question = {
     kind: 'salary_unconfirmed' as const,
     input: 'salary_cents' as const,
-    text: 'Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
+    text: 'Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
   };
 
   it("says when the decision was saved and lists the API's words for what changed", () => {
@@ -158,12 +158,14 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
         frequency: 'semimonthly',
         periods_per_year: 24,
         gross_cents: 270_833,
-        annual_salary_cents: 6_499_992,
+        // The API's figure to the dollar (spec 005 rule 24c, issue 270): $2,708.33 x 24 is
+        // $64,999.92, offered as $65,000, with no cents to claim.
+        annual_salary_cents: 6_500_000,
         salary_cents: 9_500_010,
       }),
     ).toEqual({
-      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $64,999.92 a year. The salary in your plan details is $95,000.10.',
-      use: 'Use $64,999.92',
+      lead: 'Your Oct 15, 2026 pay stub pays $2,708.33 twice a month, which comes to $65,000 a year. The salary in your plan details is $95,000.10.',
+      use: 'Use $65,000',
       keep: 'Keep $95,000.10',
     });
   });
@@ -179,7 +181,7 @@ describe('salaryQuestionText (spec 018 rule 5d)', () => {
       salary_cents: 6_500_000,
     };
     expect(salaryQuestionText(question).lead).toBe(
-      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000.10 a year. The salary in your plan details is $65,000.00.',
+      'Your Apr 10, 2026 pay stub pays $3,653.85 every two weeks, which comes to $95,000 a year. The salary in your plan details is $65,000.00.',
     );
   });
 });

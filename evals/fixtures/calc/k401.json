@@ -568,5 +568,109 @@
         "k401.federal_brackets"
       ]
     }
+  },
+  {
+    "id": "spec-006-full-match-against-a-stub-with-nothing-going-in",
+    "route": "/calc/401k-match",
+    "request": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4",
+          "employer_pct": "100"
+        }
+      ],
+      "contribution_pct": "4",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "0"
+    },
+    "expected": {
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "per_paycheck_change_from_stub_cents": 10833,
+      "per_paycheck_after_tax_change_from_stub_cents": 9533
+    }
+  },
+  {
+    "id": "spec-006-the-stubs-own-rate-changes-nothing",
+    "route": "/calc/401k-match",
+    "request": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4",
+          "employer_pct": "100"
+        }
+      ],
+      "contribution_pct": "4",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "4"
+    },
+    "expected": {
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "per_paycheck_change_from_stub_cents": 0,
+      "per_paycheck_after_tax_change_from_stub_cents": 0
+    }
+  },
+  {
+    "id": "spec-006-below-the-stubs-rate-gives-take-home-back",
+    "route": "/calc/401k-match",
+    "request": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4",
+          "employer_pct": "100"
+        }
+      ],
+      "contribution_pct": "2",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": "4"
+    },
+    "expected": {
+      "per_paycheck_cost_delta_cents": 5417,
+      "per_paycheck_after_tax_cost_cents": 4767,
+      "marginal_rate_used": "12.00",
+      "per_paycheck_change_from_stub_cents": -5417,
+      "per_paycheck_after_tax_change_from_stub_cents": -4767
+    }
+  },
+  {
+    "id": "spec-006-no-stub-rate-no-comparison",
+    "route": "/calc/401k-match",
+    "request": {
+      "salary_cents": 6500000,
+      "pay_periods_per_year": 24,
+      "match_tiers": [
+        {
+          "employee_pct_upto": "4",
+          "employer_pct": "100"
+        }
+      ],
+      "contribution_pct": "4",
+      "tax_year": 2026,
+      "filing_status": "single",
+      "age": 30,
+      "pay_stub_contribution_pct": null
+    },
+    "expected": {
+      "per_paycheck_cost_delta_cents": 0,
+      "per_paycheck_after_tax_cost_cents": 0,
+      "marginal_rate_used": "12.00",
+      "per_paycheck_change_from_stub_cents": null,
+      "per_paycheck_after_tax_change_from_stub_cents": null
+    }
   }
 ]

@@ -2,7 +2,9 @@ import { KV } from '@/components/ui/KV';
 import { Money } from '@/components/ui/Money';
 import { Notice } from '@/components/ui/Notice';
 import type { K401MatchResult } from '@/lib/api/types';
+import { formatDate } from '@/lib/dates';
 import { formatRate } from '@/lib/money';
+import { paycheckChangeText } from './decision-format';
 
 /*
  * The 401(k) match calculator's result as label and value rows, shared by
@@ -14,10 +16,23 @@ export interface K401ResultRowsProps {
   result: K401MatchResult;
   /** Who matches: the pay stub's employer name, or "Your employer". */
   employer: string;
+  /**
+   * The pay date of the stub the result compares against (spec 006 rule 8a):
+   * the per-paycheck rows then read against it. Left out (the Why screen's
+   * stored result, a stub with no rate) they read the cost of reaching the
+   * full match from this rate (rule 8).
+   */
+  payStubDate?: string;
 }
 
 /** Rows for a `KVList`. */
-export function K401ResultRows({ result, employer }: K401ResultRowsProps) {
+export function K401ResultRows({ result, employer, payStubDate }: K401ResultRowsProps) {
+  const fromStub = result.per_paycheck_change_from_stub_cents;
+  const fromStubAfterTax = result.per_paycheck_after_tax_change_from_stub_cents;
+  const againstStub =
+    payStubDate !== undefined && fromStub !== null && fromStubAfterTax !== null
+      ? `Each paycheck against your ${formatDate(payStubDate, 'short')} pay stub`
+      : null;
   return (
     <>
       <KV
@@ -47,14 +62,26 @@ export function K401ResultRows({ result, employer }: K401ResultRowsProps) {
         label="Match you miss per year"
         value={<Money cents={result.missed_cents} decimals={0} />}
       />
-      <KV
-        label="Extra per paycheck for the full match, before tax"
-        value={<Money cents={result.per_paycheck_cost_delta_cents} />}
-      />
-      <KV
-        label={`Extra per paycheck, after the ${formatRate(result.marginal_rate_used)} federal tax it saves`}
-        value={<Money cents={result.per_paycheck_after_tax_cost_cents} />}
-      />
+      {againstStub !== null && fromStub !== null && fromStubAfterTax !== null ? (
+        <>
+          <KV label={`${againstStub}, before tax`} value={paycheckChangeText(fromStub)} />
+          <KV
+            label={`${againstStub}, after ${formatRate(result.marginal_rate_used)} federal tax`}
+            value={paycheckChangeText(fromStubAfterTax)}
+          />
+        </>
+      ) : (
+        <>
+          <KV
+            label="Extra per paycheck to reach the full match from this rate, before tax"
+            value={<Money cents={result.per_paycheck_cost_delta_cents} />}
+          />
+          <KV
+            label={`After the ${formatRate(result.marginal_rate_used)} federal tax it saves`}
+            value={<Money cents={result.per_paycheck_after_tax_cost_cents} />}
+          />
+        </>
+      )}
     </>
   );
 }

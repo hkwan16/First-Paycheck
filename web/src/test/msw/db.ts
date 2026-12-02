@@ -20,6 +20,7 @@ import {
   sampleExplanation,
   sampleK401,
   sampleProfile,
+  raisedPayStub,
   sampleSalaryReview,
   stub01Profile,
 } from '../fixtures/decisions';
@@ -159,10 +160,12 @@ export function replacedDecision() {
 
 /**
  * Ready for decisions with the salary question open (spec 005 rule 24c): the
- * profile's $65,000.00 against the sample stub's $64,999.92 a year.
+ * profile's $65,000.00 against the newest stub paid at a raise, $70,000 a
+ * year to the dollar (`raisedPayStub`).
  */
 export function salaryQuestionOpen() {
   decisionsReady();
+  db.payStubs = [raisedPayStub()];
   db.profile.salary_review = sampleSalaryReview();
 }
 
