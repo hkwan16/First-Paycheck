@@ -12,7 +12,16 @@ interface Screen {
   sample?: boolean;
   /** The page's own HTTP status, when it is not 200 (the not-found page's 404). */
   status?: number;
+  /**
+   * What the page reaches after it hydrates, before any check looks at it:
+   * the cold-start notice, which takes SLOW_LOAD_MS to appear; the whole
+   * transactions list, which one click opens.
+   */
+  ready?: (page: Page) => Promise<void>;
 }
+
+/** `SLOW_LOAD_MS` (lib/api/load-status.ts), after which the chrome says the app is waking up. */
+const SLOW_LOAD_MS = 4_000;
 
 const SCREENS: readonly Screen[] = [
   { path: '/sign-in', name: 'sign-in', heading: /Your first month's money decisions/ },
@@ -21,12 +30,28 @@ const SCREENS: readonly Screen[] = [
     name: 'sign-in-deleted',
     heading: /Your first month's money decisions/,
   },
+  { path: '/sign-in?mode=sign-up', name: 'sign-up', heading: /Your first month's money decisions/ },
+  // The email link failed (/auth/callback sends the person back with ?error=link).
+  {
+    path: '/sign-in?error=link',
+    name: 'sign-in-link-error',
+    heading: /Your first month's money decisions/,
+  },
   { path: '/dev/kit', name: 'kit', heading: 'Component kit' },
   // Any address with no page (issue 237); signed out here, so the header has no account.
   { path: '/no-such-page', name: 'not-found', heading: 'Page not found', status: 404 },
+  // The home screen's loading card (issue 313): the header with the account menu and no side nav.
+  { path: '/dev/screens/home', name: 'home', heading: 'Opening First Paycheck', sample: true },
   {
     path: '/dev/screens/link',
     name: 'link',
+    heading: 'Link your accounts and add your documents',
+    sample: true,
+  },
+  // A failed upload with Remove, and two superseded copies folded away (issue 316).
+  {
+    path: '/dev/screens/link/documents',
+    name: 'link-documents',
     heading: 'Link your accounts and add your documents',
     sample: true,
   },
@@ -72,6 +97,19 @@ const SCREENS: readonly Screen[] = [
     heading: 'Your pay stub is confirmed',
     sample: true,
   },
+  // /setup/confirm itself: every document confirmed (issue 263), and before any document.
+  {
+    path: '/dev/screens/confirm-index',
+    name: 'confirm-index',
+    heading: 'Your pay stub is confirmed',
+    sample: true,
+  },
+  {
+    path: '/dev/screens/confirm-index/empty',
+    name: 'confirm-index-empty',
+    heading: 'No pay stub to check yet',
+    sample: true,
+  },
   {
     path: '/dev/screens/account',
     name: 'account',
@@ -84,6 +122,22 @@ const SCREENS: readonly Screen[] = [
     heading: "Where October's money went",
     sample: true,
   },
+  // A Load more that failed (issue 326): the whole list open, the rows kept, the error under them.
+  {
+    path: '/dev/screens/spending/load-more-failed',
+    name: 'spending-load-more-failed',
+    heading: "Where October's money went",
+    sample: true,
+    ready: async (page) => {
+      // By keyboard, so the mouse stays where it is on every screen: a click
+      // would leave it hovering the diagram once the page is scrolled back.
+      await page.getByRole('button', { name: 'Show all transactions' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Load more transactions' })).toBeVisible();
+      // Focusing scrolled to the button; the baseline is the page from its top.
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
   {
     path: '/dev/screens/decisions/emergency-fund',
     name: 'decisions-emergency-fund',
@@ -93,6 +147,13 @@ const SCREENS: readonly Screen[] = [
   {
     path: '/dev/screens/decisions/401k',
     name: 'decisions-401k',
+    heading: 'How much to put in your 401(k)',
+    sample: true,
+  },
+  // The calculator's refusal of a 2027 pay stub, as a sentence (issue 324).
+  {
+    path: '/dev/screens/decisions/401k/refused',
+    name: 'decisions-401k-refused',
     heading: 'How much to put in your 401(k)',
     sample: true,
   },
@@ -144,6 +205,13 @@ const SCREENS: readonly Screen[] = [
     heading: 'Why contribute 4% to your 401(k)',
     sample: true,
   },
+  // The decision could not be read (issue 327).
+  {
+    path: '/dev/screens/why/not-loaded',
+    name: 'why-not-loaded',
+    heading: 'Could not load this decision',
+    sample: true,
+  },
   { path: '/dev/screens/why-index', name: 'why-index', heading: 'Why each decision', sample: true },
   {
     path: '/dev/screens/check-in',
@@ -157,6 +225,13 @@ const SCREENS: readonly Screen[] = [
     heading: 'November check-in',
     sample: true,
   },
+  // An Overdue card apart from Coming up, and a handled date finding (issues 260, 315).
+  {
+    path: '/dev/screens/check-in/overdue',
+    name: 'check-in-overdue',
+    heading: 'November check-in',
+    sample: true,
+  },
   {
     path: '/dev/screens/check-in-index',
     name: 'check-in-index',
@@ -167,6 +242,31 @@ const SCREENS: readonly Screen[] = [
   {
     path: '/dev/screens/plan/empty',
     name: 'plan-empty',
+    heading: 'Your plan, on one page',
+    sample: true,
+  },
+  // The cold start (issue 312): the app is waking up, then a load the API never answered.
+  {
+    path: '/dev/screens/plan/waking',
+    name: 'plan-waking',
+    heading: 'Your plan, on one page',
+    sample: true,
+    ready: async (page) => {
+      await expect(page.getByRole('status', { name: 'The app is waking up.' })).toBeVisible({
+        timeout: SLOW_LOAD_MS + 5_000,
+      });
+    },
+  },
+  {
+    path: '/dev/screens/plan/unanswered',
+    name: 'plan-unanswered',
+    heading: 'Your plan, on one page',
+    sample: true,
+  },
+  // A refresh that failed keeps the page (issue 325).
+  {
+    path: '/dev/screens/plan/refresh-failed',
+    name: 'plan-refresh-failed',
     heading: 'Your plan, on one page',
     sample: true,
   },
@@ -188,7 +288,7 @@ function watchErrors(page: Page, screen?: Screen) {
   return errors;
 }
 
-async function open(page: Page, { path, heading, sample, status = 200 }: Screen) {
+async function open(page: Page, { path, heading, sample, status = 200, ready }: Screen) {
   if (sample) {
     await page.clock.setFixedTime(SAMPLE_NOW);
     // Plaid Link's script loads on mount unless Plaid is already on the page
@@ -206,6 +306,7 @@ async function open(page: Page, { path, heading, sample, status = 200 }: Screen)
   // caret hiding, for one, would cause a hydration mismatch).
   await page.locator('html[data-hydrated="true"]').waitFor();
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  await ready?.(page);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -438,6 +539,18 @@ function tagStops(page: Page) {
  */
 async function tabWalk(page: Page): Promise<TabWalk> {
   const stops = await tagStops(page);
+  // Walk from the top of the page, wherever a screen's `ready` step left the
+  // focus: a click puts Chromium's Tab starting point on what was clicked.
+  // Shift+Tab until focus has left the page backwards clears it, so the first
+  // Tab enters at the first control; a fresh page has nothing focused and
+  // takes no press.
+  const focused = () =>
+    page.evaluate(
+      () => document.activeElement !== null && document.activeElement !== document.body,
+    );
+  for (let press = 0; press < 2 * stops.length + 20 && (await focused()); press += 1) {
+    await page.keyboard.press('Shift+Tab');
+  }
 
   const reached = new Set<number>();
   const unseen = new Set<string>();
