@@ -22,7 +22,7 @@ def stub(
 
 # stub-01: $3,653.85 every two weeks, 9,500,010 a year.
 STUB_01 = stub(PayFrequency.BIWEEKLY, 365_385, dt.date(2026, 4, 10))
-# The Acme stub: $2,708.33 twice a month, 6,499,992 a year.
+# The Acme stub: $2,708.33 twice a month, 6,499,992 a year, $65,000 to the dollar.
 ACME = stub(PayFrequency.SEMIMONTHLY, 270_833, dt.date(2026, 10, 15))
 # Its next paycheck, at the same pay.
 ACME_31 = stub(PayFrequency.SEMIMONTHLY, 270_833, dt.date(2026, 10, 31))
@@ -33,7 +33,7 @@ ISSUE_221 = SalaryReview(
     frequency=PayFrequency.SEMIMONTHLY,
     periods_per_year=24,
     gross_cents=270_833,
-    annual_salary_cents=6_499_992,
+    annual_salary_cents=6_500_000,
     salary_cents=9_500_010,
 )
 
@@ -67,8 +67,25 @@ def test_a_raise_asks_again() -> None:
         frequency=PayFrequency.SEMIMONTHLY,
         periods_per_year=24,
         gross_cents=291_667,
-        annual_salary_cents=7_000_008,
+        annual_salary_cents=7_000_000,
         salary_cents=6_500_000,
+    )
+
+
+def test_a_salary_typed_in_whole_dollars() -> None:
+    """Issue 270: $65,000.00 typed and the Acme stub's $64,999.92 are the same salary."""
+    assert salary_review(6_500_000, ACME, None) is None
+
+
+def test_a_difference_of_a_dollar_asks() -> None:
+    assert salary_review(6_499_900, ACME, None) == SalaryReview(
+        pay_stub_id=ACME.id,
+        pay_stub_date=dt.date(2026, 10, 15),
+        frequency=PayFrequency.SEMIMONTHLY,
+        periods_per_year=24,
+        gross_cents=270_833,
+        annual_salary_cents=6_500_000,
+        salary_cents=6_499_900,
     )
 
 

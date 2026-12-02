@@ -427,6 +427,29 @@ describe('WhyScreen, "Your numbers" (spec 008 rule 19d, issue 243)', () => {
   });
 });
 
+describe("WhyScreen dates a save by the person's day (spec 019 rule 6, issue 328)", () => {
+  // Version 1 saved at 22:30 PDT on October 16 and version 2 fifteen minutes
+  // later, both October 17 in UTC, the browser's zone here.
+  beforeEach(() => {
+    vi.stubEnv('TZ', 'UTC');
+    replacedDecision();
+    db.profile.time_zone = 'America/Los_Angeles';
+    db.decisions[0]!.created_at = '2026-10-17T05:30:00Z';
+    db.decisions[1]!.created_at = '2026-10-17T05:45:00Z';
+  });
+
+  it("shows the profile's day on the chip and in the replaced note", async () => {
+    renderWhy();
+    expect(await screen.findByText('Saved Oct 16, 2026')).toBeInTheDocument();
+    expect(screen.queryByText('Saved Oct 17, 2026')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'About this decision' })).toHaveTextContent(
+        'You saved a newer version of this decision on Oct 16, 2026. This page keeps the one you saved on Oct 16, 2026 as it was.',
+      ),
+    );
+  });
+});
+
 describe('WhyScreen, a replaced decision (spec 008 rule 19c, issue 227)', () => {
   beforeEach(() => replacedDecision());
 

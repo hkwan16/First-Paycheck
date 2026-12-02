@@ -358,7 +358,9 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   user's, `db/pay_stubs.py:find_pay_stub`). `ProfileOut.salary_review`
   (`app/salary_review.py`, computed on read) is set while the newest current
   stub's `annual_salary_cents` differs from `salary_cents` and from that
-  stub's. The API never changes the salary; the web asks which to use.
+  stub's, all three to the nearest dollar (`calc/money.py:whole_dollars_cents`,
+  issue 270), and `SalaryReview.annual_salary_cents` is the whole-dollar figure
+  the person would save. The API never changes the salary; the web asks which to use.
 - **One current stub per paycheck** (spec 005 rules 22a-22e, issue 190, migration
   `0020`). Confirm goes through `db/pay_stubs.py:add_confirmed`, which takes a
   per-user advisory lock and marks as superseded (`superseded_by_id`) the current
@@ -764,7 +766,11 @@ kinds `goal_contribution` and `goal_review`, `profiles.birth_year` and
 
 - **Calculators.** `calc/emergency_fund.py` (`POST /calc/emergency-fund`) and
   `calc/health_plans.py` (`POST /calc/health-plans`), both in
-  `calc/registry.py` as `emergency_fund` and `health_plans`. Essentials come
+  `calc/registry.py` as `emergency_fund` and `health_plans`. The 401(k) takes
+  the stub's rate as `pay_stub_contribution_pct` and answers rule 8a's signed
+  `per_paycheck_change_from_stub_cents` pair (what the chosen rate takes against
+  today's paycheck, `rate_change`; null without a stub rate, and payroll today
+  rather than the decision, like the W-4's stub withholding). Essentials come
   in as an input; `calc/` never reads the database. HSA and HDHP constants
   live in `calc/data/2026.json` (`hsa`, Rev. Proc. 2025-19);
   `calc/brackets.py:marginal_rate` is shared with the 401(k) calculator.
@@ -812,8 +818,11 @@ adds the `calendar_kind` label `w4_submit`; no new table or function.
 
 - **Calculator.** `calc/w4.py` (`POST /calc/w4`, `w4` in `calc/registry.py`):
   Pub 15-T Worksheet 1A per paycheck, the projected tax from
-  `calc/brackets.py:income_tax`, the refund (negative is a balance due) and a
-  whole-dollar Step 4(c) or 4(b) suggestion closest to zero. The 401(k) rate
+  `calc/brackets.py:income_tax`, the refund (negative is a balance due), its
+  standing (rule 10b: `refund`, `due` or `about_even` within 50 cents a paycheck
+  over the year, the rounding Pub 15-T allows payroll; `projected_standing`,
+  `current_standing`, `suggested_standing`, from `standing(refund_cents,
+  periods)`) and a whole-dollar Step 4(c) or 4(b) suggestion closest to zero. The 401(k) rate
   and the health premium per paycheck are inputs the client copies from the
   saved decisions; `calc/` never reads them. `expected_deductions_cents` keeps
   the projection honest when a Step 4(b) entry is only a withholding
