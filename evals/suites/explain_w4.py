@@ -47,6 +47,7 @@ from evals.suites.explain import (
 )
 from evals.suites.live import live_gateway
 from evals.suites.readability import Readability
+from llm.gateway import EXPLAIN_PROMPT, JUDGE_WITHHOLDING_CLAIM_PROMPT
 from llm.schemas import (
     ClaimDraft,
     ExplanationDraft,
@@ -244,4 +245,9 @@ def run(budget: Budget) -> SuiteResult:
     return replace(result, cost_cents=live.spent_cents)
 
 
-SUITE = Suite(name="explain-w4", llm=True, run=run)
+SUITE = Suite(
+    name="explain-w4",
+    llm=True,
+    run=run,
+    prompts=dict([EXPLAIN_PROMPT, JUDGE_WITHHOLDING_CLAIM_PROMPT]),
+)

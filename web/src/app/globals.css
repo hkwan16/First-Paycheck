@@ -258,6 +258,16 @@
     outline-offset: 2px;
   }
 
+  /*
+   * A page's title or main region, focused by script as a step change lands
+   * (lib/land-at-top.ts, issue 329): a place to read from, nothing to operate,
+   * so no ring. Only a script can focus them (tabindex -1), never a Tab.
+   */
+  h1[tabindex='-1']:focus-visible,
+  main[tabindex='-1']:focus-visible {
+    outline: none;
+  }
+
   /* Reduced motion keeps feedback but drops movement: durations go to zero. */
   @media (prefers-reduced-motion: reduce) {
     :root {

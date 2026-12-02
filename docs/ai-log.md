@@ -830,4 +830,910 @@ Every entry has a dated heading and these fields, in this order. A field that do
 
 **Fix:** As above, on `fix/keepalive-cadence`. Whether Render counts the self-request as inbound traffic can only be seen after deploy: a day of `/health` spot checks.
 
+## 2026-11-26: failed and replaced document rows could not be removed, and one employer had two spellings (issue 264)
+
+**Task:** Let a person remove a failed or superseded document's row from the Link list, stop superseded copies from crowding it, and show one employer one way when two confirms of it differ only in case ("Acme Corp" and "ACME CORP").
+
+**Tool:** Claude Code, a Fable 5.1 subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Spec first (spec 005 rules 20a, 22j, 22k), a failing integration test for each part against the local Postgres, the RLS cross-user case, `make types`, then the web with its tests first; `make lint && make test` before the commit.
+
+**What it produced:** `DELETE /docs/{id}` (`remove_document`): a `failed` document's row and blob are deleted; a confirmed copy a newer confirm superseded is retired as a Replace leaves one (`replaced_by_id` set to the superseding stub's document), so it leaves the list and its stub stays. `DocumentOut.can_remove` names the removable rows. Confirm stores an employer name as the person's earliest stub of that `employer_key` spelled it (`db/pay_stubs.py:known_employer_name`). On Link each removable row has Remove, named for its row, with no confirmation; superseded copies fold under "Show 2 earlier copies". Migration `0027_remove_documents`.
+
+**What was wrong:**
+- The brief expected no migration ("only if a column is needed"), but `0003_documents` granted `authenticated` SELECT, INSERT and UPDATE on `documents` and nothing more, so a DELETE under row-level security was impossible without a grant. The migration is one GRANT with a REVOKE downgrade.
+- The brief leaned toward deleting the superseded `pay_stubs` row as a duplicate. Reading spec 005 rule 22b ("nothing is deleted"), the chain of `superseded_by_id` references (an older copy points at it, and the trigger refuses repointing), the profile's `salary_pay_stub_id` and the check-in's `paycheck_id` (the first copy of a paycheck, `db/pay_stubs.py:paycheck_ids`) showed a delete would rename findings and reopen the salary question. The copy's document is retired as replaced instead, which needs no grant on `pay_stubs`.
+- Two integration tests assumed an order for rows made in one test transaction; Postgres stamps them with the same `now()`, so the order fell to random ids and one test failed only in the full run. A set comparison fixed it. A `manual_entry_required` fixture also needed a `status_reason` (the `ck_documents_status_reason_when_stuck` check).
+- `confirm.spec.ts` read the replaced copy's badge straight from the list; with the copies folded it now opens "Show 1 earlier copy" first. That Playwright project needs the local API stack and was not run here.
+
+**How it was caught:** The failing tests first (405 from the missing route; "ACME CORP" stored), then `make lint` (one mypy error in a test's kwargs type) and `make test`.
+
+**Fix:** As above, on `fix/remove-document-rows`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the November hardening run: one subagent per issue, plan files before code, a review before each PR
+
+**Task:** Take the open bug list from the November production passes (issues 225, 242, 257 to 272) plus the quality page, the report draft and the demo script to green pull requests in four days, as the second contributor, without pushing anything that had not been reviewed.
+
+**Tool:** Claude Code (Fable 5.1), the coordinating session, with one subagent per issue.
+
+**Prompt or skill:** For each issue: a plan file first (root cause, change, tests, verification, Playwright impact, PR title and body), kept outside the repository in `Issue-Plans/`; then the implementing subagent in its own git worktree off `main` at `a3946d5`, with its own Postgres database (`first_paycheck_test_<issue>`) so the API suites could run side by side; failing tests first in every code change; the gate (`make lint`, `make test` or the web gate) re-run by the coordinating session; each diff read against the plan file before anything was pushed.
+
+**What it produced:** Twenty-seven plan files, twenty-one branches with one commit each (two or three where a Linux baseline or a CI fix followed), twenty PRs opened November 26 and 27 and seven more on November 29. `git merge-tree` over every pair of branches gave the conflict map and the merge order in `Issue-Plans/README.md`: six branches conflicted with nothing, five were the first of a conflicting pair, seven needed a rebase. Linux screenshot baselines were taken from CI's own artifacts, never from a Mac.
+
+**What was wrong:**
+- The first `make test` runs on every branch failed on one test, `test_free_suites_pass_against_the_committed_baseline`, which OCRs the pay stubs: the laptop has no tesseract. Filed as issue 272 and fixed by the eval-skip branch; until it merged every API branch's gate had to be read around that one failure.
+- The `make test` gate stops at the first Python failure, so the web unit tests had to be run on their own in each worktree until #273 merged.
+- Every local Playwright screenshot differed by exactly 3,505 pixels: Next 16.4.2's dev-tools badge, drawn because the pinned version sat in a security advisory. The subagents reported it, did not regenerate any darwin baseline, and the cause became issue 279.
+- The subagents' plan files named branch commit hashes that stopped being true after the November 29 rebases; the status lines were updated, the hashes in the body were not.
+
+**How it was caught:** The gate in each worktree, the pixel counts in the Playwright logs, and reading the plan files against `git log` four days later.
+
+**Fix:** Issues 272 and 279, each with its own branch; the rest is process, recorded here.
+
+**Time saved or lost:** Not measured. Twenty-one branches with their tests in four days by one person would not have happened by hand.
+
+## 2026-11-26: the create-account page's tab said "Sign in" (issue 271)
+
+**Task:** `/sign-in?mode=sign-up` shows the "Create an account" form while the browser tab reads "Sign in | First Paycheck".
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The plan file: failing test first, the title and the form heading from one string so they cannot drift again.
+
+**What it produced:** `generateMetadata({ searchParams })` on the sign-in page, reading the mode through the form's own `parseSignInParams`; `SIGN_IN_TITLE` in a plain module (no `'use client'`) that both the server page and the client form import; `page.test.tsx` asserting the metadata title equals the rendered form's accessible name for both modes. PR #274, CI green on the first run, merged November 28.
+
+**What was wrong:**
+- The first attempt tried to export the titles from `AuthForm.tsx`; a server page importing a value from a client module gets a client reference, not the string, so the record moved to its own module.
+- No e2e spec asserts the sign-up tab title, so the real browser's `<title>` is still covered by the unit test alone.
+
+**How it was caught:** The test failed first with `generateMetadata is not a function`; the import problem showed in `tsc`.
+
+**Fix:** As above, on `fix/sign-up-tab-title` (`04958c9`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the side navigation scrolled out of view on long pages (issue 262)
+
+**Task:** On Spending, Plan and the check-in the side nav scrolled away with the page, so moving on meant scrolling back to the top.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The plan file: the smallest change that keeps the document flow, no JavaScript, tokens for the header height so Header and Shell cannot disagree.
+
+**What it produced:** Two theme tokens (`--spacing-header: 51px`, `--spacing-nav-top`), `min-h-header` on the header, and a sticky box around the nav from the 780px breakpoint up, capped at the window's height and scrolling on its own in a short window, with 4px of room so the focus ring is not clipped by the overflow box. Tests on the classes and on the absence of any `overflow-` ancestor (jsdom has no layout); a Playwright Chromium script checked the sticky position at 1280x820, 1280x560 and 700x820. PR #275, CI green on the first run, merged November 28.
+
+**What was wrong:**
+- jsdom cannot see sticky positioning, so the unit tests assert class names; the behaviour itself was checked in a real browser and is not pinned by CI.
+- The header's height is a minimum: if its chip row ever wraps, the nav will jump when it sticks. Recorded as a follow-up, not fixed.
+- The local smoke run failed all 30 full-page baselines by 3,505 pixels, on pages with no side nav too: the Next dev-tools badge (issue 279), not the change.
+
+**How it was caught:** Four tests red before the change; the Chromium script; the identical pixel count on every screen.
+
+**Fix:** As above, on `fix/sticky-side-nav` (`ed383b8`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the Link screen's skeletons when the session read never answers, and the auth-lock guess ruled out (issue 225)
+
+**Task:** Issue 225 was still open after PR 249 bounded every browser session read at 10 seconds: the production cause was never confirmed, and the e2e test covered `/plan` but not `/setup/link`, whose two skeletons the issue quotes.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Check the four candidates in the brief (timeout coverage, skeletons giving way, an actionable way out, the Supabase auth lock) against the code and a reproduction before changing anything.
+
+**What it produced:** No source change. `session-read.test.tsx` renders the Link screen with the app's own `QueryClient` and a `getSession()` that never settles: both skeletons still there at 9,999 ms, gone at 10,000 ms with the card alerts, the notice and zero requests to `/accounts` or `/docs`. The auth lock is ruled out in writing: `@supabase/auth-js` 2.118.0 is lockless by default since 2.107.0 and the client passes no `lock` option. PR #276, CI green on the first run, merged November 28.
+
+**What was wrong:**
+- The brief's first instinct was a fix; reading `GoTrueClient.js` showed the behaviour the definition of done asks for was already on `main`, so the right change was a test and a closed question.
+- The test could not live in the folder's `<Component>.test.tsx` files: `vi.mock` of the Supabase client is file-wide and would have changed every other Link test.
+- Server-side `getUser()` and the sign-in requests had no timeout of their own; out of scope here, filed as issue 288.
+
+**How it was caught:** The regression proof: with the `withTimeout` call in `auth-middleware.ts` removed the test fails in 90 ms on the skeleton still being on screen; restored, it passes.
+
+**Fix:** The test only, on `fix/session-read-timeout` (`23509f6`); the PR body says what stays unconfirmed and closes the issue.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: "No role" and "Not used" read the same, and a loan got an empty picker (issues 242, 265)
+
+**Task:** Each account's role select offered "No role" and "Not used" with nothing to tell them apart, and a loan got a select with only those two. The rest of issue 242 (per-charge button names, menu and dialog roles, per-account select names) was already on `main` from PRs 247 and 249.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Words from the specs, not invented; the client follows the API's `allowed_roles` table; failing tests first.
+
+**What it produced:** `roleOptions` words the two "none" choices by what the kind feeds ("No role (counted in spending and net worth)", "Not used (left out of net worth)" for investment and retirement); a kind with no roles renders one checkbox named "Count Plaid Mortgage in net worth" with "Money owed, counted against net worth" beside it, sending exactly what the old picker sent. Spec 002 rules 31b and 31d. PR #277, merged by hkwan16 on November 28; closes both issues.
+
+**What was wrong:**
+- The first version replaced the loan's picker with plain text, which took away a real choice (leave the loan out of net worth) with no way back for a loan already marked not used. The checkbox version came after the test for the inactive words failed.
+- With a space inside the visually hidden span the computed name was "Count Plaid Mortgagein net worth"; the spaces moved to the surrounding text.
+- CI's first run failed `link-desktop-linux.png` and `account-desktop-linux.png` by 858 pixels each: the selects are wider for the longer option. Expected, and the only pixels that differed.
+
+**How it was caught:** Six tests red before the change; the Testing Library name query; the CI diff images.
+
+**Fix:** As above (`4f1af97`), then CI's own screenshots committed as the two Linux baselines in their own commit (`de5f5cd`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: Spending tiles did not add up to "Left over", and the diagram's details disagreed with the table (issue 268)
+
+**Task:** The four summary tiles stopped at savings while "Left over" also subtracted the Other bucket; the popover let the amounts behind it show through; "Scale: 1 px is about $17" was jargon; the popover's source words looked different from the table's.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** No client arithmetic (the API already sends `other_cents`); one set of words for the source badges; baselines only in their own commit after looking at the diff.
+
+**What it produced:** A fifth "Other" tile over `summary.other_cents`; `SOURCE_TEXT` and `OTHER_BUCKET_TEXT` as the one set of words; an opaque popover (`bg-surface`, `shadow-pop`, no backdrop blur); the scale badge gone and `FlowScale` reduced to `pxPerCent`; spec 010 rule 5c. The "disagreement" the issue saw was two different transactions on either side of the 70% confidence rule, not two vocabularies. PR #278, merged November 28.
+
+**What was wrong:**
+- `spending.spec.ts` located the Other bucket with `getByRole('button', { name: /^Other \$/ })` inside the diagram's region, and on the sandbox month that matched two nodes: the Other bucket and the `other` category drawn under it, whose label is also "Other". The sample data has no other-category rows, so neither the smoke job nor the local run hit it; only "playwright against the API" did.
+- The two Linux spending baselines changed as predicted (2475 to 2441 px tall; the popover 686 to 652 px).
+- The darwin full-page baseline was left stale: regenerating it here would have baked in the Next dev-tools badge.
+
+**How it was caught:** Seven unit tests red first; CI's strict-mode violation on the first run; the CI diff images.
+
+**Fix:** Every node button carries `data-flow-node` with the API's node id and the spec finds each bucket by that id, then checks its name (`0b12f05`); CI's screenshots committed as the Linux baselines (`5f74ece`). Twelve of twelve checks on the re-run.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the eval baseline test errored instead of skipping without tesseract (issue 272)
+
+**Task:** `test_free_suites_pass_against_the_committed_baseline` runs the `free` alias, which since the extraction-smoke suite joined it OCRs 34 pay stubs; on a laptop without the `tesseract` binary it raised `TesseractNotFoundError` instead of skipping like every other OCR test, so `make test` was red on an otherwise set-up machine. Filed the same day as issue 272.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Two options in the brief: a shared pytest fixture, or the suite raising `SuiteUnavailable`. Pick one and say why.
+
+**What it produced:** The `tesseract` fixture moved from `test_extraction_suites.py` into `evals/tests/conftest.py`, built on `tesseract_available` like the API's; the baseline test takes it. Skip locally with a reason, `pytest.fail("tesseract must be installed in CI")` under `CI`. 20 insertions, 12 deletions, three test files. PR #273, merged by hkwan16 on November 28.
+
+**What was wrong:**
+- Option two was rejected because `run.py` exits 2 on an unavailable suite and stops the run, which would have made `make eval` fail on the same laptop; that half of the problem became issue 280.
+- The tesseract-present path of the fixture could not be run on this machine; it is the same `return` the removed fixture had, and CI installs the binary.
+- The PR body was written with `Fixes #<n>` before the issue existed.
+
+**How it was caught:** The same command before and after: `1 failed, 24 passed` became `24 passed, 1 skipped`; with `CI=1` the test errors with the fixture's message instead of skipping.
+
+**Fix:** As above, on `fix/eval-skip-without-tesseract` (`fb18a4c`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: Delete account sat one stray click from Sign out (issue 267)
+
+**Task:** The account menu held Sign out and Delete account as two full-size buttons one above the other, so a pointer that slipped started a deletion.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Apart, and not one click away; keep every role right and the keyboard path as short as the mouse path; the dialog that asks to type `delete` stays the last gate.
+
+**What it produced:** An "Account" `menuitem` with `aria-haspopup`, `aria-expanded` and `aria-controls` that unfolds a nested `role="menu"` holding Delete account as a small destructive button; click, Enter or ArrowRight unfolds it, ArrowLeft folds it, and it is folded again whenever the menu reopens. Three smoke tests rewritten; axe passes on the unfolded menu. PR #291, CI green on the first run, merged November 28.
+
+**What was wrong:**
+- Playwright's `name` is a substring match, so "Delete account" also matched "Account"; the Account locators needed `exact: true`.
+- The arrow keys walk a flattened list (Sign out, Account, Delete account) rather than scoping Up and Down to the submenu as the APG menubar does; fine for a one-item section, recorded as a follow-up.
+- The cached Playwright Chromium was build 1243 and Playwright 1.64.1 wanted 1248, so the smoke run needed `playwright install chromium` first; `next dev` also stopped once on the Next advisory.
+
+**How it was caught:** 14 of 20 `UserMenu` tests red before the change; the Playwright strict-mode error on the first smoke run.
+
+**Fix:** As above, on `fix/delete-account-apart` (`bc57ef2`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: decision pages said "4 of 4 saved" while decisions needed review (issue 257)
+
+**Task:** The chip beside "Decision 2 of 4" counted every item of `GET /decisions`, so a step read "4 of 4 saved" while its card said "Needs review" and the side nav ticked one of four. The Plan page already worded it right.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** One derivation that the chip, the card, the nav and the Plan badge all read, rather than a fourth copy of the review check; words, not pixels.
+
+**What it produced:** `decisionProgress`, `needsReview`, `savedCountText` and `savedCountTone` in `lib/decisions.ts`; the chip reads "4 of 4 saved, 2 need review" (or "1 needs review"); `useSetupFacts` and `plan-format.ts` delegate to the same helpers. Spec 018 rule 5. PR #292, merged November 28.
+
+**What was wrong:**
+- The first commit rendered the chip as a plain string and lost the `tabular-nums` span the old chip's `Num` put around the saved count. CI's smoke job failed all five decisions baselines by exactly 136 pixels each. Locally the five darwin baselines were off by 3,678 to 3,703 pixels, the 3,505-pixel badge plus 173 to 198 pixels inside the chip's box.
+- Nothing in the unit tests looked at how the chip rendered, only at what it said.
+
+**How it was caught:** Seven tests red before the change; CI's 136 pixels; a raw crop of the chip's region (x 358 to 443, y 75 to 97) showing 505 to 625 differing pixels before the second commit and 0 after.
+
+**Fix:** `SavedCountBadge` draws each count through `Num` again, the total as plain text as before, and its test asserts both the words and the one `.tabular-nums` span (`e1ef92a`). No baseline change; twelve of twelve checks on the re-run.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the confirmed pay stub step was a dead end, and an old stub claimed the plan used it (issue 263)
+
+**Task:** Once a stub was confirmed, `/setup/confirm` showed only a banner with no stub, no amounts and no link; every confirmed stub's page said "Your plan now uses the amounts you checked", the April one too, while the plan used the Oct 15 stub.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The client orders nothing and compares no dates: the plan's stub is whatever the API lists first (spec 016 rule 7 and spec 005 rule 24 give the same order).
+
+**What it produced:** `planPayStub(stubs)` (the first of `GET /pay-stubs`), `payStubSubject` shared with the Link rows, the step showing "Your plan uses this pay stub: Acme Corp, paid Oct 15, 2026." with its values in the existing read-only card and a link to Link; an older paycheck's page says "Your plan uses a newer pay stub:" with a link to it. Spec 005 rule 22i. PR #294, CI green on the first run, merged November 28.
+
+**What was wrong:**
+- Two guards had to be added to keep the words honest while the list is pending or does not yet contain the page's stub (right after a confirm); without them the page would have named a stale "newer" stub for a moment.
+- The sample client seeds `GET /pay-stubs` empty, so no smoke baseline covers the new card; the step itself has no sample screen.
+- The spec file was not Prettier-formatted at HEAD and the web check covers only `web/`, so it was edited in place.
+
+**How it was caught:** Six tests red first (two "is not a function", four missing texts); reading the MSW fixture.
+
+**Fix:** As above, on `fix/confirmed-stub-step` (`0fce9b5`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: check-in cash flow called extra saving "Over plan" and measured essentials against the emergency fund input (issue 269)
+
+**Task:** Savings of $139.83 against a $100.00 plan read "Over plan", the same words as overspending, and Essentials was judged against `monthly_essentials_cents`, a figure the person entered to size a fund, not a spending target.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Spec 015 first; the API says what each side of the plan means, the client only words it; failing calc, route and Vitest tests.
+
+**What it produced:** `plan_status` returns a directed status (`ahead` or `behind` on savings and the 401(k), `over` or `under` on the health premium, `on_plan` within the tolerance) from `PLAN_DIRECTIONS` in `calc/cashflow.py`; the essentials line has no plan; the web's per-line side table is gone. `make types` adds the two enum values. PR #295, merged November 28.
+
+**What was wrong:**
+- The tone was already right on the web (`NEEDS_A_LOOK` knew saving more was good); only the word was wrong, which is why a client-side table had hidden the API's missing distinction.
+- The target was dropped, not kept with a caption: a caption would still have drawn a bar and a signed difference against a number the person never chose.
+- CI's first run failed the two check-in Linux baselines by about 12,500 pixels each: the Essentials row lost its bar, badge and difference, and the 401(k) badge reads "Behind plan". The diff images showed only the cash flow card.
+
+**How it was caught:** One collection error and two failures in the API tests, five Vitest failures, all before the change; the Hypothesis symmetry test over both directions; the CI diff images.
+
+**Fix:** As above (`0c55fe8`), then CI's screenshots as the Linux baselines (`8e3c1d2`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: test counts, coverage and the eval scorecard on one page
+
+**Task:** The rubric asks the project to document coverage and evaluate against the success metrics. Nothing in the repo stated a coverage number, and nothing compared `evals/baseline.json` with the nine targets in the technical spec's section 5; the web app had no coverage provider at all.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Measure, do not estimate: every number with the command that produced it and the commit it was taken at.
+
+**What it produced:** `docs/quality.md` (test layers with counts, API 98% and web 97.57% statement coverage with the uncovered modules named, a nine-row scorecard with seven targets met and two not measured, how to reproduce); `@vitest/coverage-v8` and a `test:coverage` script; `make coverage`; one line in the root `CLAUDE.md`. PR #296, merged November 28.
+
+**What was wrong:**
+- CI's `api-test` job failed on `test_cursor_rule_body_is_the_root_claude_md`: the root `CLAUDE.md` gained the `make coverage` line and `.cursor/rules/first-paycheck.mdc` must carry the same text after its front matter. The subagent did not know the mirror existed.
+- The Playwright counts (19 spec files, 133 test blocks, 68 screenshots) are static counts; the e2e projects were not run.
+- The recurring target is met on two cases (recall 21 of 22), which is thin, and two LLM baselines are stale against `categorize/v4` and the current explain fixtures; the page says so.
+
+**How it was caught:** The mirror test in CI on the first run; the rest by reading the numbers against `evals/CLAUDE.md`.
+
+**Fix:** The same line in the cursor rule (`b45dc3a`); twelve of twelve checks on the re-run.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: Mockup B's Spending page kept four tiles and the scale badge (issue 287)
+
+**Task:** After issue 268 the product shows five tiles and no scale badge; `docs/mockup/Spending.dc.html` still drew four and the badge. The issue allowed either editing the mockup or recording in the README that the product is the reference for this card.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Decide which outcome and say why before touching a file.
+
+**What it produced:** A "Divergences from the product" section in `docs/mockup/README.md` with a two-row table (the tiles, the cash-flow card), and a pointer in the intro. The artboards are untouched: the README says they are verbatim copies of a live Design artifact, and `Spending.dc.html` is a `{{...}}` template whose tile values are computed by a script that is not in the folder, so a fifth tile would have been a dead literal beside four live bindings. PR #297, merged November 28.
+
+**What was wrong:**
+- The pre-commit hooks were not installed in that worktree, so the commit ran none; the em-dash script and a grep were run by hand instead.
+- A reader clicking through the live artifact still sees four tiles; the README is the only thing that says the product is the reference.
+
+**How it was caught:** Reading the diff line by line (10 insertions, 1 changed line) and the HTML's bindings.
+
+**Fix:** As above, on `docs/mockup-spending-tiles` (`941dc2c`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: `make eval` without tesseract died with a traceback (issue 280)
+
+**Task:** The runner side of the tesseract problem: `make eval` ran four suites, then `extraction-smoke` raised `TesseractNotFoundError` from inside pytesseract, and `recurring`, which comes after it, never ran. The issue also asked for a decision on whether a free suite that cannot run exits 2, like an LLM suite without a key, or is reported and skipped.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** One rule for every suite that cannot run here, free or LLM, recorded in `evals/CLAUDE.md`; failing tests first.
+
+**What it produced:** `Suite.missing_requirement`, a hook returning one plain sentence; `extraction-smoke` returns "tesseract is not installed; extraction-smoke needs it (brew install tesseract on macOS, apt-get install tesseract-ocr on Debian)". An unavailable suite is one line, the run goes on, the report lists it under `unavailable`; exit 2 when it was asked for by name or `CI` is set, else the exit code of the suites that ran. Six new tests. PR #298, merged November 28.
+
+**What was wrong:**
+- The old rule stopped the whole run at the first unavailable suite, so `--suite all` without a key ran nothing, since `benefits-extraction` is first in the registry; the new rule changed LLM suites' behaviour too, on purpose.
+- `evals/nightly.py` renders `stopped` but not `unavailable`, so a suite that could not run is absent from the nightly table; recorded, not fixed.
+- The tesseract-present path could not be run on this machine.
+
+**How it was caught:** All six tests failed first with `'Suite' object has no attribute 'missing_requirement'`; `git merge-tree` against the eval-skip branch exits 0, so the two did not collide.
+
+**Fix:** As above, on `fix/eval-missing-tesseract-message` (`bcb758a`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: a goal funded 99.6% would read "100% of the target" (issue 285)
+
+**Task:** Once the funded share is shown as a whole percent (issue 270), half-up rounding turns `"99.60"` into "100% of the target" on a card whose "Still to save" row is $21.88.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A formatting choice for this one figure, nothing in the client decides by it; tests at 99.4%, 99.6% and 100% from results the API's own calculator produced.
+
+**What it produced:** `formatFundedShare` in `lib/money.ts`: a whole percent that rounds down, "100%" only at the API's own `"100.00"`; used by `FundResultRows`, the card's bar, `EmergencyGoal` and the plan's `GoalsCard`. Two new fixture cases (balances of 543,693 and 544,787 cents against the 546,975-cent target) regenerated with the API's calculator. PR #299, merged November 28.
+
+**What was wrong:**
+- An API edge the fix cannot close: a balance one cent short rounds half up to `funded_pct` `"100.00"` with `shortfall_cents` 1 and `funded` false, so no client rounding can tell it from reached. Recorded as a follow-up for the API.
+- CI's first run failed the three predicted smoke baselines: `decisions-emergency-fund` by 242 pixels, `plan` by 340, `why-emergency-fund` by 66 ("39.12%" is now "39%").
+- Issue 270's branch moves the same figure with `formatPct`; the plan file carries the merge instruction for whichever lands second.
+
+**How it was caught:** Fourteen assertions red before the helper existed; the CI diffs.
+
+**Fix:** As above (`5140773`), then CI's screenshots as the Linux baselines (`0625169`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: a non-2xx answer with no body read as success (issue 289)
+
+**Task:** `openapi-react-query`'s `queryFn` throws only when the parsed `error` is truthy; `openapi-fetch` gives `undefined` for a non-ok response with `Content-Length: 0` and `''` for one with no length header, both falsy, so a proxy's bare 502 resolved as success with `undefined` data and a screen rendered an empty state. Never seen in production (Render's 502 pages have bodies), but nothing guarded it.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Throw for any `!response.ok` whose body is not the API's `{ error: { code, message } }` shape, and for nothing else; a unit test for an empty-body 502.
+
+**What it produced:** `answer-middleware.ts`: `NoApiAnswer` (an `ApiError` with the status and no code) and an `onResponse` middleware registered before the auth middleware, because `openapi-fetch` runs `onResponse` in reverse order of `use()`, so a bodiless 401 is still refreshed and retried before the guard judges the answer. `download.ts` keeps the status instead of reporting 0. PR #300, merged November 28.
+
+**What was wrong:**
+- The registration order is load-bearing and nothing but a comment and a test (`access-1` then `access-2` on a bodiless 401) holds it.
+- `tokens.test.ts` reads `#258` in a comment as a hex color, so the comment had to say "issue 258".
+- `apiErrorMessage` still reads FastAPI's bare `{ detail: [...] }` shape, which this guard now turns into `NoApiAnswer` first; dead code, left for a follow-up.
+
+**How it was caught:** Two test files failed to resolve the module before it existed; the tokens test failed once on the comment.
+
+**Fix:** As above, on `fix/api-client-non-2xx` (`f543b9b`). It composes with issue 258's `isUnanswered` without a shared line.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-26: the final report draft
+
+**Task:** The December 10 deliverable is a 4+ page technical and business report with a Business Context and Requirements Brief and lessons learned. Put the Markdown source in the repo so the submitted PDF and the repository match.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Every number from a file in the repo or a GitHub query run that day; five "Prompt or skill" lines quoted verbatim from this log with what changed; HTML comments where a fact must be confirmed by a person.
+
+**What it produced:** `docs/final/report.md` (5,644 words, 4,260 of prose, eight sections in the course outline's order), `docs/final/README.md`, a README docs-table row. GitHub read-only on November 26: 63 PRs (50 merged, 0 reviews on the merged ones), 233 issues, no branch protection. PR #301, merged November 29.
+
+**What was wrong:**
+- The brief said 38 log entries and about 1,965 web tests; `grep -c "^## 2026" docs/ai-log.md` gave 36 and `docs/quality.md` measured 1,963, and the draft uses the measured figures.
+- The brief named three production passes; the issue creation dates show four (the November 1 usability pass, 16 issues), so the draft says four and 79 issues.
+- The brief attributed a "tone change" catch on the issue 257 chip to the coordinating review; the plan file records a 136-pixel CI catch from a lost `tabular-nums` span and says nothing about a tone. The draft kept the brief's wording with a note to confirm it.
+- The prose is above the 2,500 to 3,500 word aim, in the section with the five prompts.
+- Once merged on November 29 the report still described every PR as open; its process section and PR table need a follow-up commit.
+
+**How it was caught:** Counting against the files named; `git log`; reading the report on `main` after the merges.
+
+**Fix:** The draft on `docs/final-report` (`f244e5b`); `main` merged into it twice (`a8d7b59`, `2e6d8c8`) to keep the README docs rows beside #296's and #302's.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-27: the demo day script and slide outline
+
+**Task:** A 5 to 8 minute presentation in the handout's four parts, graded by the teaching team as they circulate. The deck and the words should come from the repository and match the final report.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The talk track with a 7-minute budget and a 5-minute cut per part, the click path on production with what to notice at each step, an "if something breaks" table, eight slides with speaker notes; every number from the report draft.
+
+**What it produced:** `docs/demo/script.md` (2,963 words) and `docs/demo/slides.md` (1,365 words), a three-line README and a README docs-table row. A table of the four click-path steps that depended on then-open PRs (#278, #292, #295, #291) with live and fallback wording. PR #302, merged November 28.
+
+**What was wrong:**
+- The script quotes "25 of 25 numbers and 3 of 3 citations" from the alpha's `09-why-verified.jpg`; the Why page on `main` shows a sentence, not a count, so it must be said as a fact about the alpha or dropped.
+- The script does not know the room, the table layout or whether a screen is available; the 125% zoom assumes our own laptop.
+- The README row landed at the same place as #296's and #301's rows, so the PR turned CONFLICTING once #296 merged and `main` had to be merged into the branch (`da6f6d9`), keeping every row.
+
+**How it was caught:** Reading the current Why screen's wording; GitHub's mergeability check after #296 landed.
+
+**Fix:** As above, on `docs/demo-script` (`70494ed`); the fallback column comes out of the table for each PR that merged.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-27: server-side session reads and sign-in requests had no timeout (issue 288)
+
+**Task:** Issue 225 bounded the browser's session reads. The server-side `getUser()` (the `(app)` guard, `HeaderAccount`, `/`), `exchangeCodeForSession` in the callback and the form's three Auth calls had none, so an Auth that never answered left a blank main column or a button busy forever. Never observed in production.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Decide first what a timed-out `getUser()` should do; the proxy has already verified the JWT, so rendering is defensible and redirecting to sign-in is not.
+
+**What it produced:** `AUTH_TIMEOUT_MS` (10 s) around every Auth call; the proxy sets `x-first-paycheck-user` from the claims it verified (ASCII JSON) or deletes whatever the browser sent, and `getCurrentUser()` reads it only in the catch path after a timeout, with one warning; a hung exchange redirects to `/sign-in?error=link`; a hung sign-in ends in the form's network sentence with the buttons free. Tests with fake timers at 9,999 and 10,000 ms. PR #303, merged November 29.
+
+**What was wrong:**
+- A local `getClaims()` re-verification looked like a safer fallback but is not: auth-js caches the JWKS per runtime for 10 minutes, the proxy and the Server Components are separate instances, so a cold cache means another wait on the same unresponsive Auth.
+- A header value cannot carry characters above U+00FF, so the encoder escapes every non-ASCII character; the first test with an emoji in the name showed it.
+- The e2e Auth stand-in has no `getUser` or exchange fault, so a live Auth that hangs was not run.
+
+**How it was caught:** Tests red first (two modules missing, `authErrorMessage` returning the generic sentence); reading auth-js.
+
+**Fix:** As above, on `fix/server-side-session-timeouts` (`b65a9e6`), with the design point left for hkwan16 to confirm on review.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-27: Next 16.4.2's advisory stopped `next dev` and drew a badge into every screenshot (issue 279)
+
+**Task:** Every subagent on November 26 reported the same two things: `next dev` exited on its first start with an upgrade reminder (killing Playwright's web server once per run), and every local full-page baseline differed by exactly 3,505 pixels.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Find the mechanism in Next's own code before changing a dependency; no baseline regenerated.
+
+**What it produced:** The mechanism, read from `server/lib/router-server.js`: on every dev start Next queries npm's advisory endpoint when `experimental.agentUpgrade` is its default; under a coding agent (`CLAUDECODE` in the environment, inherited by Playwright's web server) it prints the reminder and exits 1 with a five-minute retry receipt, and it sends `hasVulnerabilityInsight: true` over the HMR socket, which draws the "1 Insight" badge that `devIndicators: false` does not hide. Seven moderate advisories cover `>=16.0.0 <=16.4.4`. Next and `eslint-config-next` pinned to 16.4.6; `agentUpgrade: false` under the `e2e` feature flag only, so `pnpm dev` keeps the check. PR #304, merged by hkwan16 on November 28.
+
+**What was wrong:**
+- Masking the corner in the smoke spec was rejected: `mask` paints a box into the screenshot, which would have meant regenerating every baseline.
+- The gate was checked on the still-vulnerable 16.4.2 as well: with the new config and the agent environment present, Playwright's first `next dev` start survived and the sign-in baseline passed.
+- The real-API projects were not run; nothing in the change touches them.
+
+**How it was caught:** `pnpm e2e --project desktop` before (30 failed, every one by 3,505 pixels) and after (143 passed, 0 failed); a fresh `next dev` under the agent environment with the retry cache removed.
+
+**Fix:** Two commits on `fix/next-advisory-dev-indicator` (`4cea854`, `a1faa2e`). #296, the one open PR touching `package.json`, was merged on top locally and `pnpm install --frozen-lockfile` stayed clean.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-28: the local stack on every PR, and twenty merges in batches
+
+**Task:** hkwan16 merged #304, #273 and #277 on November 28 and said the rest could go in. The other seventeen were the user's to merge, in the order the rebase map gives, with a way to see each change working before pressing the button.
+
+**Tool:** Claude Code (Fable 5.1), the coordinating session.
+
+**Prompt or skill:** Write down how to run any branch with no secrets (`scripts.e2e_stack up`: a fresh migrated Postgres, the Auth stand-in with synthetic users, the real API and worker with `LLM_FAKE=true`), and add a "Verify by eye" block to every plan file: where to look, what you should see, the command that proves it, then the merge command.
+
+**What it produced:** `Plan.md` section 4b (the stack, tested that day, with the CSV, pay stub and decision steps that build a person's data from the repo's synthetic fixtures) and section 11a (the per-PR procedure); the blocks in all twenty-seven plan files. The merges, run by the coordinating session with `gh pr merge --merge` on the user's instruction ("merge the ones you know will not cause problems first", then "Hayden said we can merge all of them"), in batches with `main`'s CI, web and e2e checked green between them: #274, #275, #276, #278; #291 to #295; #296 to #300; #302. `main` stayed green after every batch.
+
+**What was wrong:**
+- #302 and #301 each add a README docs-table row at the same place as #296, so GitHub reported both CONFLICTING once #296 landed. `main` was merged into each branch keeping every row (`da6f6d9`, `a8d7b59`, `2e6d8c8`), no force push, and #302 merged after its checks passed again; #303 and #301 followed on the morning of November 29.
+- The plan PDF needs pango, which the laptop lacks, so on the stack the export job fails and the page says so; harmless for review but not a full check of the Plan page.
+- Twenty PRs merged with zero formal reviews; the report's process section had said cross-review would start on November 26.
+
+**How it was caught:** GitHub's mergeability check after each batch; the stack's own log.
+
+**Fix:** The merge commits above; the report's follow-up is still owed.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: seven branches rebased on `main` and opened as PRs 312 to 318 (issues 258, 261, 259, 260, 264, 266, 270)
+
+**Task:** The seven branches that conflicted with a merged partner (`web/CLAUDE.md`, `hooks/setup.ts`, `DecisionStepScreen.test.tsx`, spec 015, spec 005, `lib/documents.test.ts`, `DecisionStepScreen.tsx`) had waited since November 26. With every partner on `main` at `5bb8c9a`, rebase each, re-run the gate, push and open the PR, in the order #258, #261, #259, #260, #264, #266, #270.
+
+**Tool:** Claude Code (Fable 5.1), the coordinating session.
+
+**Prompt or skill:** Resolve each conflict by keeping both sides where both are true; where `main` has a helper the branch reimplemented, use `main`'s; renumbered spec rules follow the merged branch's numbering.
+
+**What it produced:** Seven PRs, gates green, reviewer hkwan16. #312 (#258): one conflict, the `UserMenu` paragraph of `web/CLAUDE.md`, now holding both the Account submenu and the two notices. #313 (#261): `useSetupReads` takes its settled calculators from #257's `decisionProgress(...).settled`. #314 (#259): the import block of the step test. #315 (#260): spec 015's status line. #316 (#264): spec 005 rule 22i is #263's on `main`, so this branch's rules became 22j and 22k, renumbered in 29 lines across 18 files including the migration docstring, `openapi.json` and `schema.d.ts`; `make types` shows no drift. #317 (#266): clean rebase, still `0027_explain_write_job`; it is renumbered to 0028 after #316 merges. #318 (#270): spec 005 and 018, `DecisionStepScreen.tsx` on `decisionProgress`, and four files where `main`'s `formatFundedShare` (#285) replaces the branch's `formatPct` for "of the target".
+
+**What was wrong:**
+- Running the seven suites at once gave three load-flakes that passed alone: `CheckInScreen.test.tsx` on #312, `session-read.test.tsx` on #314, and a Hypothesis health-check in `test_k401_properties.py` on #315, which passes three times alone and twice on `main`.
+- #318's rebase left one unused import, found by `make lint` and removed before the push.
+- #313's first CI run failed `auth.spec.ts` with a strict-mode violation: `getByText('Sample data')` resolved two chips, because `/` now renders a page of its own with the header and, during the home screen's `router.replace`, Next keeps the route being left in the DOM for a moment, hidden, so a text locator saw both headers while only one is in an accessible `banner`.
+- #317's first run differed on six Why baselines (205 to 381 pixels: the "Update the Health plan explanation" button, the "All saved decisions" link) and #318's on five decision-step baselines and `why-fallback` (80 to 6,426 pixels: the 401(k) card's two per-paycheck rows, the footer labels, the W-4 headline). Both predicted. CI's expected files were byte-identical to the committed baselines.
+- `why-fallback-desktop-linux.png` changes on both #317 and #318; whichever merges second regenerates that one from its next CI run.
+
+**How it was caught:** `make lint`, the seven parallel `make test` runs and their reruns alone; CI's first run on each PR.
+
+**Fix:** The chip read from `getByRole('banner')`, the pattern `not-found.spec.ts` already used (`650ff80`); CI's own `*-actual.png` committed as the Linux baselines on #317 (`bbe934a`: `why`, `why-emergency-fund`, `why-fallback`, `why-index`, `why-replaced`, `why-stale`) and #318 (`294e9d6`: the five `decisions-*` and `why-fallback`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: four lint suppressions carried no reason, and nothing checked (issue 332)
+
+**Task:** Rule 6 takes no suppressed lint without a reason. The afternoon sweep found four lines with a bare `noqa` or `type: ignore` (`serve.py:97`, `test_recurring_job.py:88`, `test_plaid_client.py:140`, `test_plaid_provider.py:86`) and no check that would stop a fifth.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The check first, failing on the four lines; then remove each suppression that a better test makes unnecessary, and give the rest a reason.
+
+**What it produced:** `scripts/tests/test_suppression_reasons.py`, which scans `api`, `evals` and `scripts` and fails on a `noqa` or `type: ignore` with no code or no reason, with a second test pinning both accepted forms. Two suppressions are gone: the recurring job test's clock is a `def`, so E731 does not fire, and the Plaid client test builds a real `HTTPConnectionPool` and `ConnectionRefusedError`, so the type ignore had nothing left to cover. The `Popen` call in `serve.py` says argv is the operator's; the `to_cents` test says the float is the point, like its siblings. PR #333, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- None recorded: the review and the plan file found nothing to change in the 79-line diff. The check is a guard against a fifth line, not a fix for anything that had misbehaved.
+
+**How it was caught:** The new test failed first on exactly the four lines; `ruff check`, `ruff format --check`, `mypy`, the em-dash script and 164 tests across the touched modules and `scripts/tests` green.
+
+**Fix:** As above, on `chore/suppression-reasons` (`a0a19e1`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: proposal percents rounded half even, and an expired upload kept the model's proposal (issues 320, 322)
+
+**Task:** Two findings from the API sweep. `ingest/proposal.py` quantized the model's contribution rate and match band with `Decimal.quantize` and no rounding mode, so Python's `ROUND_HALF_EVEN` showed 4.125 as "4.12" while every rate the API returns rounds half up. And retention's `_EXPIRE` cleared an unconfirmed upload's blob and `review_draft` but left `documents.proposal` holding the figures the model read and the redacted source lines, which Replace already clears under spec 004 rule 25.
+
+**Tool:** Claude Code (Fable 5.1), one subagent per issue in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Spec first (005 rule 16; 004 rule 21), then the failing tests, then the smallest change; check for any other column holding extracted content and keep Replace and expiry consistent.
+
+**What it produced:** Both sites round through `calc.money.CONTEXT`, so 4.125 reads "4.13" and a band's cumulative bound and its note agree with it. `_EXPIRE` sets `proposal = NULL` in the same statement; `proposal` and `review_draft` are the only extracted-content columns, and Replace clears the same two. PRs #334 and #335, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- `calc/types.py:_two_places` behind `ResultPercent` still quantizes with the default mode; harmless today, the plan file says, and left as a follow-up.
+- Spec 005's status line is touched by #334 and by three other open branches (#316, #318, #344), so the rebase map had to name an order for a one-line conflict.
+
+**How it was caught:** Tests red first: 4.125 to "4.13", 4.135 to "4.14", 4.1249 to "4.12"; the retention test asserting the proposal alone, with a document inside the window keeping its proposal.
+
+**Fix:** As above, on `fix/proposal-percent-half-up` (`682dcc5`) and `fix/expired-proposal-cleared` (`f9d006f`).
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: the web tests had no coverage floor, and the floor exposed a timing-fragile test (issue 306)
+
+**Task:** `ci.yml`'s `api-test` fails under 85 percent coverage; `web-test` ran Vitest with no coverage and `vitest.config.mts` had no thresholds, so the 97.6 percent of statements `docs/quality.md` reports could fall with no signal.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The gate is its own test: set a threshold above today's number, watch `pnpm test:coverage` fail, then set the real floor.
+
+**What it produced:** `thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 }` in `web/vitest.config.mts`, a little under the measured 97.6 and 93.8; `ci.yml`'s `web-test` and `web.yml`'s check job run `pnpm test:coverage`; one sentence on the quality page. With the statements floor at 99 the run failed on 97.66 percent; with the real floor it passed. PR #337, open at the time of writing.
+
+**What was wrong:**
+- CI's first run passed `ci.yml` and failed `web.yml` on `session-read.test.tsx` (issue 225): the test's fake clock also moves with real time, and it checked the skeletons one millisecond before the ten-second session timeout, so the slower instrumented run crossed the line early. The same test had flaked once that morning with seven suites running at once.
+- A timing-fragile test, not a product bug, and it only showed under coverage.
+
+**How it was caught:** `web.yml` on the PR; five plain runs and one under coverage locally after the fix.
+
+**Fix:** `34dae16` for the floor; `bca4bd4` moves the check to halfway through the timeout, then crosses it. Branch `ci/web-coverage-floor`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: Next and Back left keyboard focus on the document body (issue 329)
+
+**Task:** The footer's Next and Back land the new page at the top (issue 172), but the pressed link leaves with the old page, so focus fell to `body` and a keyboard or screen reader user who pressed Enter on "Next: 401(k)" landed nowhere.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Focus the new page's title once it is in the DOM, with no ring and no second scroll; the side nav's step links open a step the same way.
+
+**What it produced:** `land-at-top.ts` also focuses the new page's `h1` (`tabindex -1`, `main` on a page with no title); `STEP_LINK` shared by `StepFooter` and `SideNav`; spec 018 rule 6a; Vitest cases on the landing, the footer and the nav; the issue 172 Playwright test now presses Enter and asserts the focused heading. PR #338, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The landing chose its focus target from the whole document, and during `router.replace` Next keeps the route being left in the DOM, hidden, so it could pick the old page's title. hkwan16 fixed it before merging (`0b1b296`, co-authored with Factory Droid: ignore prior route content Next keeps hidden), with a test. The same mechanism had broken #313's `getByText('Sample data')` locator two days earlier.
+- The Playwright check runs in CI only; it was not run locally.
+
+**How it was caught:** Five Vitest cases failed first; hkwan16's review in substance, with no GitHub review comment.
+
+**Fix:** `7b59e3c` on `fix/step-footer-focus`, then `0b1b296` by hkwan16.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: a failed Load more replaced the rows, and the Why page kept a skeleton title (issues 326, 327)
+
+**Task:** Two error states on the web. A next page of `GET /transactions` that failed set the infinite query's `isError`, which `TransactionsCard` checked before the rows, so the 50 rows on screen were swapped for "Could not load your transactions" and Try again read every page again. And `WhyScreen` handled only a 404 on `GET /decisions/{id}`; a 500 or a read with no answer left the title a nameless `Skeleton` for good, with the explanation rendering under it when its own read succeeded.
+
+**Tool:** Claude Code (Fable 5.1), one subagent per issue in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Keep what loaded; the error names the thing that failed and retries only that; an unanswered read uses the words `LoadStatusNotice` already uses.
+
+**What it produced:** `useTransactions` returns `isFetchNextPageError`, and its `isError` means the first page could not be read; a `role="alert"` row under the list, "Could not load more transactions", whose Try again calls `fetchNextPage` for that page alone (spec 003 rule 17a). On the Why page, after the not-found branch any decision error titles the page "Could not load this decision" with the API's sentence, Try again and a link to the saved decisions (spec 008 rule 19b). PRs #339 and #340, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- #340 touches the Why paragraph of `web/CLAUDE.md`, which #317 also rewrites; the rebase map put #340 after #317.
+- The first-page error on Spending and the not-found branch on Why are as they were; the new tests cover only the new branches.
+
+**How it was caught:** The `SpendingScreen` test failed first on the whole-list copy; the two `WhyScreen` tests failed the read with a 500 and a network error before the branch existed.
+
+**Fix:** `a778230` on `fix/load-more-keeps-rows`, `2e134f3` on `fix/why-page-error-state`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: the web kept its own category-to-bucket table while the API returned one (issue 305)
+
+**Task:** `lib/categories.ts` still carried the M5 TODO: a hand-kept `BUCKETS` membership, while `GET /spending/summary` has returned `category_buckets` since M5. Three files decided buckets from the local table (`categories.ts`, the Sankey layout, `TransactionTable.tsx`), and `categories.test.ts` checked only that every enum value had a row, not that the rows agreed with the API.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Read the bucket from the summary the screen already has; no new request; a test that fails when the enum gains a category.
+
+**What it produced:** `bucketOf(category, map)`; `categories.ts` keeps the labels and the bucket swatches; the Spending screen hands the cash flow's map to the transaction table, whose swatch and select groups follow it. `categories.test.ts` holds the labels and the MSW fixture's map to the enum in `api/openapi.json`. The Sankey layout already read the map. PR #341, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The agent also wrote an entry in this log; it was dropped from the commit so the branch would not conflict with PR #336, which was adding 22 entries to the same file. This entry replaces it.
+- The sample screens and smoke screenshots do not change, since the fixture map matches the old table, so nothing visual proves the swap; the tests do.
+
+**How it was caught:** Eight tests red before `bucketOf` existed.
+
+**Fix:** `a5dbf1b` on `fix/web-category-buckets-from-api`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: a failed job's error carried the SQL statement and the row's values (issue 321)
+
+**Task:** `jobs/queue.py:error_text` stored `f"{type(error).__name__}: {error}"`, and a SQLAlchemy error's text holds the statement, the bound parameters and Postgres's `DETAIL` with the row's values. It reached `GET /jobs/{id}`, the worker log and Sentry, whose `before_send` scrubbed the request only. Spec 001 rule 28 forbids echoing request bodies; the only test used a `ValueError`.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A test whose handler raises a real `IntegrityError` on a real insert; assert `last_error`, the captured log record and the route carry the type and no `INSERT`, `[parameters` or the inserted value.
+
+**What it produced:** `error_text` keeps the type and the driver's first line for any `StatementError`; every engine runs with `hide_parameters=True`; `app/logs.py:scrub_database_error` drops the `[SQL: ...]`, `[parameters: ...]` and `DETAIL` fragments from tracebacks in both log formatters and from exception values in Sentry's `before_send`. Spec 001 rule 28 says so. PR #342, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The brief named `last_error`, the engine flag and Sentry; the agent went one step further and scrubbed tracebacks in the log formatters too, because a dead job's ERROR line, logged with its traceback, still carried the statement. Accepted on review as the root cause, not scope creep.
+- The agent's entry in this log was dropped from the commit for the same reason as #341's.
+- `test_backoff.py` is also changed by #346, so the two had an order in the rebase map.
+
+**How it was caught:** Two worker integration tests against a real unique-key violation and unit tests for `error_text`, the formatters and `before_send` failed first, six in all.
+
+**Fix:** `71e950d` on `fix/job-errors-no-sql`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: a 2027 pay stub made every tax calculator answer a bare 422 (issue 324)
+
+**Task:** `api/calc/data/` holds 2026 only, so a pay stub dated 2027 made the 401(k), health plan and W-4 calculators answer 422 with "We do not have the federal tax figures for 2027 yet", which said nothing about what the app can do. Spec 007 example 7 already expects a January 2027 stub. Two paths were open: the full 2027 tables, or the message.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The small version: the 422 names the years the calculators cover, the web shows that sentence, the report names the limitation. The 2027 tables wait for the IRS.
+
+**What it produced:** `calc.data.covered_years_message`, built from the years that have both a constants file and Publication 15-T tables: "This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added." The three validators raise it, the route sends it in the 422 body and at `details.errors[].path ["tax_year"]`, and the decision cards show the API's sentence as they already did. Specs 006, 007, 012 and 014 amended. PR #343, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- CI's first run: every job green except `api-test`, which sat 35 minutes on the apt step that installs Tesseract (normally under a minute; the job takes 7 to 9). A runner hang, not the change; the run was cancelled and the job re-run. It became the evidence for issue 347, since no job had a `timeout-minutes`.
+- The limitation stands: a 2027 stub still cannot be used, only explained.
+
+**How it was caught:** Eight tests red first; the CI job's own clock.
+
+**Fix:** `d81b478` on `fix/calc-years-covered`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: the upload step offered an offer letter the app cannot read (issue 310)
+
+**Task:** Spec 005 defers offer letter extraction, yet the upload step's type control said "Pay stub or offer letter" and the API stored an `offer_letter` upload that extraction then refused with 422, so a person who picked it had a file that went nowhere. A stretch issue with two ways to close it.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** The small version before the demo: stop offering the type until extraction exists; a test that the control has two options and that the API refuses the third with a plain sentence; name the full version as future work.
+
+**What it produced:** The control offers a pay stub and a benefits summary; `POST /docs` refuses a new `offer_letter` upload with 422 `unsupported_document_type`, "Offer letters cannot be read yet. Upload a pay stub or a benefits summary.", stores nothing and does not count it against the upload limit. The enum keeps `offer_letter`: no migration, and a row stored before this change still lists and reads. Spec 004 rule 2a. PR #344, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- CI's first run failed `playwright smoke`: the `link` and `account` Linux baselines differed by 199 pixels, exactly the words "or offer letter" leaving the select's label (both sample screens render the Link screen's Documents card). Predicted in the plan file; CI's expected files were byte-identical to the committed baselines.
+- The full extraction (a prompt, a schema, an eval suite with synthetic letters) stays future work and the report must say so.
+
+**How it was caught:** Tests red first on the select and the route; the CI diff.
+
+**Fix:** `1879709`, then CI's own screenshots as the baselines (`9b8db01`), on `fix/offer-letter-not-offered`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: a tick that failed five times stopped the scheduler until the worker restarted (issue 323)
+
+**Task:** The next `schedule.tick` is queued only by a tick that succeeds; a failing tick went `dead` after five attempts like any job, and `ensure_tick` ran only at worker startup. One exception anywhere in `tick()` rolled back the whole tick, and `/health` could not say when the tick last ran.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Re-arm a dead chain within one poll; each step of the tick in its own savepoint with its own error; `last_tick_at` on health; failing tests first.
+
+**What it produced:** `ensure_tick` on every idle poll (one `EXISTS` read in the common case); per-step savepoints with an `errors` list in the result; `GET /health` gains `last_tick_at`, and the worker reads stale once three tick intervals (180 s) pass without a heartbeat or a tick; `make types` regenerated `openapi.json` and `schema.d.ts`. PR #345, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The re-arm ran on idle polls only, so a worker kept busy by user jobs never noticed a dead tick. hkwan16 fixed it before merging (`f96d857`, co-authored with Factory Droid): the check runs after every completed job too, with a database test of a failed tick followed by queued user jobs.
+- Moving the staleness window to three intervals was a judgement made in the branch, not asked for by the issue; spec 002 records it.
+- `tick()` is also restructured by #368, which was kept to one function so the two merge side by side.
+
+**How it was caught:** Nine tests red first; hkwan16's review in substance, with no GitHub review comment.
+
+**Fix:** `5cd42b7` on `fix/scheduler-tick-restarts`, then `f96d857` by hkwan16.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: errors no retry can fix were retried five times before the job died (issue 331)
+
+**Task:** `jobs/errors.py` had `RetryLater` only. A malformed sync or check-in payload, an unknown job kind and a worker with no sync provider each took five attempts and the full backoff to die.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A second error kind the queue dies at once; the three sites raise it with their existing messages; `RetryLater` and ordinary exceptions back off as before; spec 002 names both kinds.
+
+**What it produced:** `PermanentFailure`, which `UnknownJobKind` now subclasses; `queue.fail` marks the job `dead` on the attempt that raised one; the sync and check-in handlers and the no-provider path raise it. Spec 002 rule 34 and the jobs paragraph of `api/CLAUDE.md`. PR #346, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- One existing test had been passing for the wrong reason. `test_checkin_job.py`'s `detect` helper queues a `recurring.detect` job and runs a worker with that one handler, but every row in a test's transaction shares `run_after`, so the worker could claim instead the check-in refresh an earlier detect had queued; with no handler for it the old code re-queued the job quietly and the test never noticed that the second detect run had not happened. With an unknown kind now dying at once the test went red; it makes its job the oldest due one and asserts it succeeded.
+- `test_backoff.py` is also changed by #342 (see the rebase map).
+
+**How it was caught:** Six tests red first (`dead`, `attempts == 1`, the `PermanentFailure:` prefix); the existing test turning red for a reason unrelated to the change.
+
+**Fix:** `a9541e1` on `fix/permanent-job-failures`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: a nightly dependency audit, and the 47 known vulnerabilities its first run found (issues 348, 357)
+
+**Task:** No `pip-audit`, no `pnpm audit`, no `dependabot.yml`; the Next advisory of issue 279 had been caught by hand.
+
+**Tool:** Claude Code (Fable 5.1), one subagent per issue in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A nightly job running both audits with a way to record an accepted finding; Dependabot weekly for actions, uv and pnpm with grouped minor and patch updates; run the audits locally first and put the results in the PR.
+
+**What it produced:** A `dependency-audit` job in `nightly.yml`: `pip-audit` over the exported uv lock, every advisory failing unless listed in `.github/pip-audit-ignore.txt` with why and until when, and `pnpm audit --prod --audit-level high` over the web lock; `.github/dependabot.yml` with a seven-day cooldown matching `exclude-newer`; a "Dependency audit" section on the quality page. The first local run found 47 advisories in four runtime packages, each with a fixed release on PyPI: pillow 12.3.0 (42; it reads every uploaded image and rasterized PDF page), certifi (2), brotli (2), opentelemetry-api (1). The web lock was clean. Filed as #357 and fixed the same round in PR #369: `uv lock --upgrade-package` for the four (pillow 13.0.0, certifi 2026.11.20, brotli 1.2.1, opentelemetry-api 1.45.2), no other package moved, no `pyproject` or code change, audit clean after. PRs #356 and #369, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- Forty-two advisories in the library that draws the redaction boxes on every uploaded page had gone unnoticed; the audit's first run was the finding.
+- The 47 ids sat in the ignore file between the two PRs; the file still has to be emptied now that both are on `main`.
+- Pillow 13's removals were checked by reading every Pillow call in `api/` and `evals/` and by the suite running with warnings as errors; the OCR path and the PDF export run only in CI's `ingest-in-docker` job, not on this laptop.
+
+**How it was caught:** `pip-audit` itself; the full suite (3,044 passed, 19 skipped for Tesseract and WeasyPrint) and the redaction pixel tests unchanged on the new lock.
+
+**Fix:** `36a56d6` on `ci/dependency-audit`; `51ab11d` on `fix/lock-refresh-audit`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: the CI secrets block, the commit-message em-dash check, job timeouts and the pnpm cache (issues 350, 351, 347)
+
+**Task:** Three small infrastructure findings from the sweep. `.env.example`'s CI secrets block named `RENDER_DEPLOY_HOOK_WORKER`, which no workflow reads, and omitted four secrets the workflows do read. Rule 5 said pre-commit and CI reject an em dash in a commit message, but only the pre-commit stage existed and CI read no messages. No job in `ci.yml` or `deploy.yml` had a `timeout-minutes`, and the Playwright container jobs installed with no pnpm store cache.
+
+**Tool:** Claude Code (Fable 5.1), one subagent per issue in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Each claim held by a test or by the workflow itself: the secrets block equal to every `secrets.NAME` in the workflows; the hook refusing an em-dash commit end to end; timeouts sized from recent `main` runs.
+
+**What it produced:** `.env.example` fixed and `scripts/tests/test_env_example.py` holding the block to the workflows and the web section to `web/.env.example` (PR #358). `scripts/git-hooks/commit-msg` running `check_no_em_dash.py` on the message, installed by the existing `core.hooksPath`; a lint-job step checking every commit message in the PR range and the PR title; rule 5 and its Cursor mirror worded to match (PR #359). `timeout-minutes` on every job at about twice its usual run, minimum 10 (`api-test` 20); `actions/cache` for the pnpm store in the two container jobs, keyed on the lockfile (PR #360). #358 and #360 merged by hkwan16 on November 30; #359 open at the time of writing.
+
+**What was wrong:**
+- The two env tests failed first on exactly the six names, which is the whole evidence that the block had drifted: nothing had held it for weeks.
+- #360 and #361 both edit `deploy.yml`'s job headers; the plan files say to keep #361's structure plus the two timeouts.
+- The timeouts were sized from three runs of `main`; a slow runner day could still trip one.
+
+**How it was caught:** The failing tests; the hook refusing a deliberate em-dash commit; the PRs' CI runs green within the new limits.
+
+**Fix:** `d326f2f` on `docs/env-example-ci-secrets`, `745cede` on `chore/commit-message-em-dash`, `d507f9f` on `ci/job-timeouts-and-pnpm-cache`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: the deploy was gated on CI alone and never checked that `/health` reported the new commit (issue 349)
+
+**Task:** `deploy.yml` fired on CI's completion only, so a commit whose e2e or web run failed still deployed; its migrate job pinned neither uv nor Python; nothing verified that Render rolled the new commit out.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Keep the `workflow_run` trigger (listing several workflows fires it once per completion); a first job that waits for every check on the commit; the pins and `--locked`; a last job that polls `/health` until the commit and the migration head match, failing after a bounded wait.
+
+**What it produced:** A `checks` job that lists the commit's workflow runs through the Actions API, waits for CI, e2e and web and fails unless each concluded success (a missing web run passes, since `web.yml` has path filters; a missing CI or e2e run is an error); the migrate job pinned like `ci.yml`, exporting the Alembic head from `alembic heads` as a job output; a `verify` job polling `/health` every 30 seconds for up to 15 minutes until `git_sha` and `alembic_revision` match. `docs/plan.md` and the `render.yaml` comment describe the flow. PR #361, merged by hkwan16 on November 30; its first real run, on `512ff5e`, passed end to end.
+
+**What was wrong:**
+- A fast second push to `main` cancels the first commit's web run, and the gate then fails that deploy; flagged for hkwan16 as a decision rather than changed.
+- Only a dry run against `5bb8c9a` was possible before the merge; a workflow of this kind is proved by its first real run.
+- It shares `deploy.yml` with #360.
+
+**How it was caught:** The dry run; the first Deploy on `512ff5e` after the merges.
+
+**Fix:** `b4b0aee` on `ci/deploy-waits-and-checks-health`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: spec 001 read "Draft for M0" while 26 migrations implemented it (issue 352)
+
+**Task:** The specs index and the file still said Draft, M0; migrations 0001 to 0026 implement the data model; five of its open questions had never been closed.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A status line naming the milestones and amendments; each open question answered from the code and the spec that settled it, or pointed at its issue; no rule changes meaning.
+
+**What it produced:** The status line (Implemented, M0 through M10, with the issues the file's rules already carry); five revisions the migrations table was missing (0008, 0011, 0009, 0013, 0019) and a note on why 0009 revises 0011; questions 2, 3 and 5 settled by spec 004 rule 21, spec 009 rule 16 and spec 010 rule 15; question 4 pointed at #355 and a new question 6, the text of `last_error`, at #321. PR #362, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The enum catalog listed a `document_status` value, `extracted`, that the code has never had; it is `proposed` (spec 004 rule 22). It also lacked `document_status_reason`, `goal_status` and three `calendar_kind` labels the migrations had added. Found along the way, not by the issue.
+- Rule 9 still names old module and function names; recorded as a follow-up, not changed here.
+- A docs-only change with no test; the migration graph test of #363 is what holds the table's chain from now on.
+
+**How it was caught:** Reading each row of the table against `api/alembic/versions/` and each enum against `api/db/enums.py`.
+
+**Fix:** `c3ce758` on `docs/spec-001-status`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: nothing asserted a single Alembic head, and the migrations were numbered out of order (issue 354)
+
+**Task:** CI ran upgrade, downgrade, upgrade and `alembic check` but never counted heads, so two open PRs each carrying a `0027` would both pass until one merged. `0011` revises `0008`, `0009` revises `0011` and there is no `0010`.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** A unit test on the script directory with no database: one head, each revision numbered after its parent except the recorded exception, ids matching file names; renumbering steps in `api/CLAUDE.md`.
+
+**What it produced:** `api/tests/unit/test_migration_graph.py`, four tests reading the revision files with `ScriptDirectory`; `ORDER_EXCEPTIONS` with the history of each; a migrations section in `api/CLAUDE.md` telling the same story and how a second `0027` is renumbered to `0028`. PR #363, merged by hkwan16 on November 30, the first of the night's merges.
+
+**What was wrong:**
+- Run without an allowlist, the order test named three inversions, not the one the issue knew: `0003_documents` revises `0006_webhook_fn`, `0004_decisions` revises `0007_lock_alembic_version` and `0009` revises `0011`. All three date from October 21, 2026, when spec 001 had assigned 0003 to 0005 ahead of M1 and a fix on `main` took the next number while a milestone branch was open. They stay, since deployed `alembic_version` rows hold their ids; a fourth test checks each exception is still real.
+- Spec 001's own note (#362) tells the 0009 story only; the two earlier inversions are recorded in the test and `api/CLAUDE.md`.
+
+**How it was caught:** The test itself, run before the allowlist was written.
+
+**Fix:** `318d19f` on `test/migrations-single-head`. hkwan16 renumbered #317's migration to `0028` himself the same night, and `main` is green with the test in place.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: eval baselines did not name the prompt versions they measured, and a new metric passed unchecked (issue 353)
+
+**Task:** `baseline.json` held metric values only, so the categorization and explain entries measured on `categorize/v3` and `explain/v4` passed against a gateway running v4 and v5. `regressions()` looped over the baseline's metrics, so a metric a suite added later was never compared, and `--update-baseline` could write under the spec targets.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Prompt versions per LLM suite in the baseline, a mismatch reported as a regression; a missing baseline metric fails; per-metric floors from the specs that refuse a run or an update below them.
+
+**What it produced:** Each entry is `{"metrics", "prompts"}`; an LLM suite declares the gateway prompts it calls in `Suite.prompts`; `run.FLOORS` holds each spec's target by suite and metric (spec 003 rule 29, spec 005 rules 26 and 27, spec 008 rules 24 and 24c, spec 013 rule 17, the technical spec's section 5 for calc, check-in and recurring); a run under a floor fails even at its baseline. Spec 003 rule 29a. PR #366, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The agent recorded `categorize/v4` and `explain/v5`, the versions the gateway runs today, as the baseline's prompts, with a note in `evals/CLAUDE.md` that no live run had measured them (#145). hkwan16 reversed that before merging (`d6362d7`, `d9ad2c2`, co-authored with Factory Droid): the baseline names v3 and v4, the versions that produced the committed numbers, and the mismatch stays visible as a regression until a live run replaces them. The agent's choice was deliberate, and wrong for a provenance record.
+- The floors are the spec's numbers with no tolerance, so a live run that lands a point under a target fails CI; flagged for hkwan16 as a decision, and merged as is.
+
+**How it was caught:** Ten tests red first; hkwan16's review in substance, with no GitHub review comment.
+
+**Fix:** `8220994` on `fix/evals-baseline-prompt-versions`, then hkwan16's two commits.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: succeeded and dead jobs were never pruned (issue 355)
+
+**Task:** Spec 001 open question 4 had never been decided; the tick pruned only its own finished `schedule.tick` rows. Constraints: `plan_exports` cascades from `jobs`, the month's `checkin.monthly` key must stay because the monthly enqueue dedupes on it, and `llm_calls.job_id` is `SET NULL`.
+
+**Tool:** Claude Code (Fable 5.1), a subagent in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Settle the question in the spec first; one DELETE in a retention step of the tick with its count in the result; kept to one function so it merges beside #345's restructuring of `tick()`.
+
+**What it produced:** Spec 001 rule 30: terminal jobs go 30 days after `finished_at`, after the export retention has had its 7 days, except a `checkin.monthly` job keyed to a month that is still the current month in some zone (UTC-12 to UTC+14, so two candidate keys) and a job an export still points at. `prune_finished_jobs` in `jobs/scheduler.py`; `pruned_jobs` in the tick's result; `export/store.py:still_exported`, a condition built in that module because `api/tests/unit/test_boundaries.py` already forbids any other module from naming `plan_exports`. PR #368, merged by hkwan16 on November 30.
+
+**What was wrong:**
+- The first draft's `NOT (kind = checkin.monthly AND key IN (...))` is three-valued in SQL: for a job with a null `idempotency_key` the inner condition is null, `NOT` null is null, and the row is kept forever. A test caught it, and `idempotency_key IS NOT NULL` sits inside the condition now. The plan file does not record which test.
+- The boundary test shaped the design: the scheduler could not write `EXISTS (SELECT 1 FROM plan_exports ...)` itself.
+- Seven tests, all integration; none runs without Postgres.
+
+**How it was caught:** Seven tests red first; the boundary test; the full suite against a local Postgres.
+
+**Fix:** `a00f7ec` on `fix/prune-finished-jobs`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-29: three fixes stacked on open PRs: a failed refresh kept the page, Saved dates as the person's day, a dead extract job (issues 325, 328, 330)
+
+**Task:** Three issues whose files were being changed by PRs still open, so each was built on its parent's branch with the PR's base set to that branch, to be retargeted to `main` when the parent merged: #325 on #312, #328 on #318, #330 on #316.
+
+**Tool:** Claude Code (Fable 5.1), one subagent per issue in its own worktree, orchestrated from the main session.
+
+**Prompt or skill:** Branch from the parent, touch nothing of the parent's that the fix does not need, failing tests first.
+
+**What it produced:** #364 (#325): `PlanScreen`, `CheckInScreen` and `NetWorthCard` tested `isError` before `data`, so a refetch that failed after the page had loaded blanked it; TanStack keeps the data, so a shared `RefreshFailedNotice` (`role="status"`, "Could not refresh. Showing what loaded before.", Try again) now sits over the kept page; specs 015 and 016. #365 (#328): the Why page, the Why index, a step's save badge and "Since you saved this on" formatted `created_at` in the browser's zone while the Plan page read `saved_on`; only `GET /plan` carries `saved_on`, so `savedDateText(decision, timeZone, style)` reads it where given and otherwise dates `created_at` in the profile's zone; spec 019 rule 6. #367 (#330): only an `LLMError` on the last attempt handed a document to manual entry, so any other crash, or a stale-heartbeat requeue on attempt five, left it `extracting` under a dead job with `can_read_again` false; now any last-attempt failure hands over with `extraction_failed` before re-raising, and `can_read_again` is true for an extracting document whose job is dead or missing; spec 005 rule 13a, spec 004 rules 33 and 34.
+
+**What was wrong:**
+- #364's first CI run failed `web-test` on `session-read.test.tsx`, the timing-fragile test #337 had fixed: the branch was based on #312, which predates the fix. `bca4bd4` was cherry-picked with `-x` (`74e8ecb`), an identical hunk, so it merges cleanly whichever lands first.
+- The Issue-Plans README says hkwan16 merged #364 and #367 into their parents' branches before the parents; `git log` shows both as merge commits on `main` (`26bc143`, `512ff5e`) minutes after their parents', and `512ff5e`, #367's merge, is `main`'s head.
+- #365 is still open, stacked on #318, which is itself open; it is retargeted when #318 merges.
+
+**How it was caught:** Five, eight and three tests red first; CI's first run on #364.
+
+**Fix:** `fdd2e3c` on `fix/refetch-keeps-page`, `1699015` on `fix/saved-dates-persons-day`, `e921bb9` on `fix/dead-extract-job`.
+
+**Time saved or lost:** Not measured.
+
+## 2026-11-30: PR 317 explanation-job review and migration reconciliation
+
+**Task:** Review the explanation written after saving a decision, fix verified races, and merge after PR 316's document migration.
+
+**Tool:** Factory Droid, with local Postgres, Vitest and GitHub CI.
+
+**What was wrong:** The worker checked replacement and a current explanation only before its model call. A save or manual explanation during that call made it store an obsolete or duplicate row. On a fresh Why page, the Write button was briefly available before the first job poll answered.
+
+**How it was caught:** Two integration tests made a save and a manual explanation during the model call; both failed before the worker's second-session check. A Vitest test held the first job poll and found the button not busy. The document PR's `0027_remove_documents` migration also gave this branch a second `0027` head until renumbered.
+
+**Fix:** Recheck the decision and current verified explanation before the worker writes, keep the button busy from the moment a job id is known, and make `0028_explain_write_job` revise `0027_remove_documents`. Update the migration tests, spec and generated API contract.
+
+**Validation:** The focused backend, migration graph and Why screen tests pass after reconciliation; CI checks the full branch.
+
+## 2026-11-30: 29 merges by hkwan16 overnight, and `main` merged into the two branches that conflicted
+
+**Task:** Thirty-four PRs were open and green at the end of November 29, every one with hkwan16 requested as reviewer and none with a review. Get `main` moving and keep the open branches mergeable.
+
+**Tool:** hkwan16, with Factory Droid, for the merges on GitHub; Claude Code (Fable 5.1), the coordinating session, for the two merges of `main` into branches.
+
+**Prompt or skill:** None for the merges. For the two conflicting branches: keep both sides where both are true.
+
+**What it produced:** hkwan16 merged 29 of the 34 as merge commits, with no review comment, between 23:38 on November 29 and 00:47 on November 30 Pacific by `git log` (`f822bbc`, #363, to `512ff5e`, #367): #312, #313, #315, #316, #317 (he renumbered its migration to `0028_explain_write_job` himself), #333 to #336, #338 to #346, #356, #358, #360 to #364 and #366 to #369. He also pushed follow-up commits, co-authored with Factory Droid, onto five branches before merging them: #316 (`e09e345`, `248858f`), #317 (`e90216e`), #338 (`0b1b296`), #345 (`f96d857`) and #366 (`d6362d7`, `d9ad2c2`); the entries above record what three of those changed. `main` moved to `512ff5e` (910 commits, 83 by Rosman-Carino); CI, web, e2e and the first gated Deploy passed on it. The coordinating session then merged `main` into #314 (`57906aa`: the footer keeps `STEP_LINK` and adds the leave guard) and #318 (`8018215`: both spec amendments kept; the `why-fallback` baseline follows `main` until CI regenerates it), gates green, pushed. Open after that: #314, #318, #365 on #318, #337 and #359.
+
+**What was wrong:**
+- `Plan.md` records the merge window as "07:38 to 08:47 Pacific"; those are the UTC times. hkwan16's commits are stamped +0800 (15:38 to 16:47 his local time), which is 23:38 to 00:47 Pacific.
+- Still zero GitHub reviews: 49 of Rosman-Carino's PRs are merged (3 by hkwan16 on November 28, 17 by Rosman-Carino with his agreement, 29 by hkwan16 tonight). Five branches carry hkwan16's own fix commits, which is review in substance and leaves no review record; the report's process section has to say so plainly (#309).
+- The Issue-Plans README's line about #364 and #367 merging into their parents' branches does not match `git log` (see the stacked-PR entry above).
+
+**How it was caught:** `git log origin/main --since=2026-11-29` with the raw author dates; GitHub's mergeability check on #314 and #318.
+
+**Fix:** The two merge commits above; the corrections to `Plan.md` and the Issue-Plans README are owed.
+
 **Time saved or lost:** Not measured.

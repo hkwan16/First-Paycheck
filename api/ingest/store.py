@@ -78,7 +78,8 @@ _EXPIRE = text(
     """
     WITH expired AS (
       UPDATE documents
-      SET status = 'failed', status_reason = 'expired', deleted_at = :now, review_draft = NULL
+      SET status = 'failed', status_reason = 'expired', deleted_at = :now,
+          proposal = NULL, review_draft = NULL
       WHERE status <> 'confirmed'
         AND deleted_at IS NULL
         AND created_at < :cutoff
@@ -93,7 +94,9 @@ _EXPIRE = text(
 
 def expire_unconfirmed(connection: Connection, *, now: dt.datetime) -> int:
     """Delete the bytes of every document left unconfirmed for more than seven
-    days and mark it ``failed`` (``expired``). Returns how many expired.
+    days and mark it ``failed`` (``expired``). The proposal read from it and the
+    review draft go with the file (spec 004 rule 21, issue 322): the person never
+    confirmed them, and nothing will review them again. Returns how many expired.
 
     Runs on the privileged connection (``jobs/scheduler.py``); ``now`` is passed
     in so the cutoff is exact and testable.

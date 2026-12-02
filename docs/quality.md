@@ -1,31 +1,31 @@
 # Quality numbers
 
-What the test suites, the coverage reports and the eval suites say about First Paycheck, measured on November 26, 2026 at `main` commit `a3946d5`, on a MacBook without Tesseract or WeasyPrint's libraries. The page answers two course rubric lines: document coverage, and evaluate the project against the success metrics in `docs/technical-spec.md` section 5. Every number below comes from a command named beside it or a file named beside it.
+What the test suites, the coverage reports and the eval suites say about First Paycheck, measured on November 30, 2026 at `main` commit `512ff5e`, on a MacBook without Tesseract or WeasyPrint's libraries. The page answers two course rubric lines: document coverage, and evaluate the project against the success metrics in `docs/technical-spec.md` section 5. Every number below comes from a command named beside it or a file named beside it.
 
 ## Test suites
 
 | Layer | Where it lives | Count | Runs where, needs what |
 |---|---|---|---|
-| API unit | `api/tests/unit/` | 1,835 collected | Locally and in CI (`api-test`); no database, no network. 10 skipped here: 9 OCR tests without Tesseract, 1 without live credentials. |
-| API integration | `api/tests/integration/` | 912 collected | Locally against `TEST_DATABASE_URL` (a disposable Postgres) and in CI against a Postgres 16 service. 7 skipped here: 5 plan PDF tests without WeasyPrint's pango, 2 OCR tests without Tesseract. |
-| RLS cross-user | `api/tests/rls/` | 51 collected | Same as integration. Every user route is attempted by user B on user A's data; a meta-test fails when a route has no case. |
-| Hypothesis properties | `api/tests/unit/calc/` | 45 `@given` tests in 12 files, counted in the unit total | Locally and in CI; the profiles are in `api/tests/support/hypothesis_profiles.py`. |
-| Eval runner tests | `evals/tests/` | 160 collected | Locally and in CI (`api-test` runs every pytest path). The extraction-smoke tests need Tesseract. |
-| Script tests | `scripts/tests/` | 80 collected | Locally and in CI. |
+| API unit | `api/tests/unit/` | 1,877 collected | Locally and in CI (`api-test`); no database, no network. 10 skipped here: 9 OCR tests without Tesseract, 1 without live credentials. |
+| API integration | `api/tests/integration/` | 969 collected | Locally against `TEST_DATABASE_URL` (a disposable Postgres) and in CI against a Postgres 16 service. 7 skipped here: 5 plan PDF tests without WeasyPrint's pango, 2 OCR tests without Tesseract. |
+| RLS cross-user | `api/tests/rls/` | 52 collected | Same as integration. Every user route is attempted by user B on user A's data; a meta-test fails when a route has no case. |
+| Hypothesis properties | `api/tests/unit/calc/` | 42 `@given` tests in 11 files, counted in the unit total | Locally and in CI; the profiles are in `api/tests/support/hypothesis_profiles.py`. |
+| Eval runner tests | `evals/tests/` | 177 collected | Locally and in CI (`api-test` runs every pytest path). 2 skipped here: the extraction-smoke tests need Tesseract. |
+| Script tests | `scripts/tests/` | 84 collected | Locally and in CI. |
 | Eval suites | `evals/suites/`, 11 suites | 6 free, 5 LLM (cases per suite are in the scorecard below) | Free suites locally (`make eval`), in CI (`evals-free`, Tesseract installed) and nightly; LLM suites locally with an Anthropic key (`make eval-llm`). |
-| Web unit (Vitest) | `web/src/**/*.test.{ts,tsx}` | 175 files, 1,963 tests | Locally (`pnpm --dir web test`) and in CI (`web-test` in `ci.yml`, `check` in `web.yml`); jsdom, MSW for the API, no browser. |
-| Playwright e2e | `web/e2e/*.spec.ts` | 19 spec files, 133 `test(...)` blocks, 68 committed screenshots | Chromium. `web.yml` runs `pnpm e2e` in the Playwright Linux image; without the sign-in variables that is the smoke project (`smoke.spec.ts`: axe accessibility checks and screenshot comparison over every screen and the dev kit's sample screens). `e2e.yml` runs the real-API projects (`alpha`, `authenticated*`, `persons-day`) against the API, the worker, an auth stand-in and Postgres through `scripts/e2e_stack.py`, the same harness as `make e2e-full`; the Plaid link steps need the sandbox secrets. `spending.spec.ts` also runs axe. |
+| Web unit (Vitest) | `web/src/**/*.test.{ts,tsx}` | 186 files, 2,102 tests | Locally (`pnpm --dir web test`) and in CI (`web-test` in `ci.yml`, `check` in `web.yml`); jsdom, MSW for the API, no browser. |
+| Playwright e2e | `web/e2e/*.spec.ts` | 19 spec files, 93 `test(...)` blocks, 68 committed screenshots | Chromium. `web.yml` runs `pnpm e2e` in the Playwright Linux image; without the sign-in variables that is the smoke project (`smoke.spec.ts`: axe accessibility checks and screenshot comparison over every screen and the dev kit's sample screens). `e2e.yml` runs the real-API projects (`alpha`, `authenticated*`, `persons-day`) against the API, the worker, an auth stand-in and Postgres through `scripts/e2e_stack.py`, the same harness as `make e2e-full`; the Plaid link steps need the sandbox secrets. `spending.spec.ts` also runs axe. |
 
 Totals from the commands used:
 
-- `uv run pytest --collect-only -q -p no:cacheprovider -m "not plaid_sandbox and not llm_live" api/tests evals/tests scripts/tests`: 3,038 tests collected, 6 deselected (3,044 in all). The deselected tests are the live Plaid sandbox test module (`plaid_sandbox`) and the live gateway test module (`llm_live`), which never run by default.
-- `uv run pytest api/tests -m "not plaid_sandbox and not llm_live" -q -p no:cacheprovider --cov=api --cov-report=term-missing`: 2,781 passed, 17 skipped, 6 deselected in 3 minutes 49 seconds. The 17 skips are the 11 OCR tests (Tesseract is not installed here; they run in the `ingest-in-docker` CI job and in `api-test`, which installs Tesseract), the 5 plan PDF tests (WeasyPrint cannot load pango on this machine; they run in CI) and 1 test that needs live credentials.
-- `pnpm --dir web test:coverage`: 175 files, 1,963 tests passed in 65.6 seconds.
-- The Playwright counts are static: `ls web/e2e/*.spec.ts | wc -l` and a grep for `test(` lines. The e2e projects were not run for this page; CI runs them on every pull request.
+- `uv run pytest --collect-only -q -p no:cacheprovider -m "not plaid_sandbox and not llm_live" api/tests evals/tests scripts/tests`: 3,159 tests collected, 6 deselected (3,165 in all). The deselected tests are the live Plaid sandbox test module (`plaid_sandbox`) and the live gateway test module (`llm_live`), which never run by default.
+- `uv run pytest api/tests -m "not plaid_sandbox and not llm_live" -q -p no:cacheprovider --cov=api --cov-report=term-missing`: 2,881 passed, 17 skipped, 6 deselected in 3 minutes 8 seconds. The 17 skips are the 11 OCR tests (Tesseract is not installed here; they run in the `ingest-in-docker` CI job and in `api-test`, which installs Tesseract), the 5 plan PDF tests (WeasyPrint cannot load pango on this machine; they run in CI) and 1 test that needs live credentials.
+- `pnpm --dir web test:coverage`: 186 files, 2,102 tests passed in 39.8 seconds.
+- The Playwright counts are static: `ls web/e2e/*.spec.ts | wc -l`, a grep for lines that begin with `test(`, and `find web/e2e -name '*.png' | wc -l`. The 40 `test.skip(condition, reason)` lines at the top of the describe blocks are guards that skip a project without its sign-in variables, not tests, and are not counted (an earlier version of this page counted them). The e2e projects were not run for this page; CI runs them on every pull request.
 
 ## Coverage
 
-Measured on November 26, 2026 with the commands shown. `make coverage` runs both.
+Measured on November 30, 2026 with the commands shown. `make coverage` runs both.
 
 ### API (Python)
 
@@ -33,27 +33,25 @@ Measured on November 26, 2026 with the commands shown. `make coverage` runs both
 uv run pytest api/tests -m "not plaid_sandbox and not llm_live" -q -p no:cacheprovider --cov=api --cov-report=term-missing
 ```
 
-Result: **98%** as coverage.py reports it with `branch = true` (statements and branch arcs together): 10,185 statements, 191 missed; 1,764 branches, 85 partial. Statements alone: 9,994 of 10,185 executed, 98.1%. The configuration is in `pyproject.toml` under `[tool.coverage.*]`: branch coverage on, `api/tests/*` omitted, `if TYPE_CHECKING:` and `__main__` blocks excluded. CI's `api-test` job runs the same measurement over every pytest path with `--cov-fail-under=85` and prints the terminal report in the job log; nothing is published as an artifact.
+Result: **98%** as coverage.py reports it with `branch = true` (statements and branch arcs together): 10,562 statements, 188 missed; 1,840 branches, 88 partial. Statements alone: 10,374 of 10,562 executed, 98.2%. The configuration is in `pyproject.toml` under `[tool.coverage.*]`: branch coverage on, `api/tests/*` omitted, `if TYPE_CHECKING:` and `__main__` blocks excluded. CI's `api-test` job runs the same measurement over every pytest path with `--cov-fail-under=85` and prints the terminal report in the job log; nothing is published as an artifact.
 
 Modules with five or more missed statements, from the `term-missing` report:
 
 | Module | Statements | Missed | Cover | Why it is uncovered here |
 |---|---|---|---|---|
-| `api/app/serve.py` | 87 | 19 | 78% | The one-container process supervisor for Render: signal forwarding to the children, the wait-and-kill loop, `supervise()` and `main()`. Tests drive `Supervisor` with fake child commands; the real signal path runs only in production. |
-| `api/ingest/ocr.py` | 30 | 16 | 41% | The Tesseract call (lines 33-63). The OCR tests skip without the binary and run in the `ingest-in-docker` job against the image's pinned Tesseract. |
-| `api/ingest/pipeline.py` | 70 | 16 | 73% | `_prepare_image` and `_png`, the image page path (OCR, redact the image, shrink the PNG for the model). Same reason. |
+| `api/ingest/pipeline.py` | 70 | 16 | 73% | `_prepare_image` and `_png`, the image page path (OCR, redact the image, shrink the PNG for the model). The OCR tests skip without the Tesseract binary and run in the `ingest-in-docker` job against the image's pinned Tesseract. |
+| `api/ingest/ocr.py` | 30 | 16 | 41% | The Tesseract call (lines 33-63). Same reason. |
+| `api/app/serve.py` | 98 | 15 | 84% | The one-container process supervisor for Render: the `COMMANDS` environment override, the "child already gone" and kill-after-timeout branches of the shutdown, `supervise()` (the real signal handlers) and `main()`. Tests drive `Supervisor` with fake child commands; the signal path runs only in production. |
 | `api/jobs/handlers/plan_export.py` | 23 | 13 | 37% | The plan PDF job. WeasyPrint needs pango, which this machine lacks; the five plan PDF tests skip here and run in CI and in the Docker job. |
 | `api/app/deps.py` | 138 | 13 | 90% | The "Plaid is not configured" and "token encryption is not configured" branches of the dependency providers, which only a misconfigured deployment reaches. |
 | `api/llm/gateway.py` | 326 | 9 | 97% | Live-only branches and `FakeGateway`'s missing-fixture errors. The live gateway tests are behind the `llm_live` marker. |
 | `api/sync/plaid/client.py` | 119 | 7 | 93% | Network and non-JSON error handling around the Plaid SDK. The live sandbox test module is behind the `plaid_sandbox` marker; the rest of the provider is tested with recorded responses. |
-| `api/alembic/env.py` | 34 | 6 | 78% | Offline mode (`alembic upgrade --sql`) and the logging setup; the migration tests run online. |
-| `api/calc/data/__init__.py` | 113 | 6 | 92% | Error branches for a malformed or missing tax-year constants file. |
+| `api/calc/data/__init__.py` | 122 | 7 | 91% | Error branches for a malformed tax-year constants file (a filing status without its deduction or bracket table, an open-ended bracket that is not last, bounds out of order, a file that declares another year) and the list formatting of the known years in an `UnknownTaxYear` message. |
 | `api/db/seed/load.py` | 148 | 6 | 95% | The `main()` entry and a few error branches; tests call `load()` directly. |
-| `api/jobs/worker.py` | 93 | 5 | 95% | The heartbeat thread's failure log and the main loop's "queue unreachable" back-off. |
+| `api/alembic/env.py` | 34 | 6 | 78% | Offline mode (`alembic upgrade --sql`) and the logging setup; the migration tests run online. |
 | `api/sync/plaid/webhook.py` | 71 | 5 | 93% | Error branches in webhook handling. |
-| `api/export/pdf.py` | 10 | 4 | 60% | `render_pdf`, the WeasyPrint call; same reason as the plan PDF job. |
 
-Every other module in the report misses four statements or fewer, and a module not in the report is fully covered (`skip_covered = true`). `api/calc/`, where the money math lives, misses 9 statements in all, none of them arithmetic: the six file-loading errors in `calc/data/__init__.py` above and one `ValueError` guard each in `cashflow.py` (an unbalanced diagram), `emergency_fund.py` (a target of zero or less) and `net_worth.py` (fewer than one month).
+`api/export/pdf.py` (10 statements, 4 missed, 60%) is `render_pdf`, the WeasyPrint call, uncovered here for the same reason as the plan PDF job. Every other module in the report misses four statements or fewer, and a module not in the report is fully covered (`skip_covered = true`). `api/calc/`, where the money math lives, misses 10 statements in all, none of them arithmetic: the seven constants-file errors in `calc/data/__init__.py` above and one `ValueError` guard each in `cashflow.py` (an unbalanced diagram), `emergency_fund.py` (a target of zero or less) and `net_worth.py` (fewer than one month).
 
 ### Web (TypeScript)
 
@@ -61,9 +59,9 @@ Every other module in the report misses four statements or fewer, and a module n
 pnpm --dir web test:coverage
 ```
 
-Result: **97.57% of statements** (4,789 of 4,908), 93.77% of branches (3,885 of 4,143), 98.23% of functions (1,506 of 1,533), 98.28% of lines (4,236 of 4,310). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Nothing runs this in CI yet.
+Result: **97.76% of statements** (5,071 of 5,187), 94.22% of branches (4,099 of 4,350), 98.27% of functions (1,593 of 1,621), 98.45% of lines (4,475 of 4,545). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Nothing runs this in CI yet: the CI run and its coverage floor (`coverage.thresholds` in `web/vitest.config.mts`) are on PR #337, not merged at this commit.
 
-Files below 90% of statements:
+Files below 90% of statements (the same ten as on November 26, with the same counts):
 
 | File | Statements | Missed | Cover | Why |
 |---|---|---|---|---|
@@ -109,15 +107,19 @@ Other metrics the suites record, which are not among the nine spec targets:
 
 How the baselines were measured:
 
-- The free suites (`calc`, `categorization-rules`, `checkin`, `recurring`, `extraction-smoke`, `explain-smoke`) are deterministic and tolerate no drop. They run on every pull request (`evals-free` in `ci.yml`) and every night (`nightly.yml`). `categorization-rules` was last re-baselined on November 11, 2026 over 547 rows.
-- The LLM suites' baselines are what live runs measured, not the spec's targets, recorded with `--update-baseline` in commits of their own (`git log -- evals/baseline.json`): extraction, benefits-extraction and categorization on October 29, 2026 (the `docs/ai-log.md` entry "2026-10-29 to 2026-10-31: the live model"); categorization again on `categorize/v3` and explain and explain-w4 on October 30; explain and explain-w4 on `explain/v4` on November 1 (the entry "2026-11-01: the Why page, the plan and the app chrome in plain words"). `evals/CLAUDE.md` records each run's numbers and cost. Two things have changed since without a live run: `categorize/v4` (the `cash` category, November 11) and the two issue 223 decisions in the explain fixtures.
+- The free suites (`calc`, `categorization-rules`, `checkin`, `recurring`, `extraction-smoke`, `explain-smoke`) are deterministic and tolerate no drop. They run on every pull request (`evals-free` in `ci.yml`) and every night (`nightly.yml`). `categorization-rules` was last re-baselined on November 11, 2026 over 547 rows. On November 30 `make eval` at this commit reproduced every baseline value above for `calc` (46 cases), `categorization-rules` (547), `checkin` (22), `explain-smoke` (10) and `recurring` (2 cases; the same utility bill is the one miss); `extraction-smoke` reported itself unavailable without Tesseract.
+- The LLM suites' baselines are what live runs measured, not the spec's targets, recorded with `--update-baseline` in commits of their own (`git log -- evals/baseline.json`): extraction, benefits-extraction and categorization on October 29, 2026 (the `docs/ai-log.md` entry "2026-10-29 to 2026-10-31: the live model"); categorization again on `categorize/v3` and explain and explain-w4 on October 30; explain and explain-w4 on `explain/v4` on November 1 (the entry "2026-11-01: the Why page, the plan and the app chrome in plain words"). `evals/CLAUDE.md` records each run's numbers and cost. Two things have changed since without a live run: `categorize/v4` (the `cash` category, November 11) and the two issue 223 decisions in the explain fixtures. Since issue #353 each entry in `evals/baseline.json` is nested as `metrics` and, for an LLM suite, `prompts`, the gateway prompt versions the numbers were measured on, and a version the gateway has moved past fails the run (PR #366). The `categorization`, `explain` and `explain-w4` entries name `categorize/v3` and `explain/v4`, which produced their numbers (commit `d6362d7` corrected this provenance on November 30); the gateway now runs `categorize/v4` and `explain/v5`, so the next live run fails the prompt mismatch until its numbers are recorded with `--update-baseline`. Each spec target is also a floor (`run.FLOORS`) a run may not go under even at its baseline.
 - The nightly workflow runs only the free suites, because `ANTHROPIC_API_KEY` is not a GitHub secret (issue #145). The LLM baselines are therefore checked only when someone runs `make eval-llm` locally.
+
+## Dependency audit
+
+The `dependency-audit` job in `nightly.yml` checks the locked dependencies against the public advisory databases once a day, without installing them and without a secret: `pip-audit` over `uv export --no-dev` of `uv.lock` (every advisory fails it; pip-audit has no severity filter) and `pnpm audit --prod --audit-level high` over `web/pnpm-lock.yaml`. A finding is fixed by refreshing the lock in a PR of its own (`uv lock --upgrade-package <name>`, `pnpm --dir web update <name>`), which `.github/dependabot.yml` also proposes weekly for actions, Python and web packages. A finding that cannot be fixed yet is accepted, never silenced: its advisory id goes in `.github/pip-audit-ignore.txt` (Python) or under `pnpm.auditConfig.ignoreCves` in `web/package.json` (web), each with a line saying why and until when, and the line is removed when the upgrade lands. On November 29, 2026 the first local run found 47 advisories in four Python packages (pillow 12.3.0, brotli 1.2.0, certifi 2026.7.22, opentelemetry-api 1.45.1), all with a fixed release already published, and accepted them in the ignore file until the lock refresh; the web lock was clean. PR #369 refreshed `uv.lock` on November 30 (pillow 13, certifi, brotli, opentelemetry-api) and emptied the ignore file, which now holds only its comment header. At this commit both audits are clean: `pip-audit` 2.10.1 over the exported lock and `pnpm audit --prod --audit-level high` over the web lock each print `No known vulnerabilities found`. To reproduce locally: `uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o /tmp/req.txt && uvx pip-audit -r /tmp/req.txt --disable-pip --strict` and `pnpm --dir web audit --prod --audit-level high`.
 
 ## How to reproduce
 
 | Command | What it runs | Prerequisites |
 |---|---|---|
-| `make test` | Every Python test (api, evals, scripts) and the web unit tests | `make setup`; `TEST_DATABASE_URL` in `.env` pointing at a disposable local Postgres for the integration and RLS tests; Tesseract for the OCR tests and `evals/tests` (without it the OCR tests skip and one eval runner test errors); WeasyPrint's libraries (pango) for the plan PDF tests, which skip without them |
+| `make test` | Every Python test (api, evals, scripts) and the web unit tests | `make setup`; `TEST_DATABASE_URL` in `.env` pointing at a disposable local Postgres for the integration and RLS tests; Tesseract for the OCR tests and `evals/tests` (without it the 11 OCR tests and 2 eval runner tests skip); WeasyPrint's libraries (pango) for the plan PDF tests, which skip without them |
 | `make coverage` | The API tests with `--cov=api --cov-report=term-missing`, then `pnpm --dir web test:coverage` | The same as `make test` |
 | `make eval` | The six free eval suites against `evals/baseline.json` | Tesseract, for `extraction-smoke` |
 | `make eval-llm` | The five LLM eval suites, capped at `EVAL_MAX_COST_CENTS` (200 cents by default) | `ANTHROPIC_API_KEY` in `.env`. The first full run of every suite cost $0.77 (`docs/ai-log.md`, October 29); the nightly cap is 300 cents. |
