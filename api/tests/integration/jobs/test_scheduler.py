@@ -60,6 +60,7 @@ def test_tick_requeues_stale_running_jobs(empty_queue: Connection, user_a: Fixtu
         "pruned_jobs": 0,
         "expired": 0,
         "checkins_queued": 1,
+        "explanations_queued": 0,
         "skipped": False,
         "errors": {},
     }
@@ -300,6 +301,7 @@ def test_tick_skips_when_another_scheduler_holds_the_lock(
             "pruned_jobs": 0,
             "expired": 0,
             "checkins_queued": 0,
+            "explanations_queued": 0,
             "skipped": True,
             "errors": {},
         }

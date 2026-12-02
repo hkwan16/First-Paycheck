@@ -35,6 +35,7 @@ from db.models import (
     BenefitsPlan,
     CategoryRule,
     Explanation,
+    ExplanationJobAttempt,
     LlmCall,
     Profile,
 )
@@ -194,6 +195,7 @@ def populate_every_table(connection: Connection, user_id: uuid.UUID) -> FullUser
                 fallback=False,
             )
         )
+        session.add(ExplanationJobAttempt(user_id=user_id, decision_id=v2))
         session.add(
             LlmCall(
                 user_id=user_id,
