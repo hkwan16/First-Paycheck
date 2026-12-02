@@ -328,6 +328,45 @@ def test_0028_adds_explain_write_and_its_downgrade_drops_those_jobs(
     assert "explain.write" in job_kinds(engine)
 
 
+def test_0029_remembers_existing_explanation_jobs(
+    scratch_database: tuple[str, Engine],
+) -> None:
+    url, engine = scratch_database
+    upgrade(url, "0028_explain_write_job")
+    user = uuid.uuid4()
+    attempted = uuid.uuid4()
+    untouched = uuid.uuid4()
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO auth.users (id) VALUES (:u)"), {"u": user})
+        for decision in (attempted, untouched):
+            connection.execute(
+                text(
+                    "INSERT INTO decisions (id, user_id, calculator, inputs, result, version)"
+                    " VALUES (:id, :u, :calculator, '{}', '{}', 1)"
+                ),
+                {
+                    "id": decision,
+                    "u": user,
+                    "calculator": "k401_match" if decision == attempted else "w4",
+                },
+            )
+        connection.execute(
+            text(
+                "INSERT INTO jobs (user_id, kind, idempotency_key, status, finished_at)"
+                " VALUES (:u, 'explain.write', :key, 'dead', now())"
+            ),
+            {"u": user, "key": f"explain.write:{attempted}"},
+        )
+
+    upgrade(url, "0029_explanation_job_attempts")
+    with engine.connect() as connection:
+        assert connection.execute(
+            text("SELECT decision_id FROM explanation_job_attempts")
+        ).scalars().all() == [attempted]
+    downgrade(url, "0028_explain_write_job")
+    upgrade(url, "head")
+
+
 def rule_matches(engine: Engine) -> list[str]:
     with engine.connect() as connection:
         return list(
