@@ -1756,6 +1756,13 @@ Every entry has a dated heading and these fields, in this order. A field that do
 
 **Time saved or lost:** Not measured.
 
+**Revised before merge:** The original outcome check rejected only the exact
+8-cent token. The ordinary number allowlist also accepts whole-dollar rounded
+forms, so a draft could say "$0 refund" for the same about-even result. A
+failing unit case reproduced it. The verifier now rejects both exact and
+whole-dollar rounded outcome claims, while still allowing a matching amount
+when it describes another fact such as pay-stub withholding.
+
 ## 2026-12-02: MSW 3 test migration after shared lockfile upgrades
 
 **Task:** Bring the MSW 3.0.7 dependency PR onto current main without losing the jsdom 31 and jest-dom 8 updates, and restore frontend checks.

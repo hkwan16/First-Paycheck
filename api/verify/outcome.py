@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from calc.money import round_half_up
 from verify.numbers import extract_numbers
 
 __all__ = ["about_even_labeled_claim", "about_even_outcome_claims"]
@@ -33,12 +34,16 @@ def about_even_outcome_claims(text: str, amounts: frozenset[Decimal]) -> tuple[s
     """Money tokens presented as a refund or due amount inside the rounding band."""
     if not amounts:
         return ()
+    rounded_amounts = frozenset(Decimal(round_half_up(amount)) for amount in amounts)
     claims: list[str] = []
     for pattern in (_OUTCOME_FIRST, _MONEY_FIRST):
         for match in pattern.finditer(text):
             raw = match.group("amount") or match.group("owed")
             tokens = extract_numbers(raw)
-            if tokens and abs(tokens[0].value) in amounts:
+            if tokens and (
+                abs(tokens[0].value) in amounts
+                or (not tokens[0].has_cents and abs(tokens[0].value) in rounded_amounts)
+            ):
                 claims.append(raw)
     return tuple(claims)
 

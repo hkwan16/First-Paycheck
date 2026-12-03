@@ -172,16 +172,17 @@ def setup_of(example: str, stub: int | None) -> Any:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "amount"),
     [
-        "These entries would give you a $0.08 refund at tax time.",
-        "These entries would lead to a refund of about $0.08.",
-        "You would owe $0.08 at tax time.",
-        "You would have a balance due of $0.08.",
-        "These entries leave $0.08 due at tax time.",
+        ("These entries would give you a $0.08 refund at tax time.", "$0.08"),
+        ("These entries would lead to a refund of about $0.08.", "$0.08"),
+        ("These entries would give you a $0 refund at tax time.", "$0"),
+        ("You would owe $0.08 at tax time.", "$0.08"),
+        ("You would have a balance due of $0.08.", "$0.08"),
+        ("These entries leave $0.08 due at tax time.", "$0.08"),
     ],
 )
-def test_about_even_claim_fails_verification(text: str) -> None:
+def test_about_even_claim_fails_verification(text: str, amount: str) -> None:
     setup = setup_of("7", None)
     draft = ExplanationDraft(
         concept="Federal withholding changes what you settle at tax time.",
@@ -192,7 +193,7 @@ def test_about_even_claim_fails_verification(text: str) -> None:
     )
     check = verify_explanation(draft, setup.allowed_numbers, setup.citation_keys)
     assert not check.passed
-    assert check.numbers_unmatched == ("$0.08",)
+    assert check.numbers_unmatched == (amount,)
     assert "this outcome is about even at tax time" in check.feedback()
     assert "not one of the facts" not in check.feedback()
 
