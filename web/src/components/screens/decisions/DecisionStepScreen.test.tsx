@@ -540,3 +540,99 @@ describe('leaving a step with unsaved edits (issue 259)', () => {
     expect(leave()).toBe(true);
   });
 });
+
+const W4_TITLE = 'W-4, federal only';
+const w4Card = () => screen.getByRole('region', { name: W4_TITLE });
+const w4Link = (name: string) => within(w4Card()).getByRole('link', { name });
+
+/** The W-4 step on its inputs; `saved` puts the 401(k), health plan and W-4 decisions in place first. */
+async function renderW4Step({ saved }: { saved: boolean }) {
+  decisionsReady();
+  if (saved) {
+    savedDecision();
+    savedHealthPlan();
+    savedW4();
+  }
+  const rendered = renderWithProviders(
+    <DecisionStepScreen calculator="w4" calculators={CALCULATORS} />,
+    { advanceTimers: vi.advanceTimersByTime },
+  );
+  await within(await screen.findByRole('region', { name: W4_TITLE })).findByRole('group', {
+    name: 'Filing status',
+  });
+  return rendered;
+}
+
+/** Change the filing status: an entry the W-4 saves. */
+const editW4 = (user: Awaited<ReturnType<typeof renderW4Step>>['user']) =>
+  user.click(
+    within(within(w4Card()).getByRole('group', { name: 'Filing status' })).getByRole('button', {
+      name: 'Married filing jointly',
+    }),
+  );
+
+describe('links inside a card (issue 282)', () => {
+  let links: ReturnType<typeof linkClicks>;
+  beforeEach(() => {
+    links = linkClicks();
+  });
+  afterEach(() => links.stop());
+
+  it("asks before the W-4's link to the 401(k) step leaves an edit behind; Discard follows it", async () => {
+    const saved = saves();
+    const { user } = await renderW4Step({ saved: false });
+    await editW4(user);
+    const name = 'Save your 401(k) decision';
+    await user.click(w4Link(name));
+    expect(links.clicks).toEqual([{ name, stopped: true }]);
+    expect(dialog()).toBeVisible();
+
+    await user.click(inDialog('Discard'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(links.clicks).toEqual([
+      { name, stopped: true },
+      { name, stopped: false },
+    ]);
+    expect(saved).toEqual([]);
+  });
+
+  it('follows Why this decision on a saved decision, and asks once it is changed', async () => {
+    const { user } = await renderW4Step({ saved: true });
+    const name = 'Why this decision';
+    await user.click(w4Link(name));
+    expect(links.clicks).toEqual([{ name, stopped: false }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await editW4(user);
+    await user.click(w4Link(name));
+    expect(links.clicks[1]).toEqual({ name, stopped: true });
+    expect(dialog()).toBeVisible();
+  });
+
+  it("never holds the link that opens a new tab: the result's source", async () => {
+    const { user } = await renderW4Step({ saved: false });
+    await settle();
+    const result = within(w4Card()).getByRole('group', { name: 'Your numbers' });
+    await waitFor(() => expect(result).toHaveTextContent('at tax time'));
+    await editW4(user);
+    const name = 'IRS Publication 15-T';
+    await user.click(within(result).getByRole('link', { name }));
+    expect(links.clicks).toEqual([{ name, stopped: false }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the plan details in place without asking: a button on the step, not a link out', async () => {
+    decisionsReady();
+    const { user } = renderWithProviders(
+      <DecisionStepScreen calculator="401k_match" calculators={CALCULATORS} />,
+      { advanceTimers: vi.advanceTimersByTime },
+    );
+    const card = await screen.findByRole('region', { name: '401(k) match' });
+    const slider = await within(card).findByRole('slider', { name: /Your contribution/ });
+    fireEvent.change(slider, { target: { value: '6' } });
+    await user.click(within(card).getByRole('button', { name: 'Change plan details' }));
+    expect(within(card).getByRole('form', { name: 'Your plan details' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(links.clicks).toEqual([]);
+  });
+});
