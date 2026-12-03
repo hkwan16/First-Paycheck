@@ -122,6 +122,19 @@ def test_every_figure_is_the_field_its_key_names(
     ]
 
 
+def test_w4_refund_figure_reads_the_standing(
+    plan_user: PlanUser, client_as: Client, user_a: FixtureUser
+) -> None:
+    """Spec 016 rule 3 and spec 014 rule 10b (issue 284): the plan user's W-4 lands 8
+    cents back at 24 paychecks, about even on the W-4 card, so the figure says so."""
+    w4 = by_calculator(get_plan(client_as, user_a))["w4"]
+    assert w4["result"]["projected_standing"] == "about_even"
+    figures = {f["key"]: f for f in w4["figures"]}
+    refund = figures["result.projected_refund_cents"]
+    assert (refund["kind"], refund["value"], refund["standing"]) == ("refund", 8, "about_even")
+    assert all(f["standing"] is None for f in w4["figures"] if f is not refund)
+
+
 def test_health_figures_follow_the_selected_plan_and_usage(
     plan_user: PlanUser, client_as: Client, user_a: FixtureUser
 ) -> None:

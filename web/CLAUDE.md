@@ -1120,7 +1120,9 @@ nav's "Plan and calendar" gets its done mark when the plan's `completeness.missi
   with "Saved {date}" from `saved_on` (the person's day of the save, the date the PDF prints;
   never `created_at` in the browser's zone), the API's `figures` by their labels (`figureText` formats by
   `kind`: money, a net cost (negative reads "$260.00 ahead"), a refund ("$0.08 refund",
-  "$3,918.70 due"), a percentage as stored, a count,
+  "$3,918.70 due", or "About even" with no cents where the figure's `standing` is `about_even`:
+  the API's spec 014 rule 10b standing, copied from the saved result, worded by
+  `decisions/w4-format.ts:refundText`, issue 284), a percentage as stored, a count,
   text; a null `months_to_target` reads "Not within 10 years"; a value of the wrong type throws rather than guessing), and the explanation:
   a `confirmed` "Read the explanation" badge linking to Why, "Written before some of your
   information changed. Update the explanation" for a stale verified one (`explanationView` gives

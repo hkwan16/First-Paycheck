@@ -352,7 +352,7 @@ _TICK_PENDING = text(
 )
 
 
-def ensure_tick(*, bind: QueueBind | None = None) -> bool:
+def ensure_tick(*, bind: QueueBind | None = None, delay_seconds: int = 0) -> bool:
     """Start the tick chain when no tick is queued or running. True when one was queued.
 
     The worker calls this on startup and after every poll (issue 323), so
@@ -365,11 +365,14 @@ def ensure_tick(*, bind: QueueBind | None = None) -> bool:
         connection.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": TICK_LOCK})
         inserted = connection.execute(
             text(
-                "INSERT INTO jobs (kind) SELECT 'schedule.tick' WHERE NOT EXISTS ("
+                "INSERT INTO jobs (kind, run_after)"
+                " SELECT 'schedule.tick', now() + make_interval(secs => :delay)"
+                " WHERE NOT EXISTS ("
                 "  SELECT 1 FROM jobs WHERE kind = 'schedule.tick'"
                 "  AND status IN ('queued', 'running'))"
                 " RETURNING id"
-            )
+            ),
+            {"delay": delay_seconds},
         ).first()
     return inserted is not None
 

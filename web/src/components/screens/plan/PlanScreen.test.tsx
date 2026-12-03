@@ -97,8 +97,23 @@ describe('PlanScreen with every decision saved', () => {
     expect(figure(w4, 'Federal tax withheld per paycheck with your new W-4')).toHaveTextContent(
       '$213.67',
     );
-    // Issue 209: the sign picks the words; no "negative is owed".
-    expect(figure(w4, 'At tax time with your new W-4')).toHaveTextContent('$0.08 refund');
+    // Issue 284: the sample's 8 cents is about even on the W-4 card (spec 014 rule 10b),
+    // so the plan names no cents either.
+    expect(figure(w4, 'At tax time with your new W-4')).toHaveTextContent('About even');
+    expect(w4).not.toHaveTextContent('$0.08');
+  });
+
+  it("says a W-4 refund or amount due with its figure, by the API's standing (issue 209)", async () => {
+    const plan = samplePlan();
+    const w4Plan = plan.decisions.find((d) => d.calculator === 'w4')!;
+    const outcome = w4Plan.figures.find((f) => f.key === 'result.projected_refund_cents')!;
+    outcome.value = 240_008;
+    outcome.standing = 'refund';
+    planDb.plan = plan;
+    await open();
+    expect(figure(region('W-4, federal only'), 'At tax time with your new W-4')).toHaveTextContent(
+      '$2,400.08 refund',
+    );
   });
 
   it('dates a save on the day the API answers, the person’s, not the browser’s (issue 232)', async () => {

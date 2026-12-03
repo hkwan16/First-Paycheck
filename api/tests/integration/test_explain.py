@@ -19,6 +19,7 @@ from app.deps import get_llm_gateway, get_now
 from llm.gateway import REFUSAL_REPLY, Gateway, ScriptedGateway, ScriptStep, reply_with
 from llm.schemas import ExplanationDraft
 from retrieval.context import (
+    ABOUT_EVEN_NOTE,
     FULL_MATCH_EARNED_NOTE,
     NO_STUB_NOTE,
     STUB_DIFFERS_NOTE,
@@ -135,14 +136,14 @@ def test_pass_first_try(
     out = explain(client_as(user_a), decision)
     assert (out["attempt"], out["retries"], out["verified"], out["fallback"]) == (1, 0, True, False)
     assert out["decision_id"] == decision
-    assert out["prompt_version"] == "explain/v5"
+    assert out["prompt_version"] == "explain/v6"
     assert out["verification"]["numbers_unmatched"] == []
     assert out["verification"]["has_citation"] is True
     [citation] = out["citations"]
     assert citation["key"] == script.sent[0]["context"]["citations"][0]["key"]
     assert citation["url"].startswith("https://www.irs.gov/")
     assert citation["passage"]
-    assert rows(db_connection, decision) == [(1, 0, True, False, "explain/v5")]
+    assert rows(db_connection, decision) == [(1, 0, True, False, "explain/v6")]
     # The model saw the decision's facts and no feedback.
     context = script.sent[0]["context"]
     missed = {"label": "Match you miss per year at the rate you chose", "value": "$600.00"}
@@ -159,8 +160,8 @@ def test_fail_then_pass(
     out = explain(client_as(user_a), decision)
     assert (out["attempt"], out["retries"], out["verified"], out["fallback"]) == (2, 1, True, False)
     assert rows(db_connection, decision) == [
-        (1, 0, False, False, "explain/v5"),
-        (2, 1, True, False, "explain/v5"),
+        (1, 0, False, False, "explain/v6"),
+        (2, 1, True, False, "explain/v6"),
     ]
     assert "$123,456.78" in script.sent[1]["feedback"]
 
@@ -171,7 +172,7 @@ def test_fail_twice_falls_back(
     script(BAD, BAD)
     out = explain(client_as(user_a), decision)
     assert (out["attempt"], out["retries"], out["verified"], out["fallback"]) == (3, 1, False, True)
-    assert out["prompt_version"] == "fallback/v5"
+    assert out["prompt_version"] == "fallback/v6"
     # The plain calculator result, cited.
     assert "$1,800.00" in out["text"]
     assert "$600.00" in out["text"]
@@ -183,9 +184,9 @@ def test_fail_twice_falls_back(
         "k401.federal_brackets",
     ]
     assert rows(db_connection, decision) == [
-        (1, 0, False, False, "explain/v5"),
-        (2, 1, False, False, "explain/v5"),
-        (3, 1, False, True, "fallback/v5"),
+        (1, 0, False, False, "explain/v6"),
+        (2, 1, False, False, "explain/v6"),
+        (3, 1, False, True, "fallback/v6"),
     ]
 
 
@@ -260,7 +261,7 @@ def test_fallback_states_the_pay_stub_rate(
     decision_id = save(client_as(user_a), ISSUE_132)
     script(REFUSAL_REPLY)
     out = explain(client_as(user_a), decision_id)
-    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v5")
+    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v6")
     assert "Your latest pay stub shows 3% going to your 401(k)" in out["text"]
     assert "already" not in out["text"]
 
@@ -328,8 +329,8 @@ def test_a_choice_that_costs_nothing_is_not_verified(
     script(zero_cost_draft(sentence), GOOD)
     out = explain(client_as(user_a), decision_id)
     assert rows(db_connection, decision_id) == [
-        (1, 0, False, False, "explain/v5"),
-        (2, 1, True, False, "explain/v5"),
+        (1, 0, False, False, "explain/v6"),
+        (2, 1, True, False, "explain/v6"),
     ]
     assert sentence not in out["text"]
     first = db_connection.execute(
@@ -365,7 +366,7 @@ def test_gateway_error_falls_back(
     script(REFUSAL_REPLY)
     out = explain(client_as(user_a), decision)
     assert (out["attempt"], out["retries"], out["fallback"]) == (1, 0, True)
-    assert rows(db_connection, decision) == [(1, 0, False, True, "fallback/v5")]
+    assert rows(db_connection, decision) == [(1, 0, False, True, "fallback/v6")]
     # The refusal is in the ledger.
     statuses = db_connection.execute(
         text("SELECT status::text FROM llm_calls WHERE user_id = :u AND purpose = 'explain'"),
@@ -605,7 +606,7 @@ def test_health_plan_fallback_is_cited(
     decision_id = save_other(client, "health_plans", "/calc/health-plans", inputs)
     script(BAD, BAD)
     out = explain(client, decision_id)
-    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v5")
+    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v6")
     assert [c["key"] for c in out["citations"]] == [
         "health.hdhp_definition",
         "health.hsa_limit",
@@ -641,6 +642,56 @@ W4_EXAMPLE_5: dict[str, Any] = {
     "other_jobs_withholding_cents": 39_000,
 }
 
+W4_EXAMPLE_7: dict[str, Any] = {
+    "salary_cents": 8_000_000,
+    "pay_periods_per_year": 24,
+    "filing_status": "single",
+    "tax_year": 2026,
+    "other_income_cents": 200_000,
+    "deductions_cents": 500_000,
+}
+
+
+def test_about_even_refund_claim_cannot_be_stored_as_verified(
+    script: Script, client_as: Client, user_a: FixtureUser, db_connection: Connection
+) -> None:
+    """Spec 014 example 7: eight cents remains an allowed result number, but
+    claiming it as a refund contradicts the standing on the W-4 and Plan."""
+    client = client_as(user_a)
+    decision_id = save_other(client, "w4", "/calc/w4", W4_EXAMPLE_7)
+    bad = reply_with(
+        ExplanationDraft(
+            concept="Federal withholding changes what you settle at tax time.",
+            text="These entries would give you a $0.08 refund at tax time.",
+            numbers=[],
+            what_ifs=[],
+            citation_keys=["w4.percentage_method"],
+        )
+    )
+    script(bad, bad)
+    out = explain(client, decision_id)
+    assert out["fallback"] is True
+    assert out["verified"] is False
+    assert "come out about even at tax time" in out["text"]
+    assert "$0.08 refund" not in out["text"]
+    assert rows(db_connection, decision_id) == [
+        (1, 0, False, False, "explain/v6"),
+        (2, 1, False, False, "explain/v6"),
+        (3, 1, False, True, "fallback/v6"),
+    ]
+    attempts = db_connection.execute(
+        text(
+            "SELECT verified, verification FROM explanations WHERE decision_id = :d"
+            " ORDER BY created_at, attempt"
+        ),
+        {"d": decision_id},
+    ).all()
+    assert attempts[0].verification["numbers_unmatched"] == ["$0.08"]
+    assert attempts[1].verification["numbers_unmatched"] == ["$0.08"]
+    assert attempts[2].verification["numbers_unmatched"] == []
+    assert all(not attempt.verified for attempt in attempts)
+    assert "$0.08" in script.sent[1]["feedback"]
+
 
 def test_w4_decision_is_explained_with_its_citations(
     script: Script, client_as: Client, user_a: FixtureUser, db_connection: Connection
@@ -664,7 +715,7 @@ def test_w4_decision_is_explained_with_its_citations(
     ]
     facts = {fact["label"]: fact["value"] for fact in context["facts"]}
     assert facts["Projected balance due with these entries"] == "$2,360.08"
-    assert rows(db_connection, decision_id) == [(1, 0, True, False, "explain/v5")]
+    assert rows(db_connection, decision_id) == [(1, 0, True, False, "explain/v6")]
 
 
 def test_w4_fallback_is_cited(script: Script, client_as: Client, user_a: FixtureUser) -> None:
@@ -672,7 +723,7 @@ def test_w4_fallback_is_cited(script: Script, client_as: Client, user_a: Fixture
     decision_id = save_other(client, "w4", "/calc/w4", W4_EXAMPLE_5)
     script(BAD, BAD)
     out = explain(client, decision_id)
-    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v5")
+    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v6")
     assert out["verification"]["numbers_unmatched"] == []
     assert [c["key"] for c in out["citations"]] == [
         "w4.percentage_method",
@@ -740,12 +791,13 @@ def test_w4_context_has_the_pay_stub_withholding(
         },
     ]
     facts = facts_sent(script)
-    assert facts["Projected refund with these entries"] == "$0.02"
+    # The entries' 2 cents are about even (spec 014 rule 10b, issue 284): no figure.
+    assert "Projected refund with these entries" not in facts
     assert facts["Projected balance due at your pay stub's withholding"] == "$3,918.70"
-    assert context["notes"][0] == W4_STUB_DIFFERS_NOTE
+    assert context["notes"][:2] == [W4_STUB_DIFFERS_NOTE, ABOUT_EVEN_NOTE]
     # The fake's draft states the stub's $272.44, which the verifier allows.
     assert "your latest pay stub withholds per paycheck: $272.44." in out["text"]
-    assert rows(db_connection, decision_id) == [(1, 0, True, False, "explain/v5")]
+    assert rows(db_connection, decision_id) == [(1, 0, True, False, "explain/v6")]
 
 
 def test_w4_fallback_states_the_pay_stub_withholding(
@@ -756,7 +808,7 @@ def test_w4_fallback_states_the_pay_stub_withholding(
     decision_id = save_other(client, "w4", "/calc/w4", W4_ISSUE_181)
     script(REFUSAL_REPLY)
     out = explain(client, decision_id)
-    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v5")
+    assert (out["fallback"], out["prompt_version"]) == (True, "fallback/v6")
     assert out["verification"]["numbers_unmatched"] == []
     assert "These Form W-4 entries would withhold $423.16" in out["text"]
     assert "Your latest pay stub withholds $272.44 a paycheck now." in out["text"]

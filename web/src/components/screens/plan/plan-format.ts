@@ -10,14 +10,16 @@ import type {
 import { calculatorIdOf, savedCountText, savedCountTone } from '@/lib/decisions';
 import type { Hue, Tone } from '@/lib/design/tone';
 import { isExplained } from '@/lib/explanations';
-import { formatMoney, formatNetCost, formatNumber, formatRate, formatRefund } from '@/lib/money';
+import { formatMoney, formatNetCost, formatNumber, formatRate } from '@/lib/money';
 import { CALCULATOR_CARDS } from '../decisions/DecisionCard';
+import { refundText } from '../decisions/w4-format';
 
 /*
  * Words for the Plan screen (spec 016). Every figure is a field of
  * `GET /plan`, formatted as its `kind` says (a negative `net_cost` reads as an
- * amount ahead, spec 012 rule 17, and a `refund` as a refund or an amount due,
- * spec 016 rule 3); nothing is added, compared or rounded here.
+ * amount ahead, spec 012 rule 17, and a `refund` as a refund or an amount due, or
+ * "About even" by the API's standing, spec 016 rule 3 and spec 014 rule 10b);
+ * nothing is added, compared or rounded here.
  */
 
 /** The emergency fund's months figure is null when the target is past the 10-year horizon. */
@@ -45,8 +47,9 @@ export function figureText(figure: PlanFigure): string {
       // A health plan's yearly net cost: a negative one reads as an amount ahead.
       return formatNetCost(expect(figure, isNumber));
     case 'refund':
-      // The W-4's refund at tax time: a negative one is an amount due.
-      return formatRefund(expect(figure, isNumber));
+      // The W-4's refund at tax time: a negative one is an amount due, and inside
+      // payroll's rounding band the API's standing says about even (issue 284).
+      return refundText(expect(figure, isNumber), figure.standing);
     case 'percent':
       return formatRate(expect(figure, isString));
     case 'count':

@@ -25,13 +25,13 @@ from calc.health_plans import HealthPlansInput, HealthPlansResult
 from calc.k401 import K401MatchInput, K401MatchResult, RateChange, RateCosts, rate_costs
 from calc.pay_stub import StubRate, StubWithholding, stub_rate, stub_withholding
 from calc.types import STORED
-from calc.w4 import AtWithholding, W4Input, W4Result, at_withholding
+from calc.w4 import AtWithholding, Standing, W4Input, W4Result, at_withholding
 from db.enums import CalculatorKind
 from llm.schemas import ExplainCitation, ExplainContext, ExplainFact, ExplanationDraft
 from retrieval.benefits_search import BenefitsPassage
 from retrieval.citations import Citation
 from verify.allowed import AllowedNumbers
-from verify.fallback import fallback_draft
+from verify.fallback import at_stub_standing, fallback_draft
 from verify.format import dollars, net_cost, percent
 from verify.numbers import extract_numbers
 
@@ -432,6 +432,12 @@ BALANCE_DUE_NOTE = (
     " year's tax."
 )
 EVEN_NOTE = "With these entries what is withheld would match the projected tax for the year."
+# Spec 014 rule 10b (issue 284): inside payroll's rounding band the W-4 card says
+# about even, so the explanation does too, and no fact gives the cents.
+ABOUT_EVEN_NOTE = (
+    "With these entries the projection is about even: any refund or balance due is within"
+    " the rounding payroll is allowed, too small to tell from zero."
+)
 # The outcome at the stub's withholding, when it differs from the entries'.
 STUB_REFUND_NOTE = (
     "At what the latest pay stub withholds, the year ends in a refund: more is withheld than"
@@ -445,9 +451,23 @@ STUB_EVEN_NOTE = (
     "At what the latest pay stub withholds, what is withheld matches the projected tax for the"
     " year."
 )
+STUB_ABOUT_EVEN_NOTE = (
+    "At what the latest pay stub withholds, the year ends about even: any refund or balance"
+    " due is within the rounding payroll is allowed, too small to tell from zero."
+)
+SUGGESTED_ABOUT_EVEN_NOTE = (
+    "With the suggested entries the projection is about even: any refund or balance due is"
+    " within the rounding payroll is allowed."
+)
 
 
-def _by_sign(cents: int, refund: str, balance_due: str, even: str) -> str:
+def _outcome_note(
+    cents: int, standing: Standing | None, refund: str, balance_due: str, even: str, about: str
+) -> str:
+    """The note for a refund: by its standing when the result carries one (spec 014
+    rule 10b), else by its sign, as for a result stored before the rule."""
+    if standing == "about_even":
+        return about
     if cents > 0:
         return refund
     return balance_due if cents < 0 else even
@@ -504,12 +524,26 @@ def w4_notes(
     case = stub_withholding(result.withholding_per_paycheck_cents, pay_stub_withholding_cents)
     notes = [
         W4_STUB_NOTES[case],
-        _by_sign(result.projected_refund_cents, REFUND_NOTE, BALANCE_DUE_NOTE, EVEN_NOTE),
+        _outcome_note(
+            result.projected_refund_cents,
+            result.projected_standing,
+            REFUND_NOTE,
+            BALANCE_DUE_NOTE,
+            EVEN_NOTE,
+            ABOUT_EVEN_NOTE,
+        ),
     ]
     at_stub = _at_stub(data, result, pay_stub_withholding_cents)
     if at_stub is not None:
         notes.append(
-            _by_sign(at_stub.refund_cents, STUB_REFUND_NOTE, STUB_BALANCE_DUE_NOTE, STUB_EVEN_NOTE)
+            _outcome_note(
+                at_stub.refund_cents,
+                at_stub_standing(data, result, at_stub),
+                STUB_REFUND_NOTE,
+                STUB_BALANCE_DUE_NOTE,
+                STUB_EVEN_NOTE,
+                STUB_ABOUT_EVEN_NOTE,
+            )
         )
     if data.multiple_jobs:
         notes.append(STEP2_NOTE if data.other_jobs_wages_cents > 0 else STEP2_ALONE_NOTE)
@@ -519,6 +553,8 @@ def w4_notes(
         "increase_deductions": [ADD_DEDUCTIONS_NOTE],
         "none": [],
     }[result.suggestion]
+    if result.suggestion != "none" and result.suggested_standing == "about_even":
+        notes.append(SUGGESTED_ABOUT_EVEN_NOTE)
     if 0 < result.projected_tax_cents <= data.dependents_credit_cents:
         notes.append(CREDITS_EXCEED_NOTE)
     if result.k401_capped:
@@ -526,11 +562,15 @@ def w4_notes(
     return notes
 
 
-def _refund_fact(label: str, cents: int) -> ExplainFact:
-    """A refund as itself, a balance due by its size under its own label."""
+def _refund_facts(label: str, cents: int, standing: Standing | None) -> list[ExplainFact]:
+    """A refund as itself, a balance due by its size under its own label; none at all
+    when the standing is about even (spec 014 rule 10b, issue 284), so no fact gives
+    cents the W-4 card does not: its note says about even instead."""
+    if standing == "about_even":
+        return []
     if cents < 0:
-        return ExplainFact(label=label.replace("refund", "balance due"), value=dollars(-cents))
-    return ExplainFact(label=label, value=dollars(cents))
+        return [ExplainFact(label=label.replace("refund", "balance due"), value=dollars(-cents))]
+    return [ExplainFact(label=label, value=dollars(cents))]
 
 
 def _w4_facts(
@@ -577,11 +617,17 @@ def _w4_facts(
             "Projected federal income tax for the year after credits",
             result.projected_tax_after_credits_cents,
         ),
-        _refund_fact("Projected refund with these entries", result.projected_refund_cents),
     ]
+    facts += _refund_facts(
+        "Projected refund with these entries",
+        result.projected_refund_cents,
+        result.projected_standing,
+    )
     if at_stub is not None:
-        facts.append(
-            _refund_fact("Projected refund at your pay stub's withholding", at_stub.refund_cents)
+        facts += _refund_facts(
+            "Projected refund at your pay stub's withholding",
+            at_stub.refund_cents,
+            at_stub_standing(data, result, at_stub),
         )
     facts += [
         fact("Projected taxable income", result.projected_taxable_income_cents),
@@ -628,10 +674,10 @@ def _w4_facts(
             )
         if result.suggested_deductions_cents != data.deductions_cents:
             facts.append(fact("Suggested Step 4(b) deductions", result.suggested_deductions_cents))
-        facts.append(
-            _refund_fact(
-                "Projected refund with the suggested entries", result.suggested_refund_cents
-            )
+        facts += _refund_facts(
+            "Projected refund with the suggested entries",
+            result.suggested_refund_cents,
+            result.suggested_standing,
         )
     facts += [
         fact("Salary", data.salary_cents),
@@ -799,6 +845,17 @@ def explain_setup(
             pay_stub_withholding_cents=pay_stub_withholding_cents,
         ),
     )
+    about_even: set[Decimal] = set()
+    if calculator == CalculatorKind.W4:
+        entries = W4Input.model_validate(inputs, context=STORED)
+        projected = W4Result.model_validate(result)
+        if projected.projected_standing == "about_even":
+            about_even.add(Decimal(abs(projected.projected_refund_cents)) / 100)
+        if projected.suggestion != "none" and projected.suggested_standing == "about_even":
+            about_even.add(Decimal(abs(projected.suggested_refund_cents)) / 100)
+        at_stub = _at_stub(entries, projected, pay_stub_withholding_cents)
+        if at_stub is not None and at_stub_standing(entries, projected, at_stub) == "about_even":
+            about_even.add(Decimal(abs(at_stub.refund_cents)) / 100)
     return ExplainSetup(
         context=explain_context(
             calculator,
@@ -810,7 +867,11 @@ def explain_setup(
             pay_stub_withholding_cents=pay_stub_withholding_cents,
         ),
         # Rule 14a: no 401(k) cost the context gives is zero (rule 7c).
-        allowed_numbers=replace(allowed, zero_cost=calculator != CalculatorKind.K401_MATCH),
+        allowed_numbers=replace(
+            allowed,
+            zero_cost=calculator != CalculatorKind.K401_MATCH,
+            about_even_outcomes=frozenset(about_even),
+        ),
         citation_keys=keys,
         fallback=fallback_draft(
             calculator,

@@ -154,7 +154,7 @@ Rules:
   ATM withdrawals out of `transfer`, spec 003 rule 9d, issue 250),
   `extract_pay_stub` (`extract_pay_stub/v2`: a dash or `0.00` printed on a line is 0
   tied to that line, not null; spec 005 rule 1a, issue 195), `extract_benefits`
-  (`extract_benefits/v2`), `explain` (`explain/v5`), `judge_rate_claim`
+  (`extract_benefits/v2`), `explain` (`explain/v6`), `judge_rate_claim`
   (`judge_rate_claim/v1`, schema `RateClaimVerdict`; spec 008 rule 24a), the
   explain eval's judge of whether a final explanation calls the chosen 401(k)
   rate the one in effect, and `judge_withholding_claim`
@@ -533,9 +533,10 @@ explanation, `GET /calendar` shows the check it implies.
   decision, which is immutable. The verifier checks numbers and citations
   only; whether drafts call the chosen rate the one in effect is the explain
   eval's `rate_framing` metric, read by `Gateway.judge_rate_claim`, not a
-  check. The gateway sends `explain/v5` (v4, issue 204: shorter, whole
+  check. The gateway sends `explain/v6` (v4, issue 204: shorter, whole
   dollars at $100 and over, no quoted passages; v5, issue 223: the costs
-  below); fallback rows are `fallback/v5`.
+  below; v6, issue 284: about even, under W-4 withholding); fallback rows are
+  `fallback/v6`.
 - **Every 401(k) cost names its move, and none is zero** (spec 008 rule 7c,
   issue 223). `calc/k401.py:rate_change(data, from_pct)` (spec 006 rule 15) is
   what the chosen rate takes from each paycheck against another rate, signed,
@@ -859,7 +860,15 @@ adds the `calendar_kind` label `w4_submit`; no new table or function.
   version dismisses the old one.
 - **Explain.** `retrieval/context.py` has W-4 facts (numbers only) and
   `w4_notes` (no digits), both beside what the newest stub withholds (spec 008
-  rule 7b, above); `verify/fallback.py` writes the W-4 fallback.
+  rule 7b, above); `verify/fallback.py` writes the W-4 fallback. **About even**
+  (spec 014 rule 10b, issue 284): where the stored result's `projected_standing`
+  (or `suggested_standing`, or `calc/w4.py:standing` over `at_withholding`'s
+  refund at the stub, read only for a result that carries standings,
+  `verify/fallback.py:at_stub_standing`) is `about_even`, `_refund_facts` gives
+  no refund fact, the note says about even (`ABOUT_EVEN_NOTE`,
+  `STUB_ABOUT_EVEN_NOTE`, `SUGGESTED_ABOUT_EVEN_NOTE`), the fallback says "you
+  would come out about even at tax time" and `explain/v6` tells the model to say
+  so and work out no figure. A result stored before the rule follows the sign.
   Citations: `db/seed/irs_citations/w4.yaml` (Pub 15-T web edition, the 2026
   Form W-4, IR-2025-103, the 401(k) Resource Guide). The verifier skips Form
   W-4 step numbers ("Step 2", "Steps 3") the way it skips "Form 1040".
@@ -977,7 +986,10 @@ table `plan_exports` (`enable_rls`, SELECT and INSERT only).
 - **`GET /plan`** (`app/plan.py:build_plan`, shared with the worker): the
   current decisions in `calculator_kind` order with `figures` (fields copied by
   their path, `inputs.x` or `result.plans[i].y`; no arithmetic, a test follows
-  every key), the explanation status from the latest row (`verified`,
+  every key; the W-4's `refund` figure carries `standing` from the stored
+  `result.projected_standing`, spec 014 rule 10b, so `verify/format.py:refund`
+  and the web's `refundText` print "About even" with no cents where the W-4 card
+  does, issue 284), the explanation status from the latest row (`verified`,
   `fallback`, `none`) with its citations and `stale`, `GET /goals`'s goals (`goal_out`),
   open events (`db/calendar.py`) due by today + 90 days, the overdue ones
   included and marked, ordered by `due_at`, `kind`, `id`, the newest pay stub and `completeness`. A total the plan needs belongs

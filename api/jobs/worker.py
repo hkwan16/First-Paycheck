@@ -89,9 +89,11 @@ class Worker:
         self._queue_bind = queue_bind
         self._user_bind = user_bind
         self._heartbeat_seconds = heartbeat_seconds
+        self._last_job_was_dead_tick = False
 
     def run_once(self) -> bool:
         """Run one due job. False when there was none."""
+        self._last_job_was_dead_tick = False
         job = queue.dequeue(bind=self._queue_bind)
         if job is None:
             return False
@@ -119,6 +121,7 @@ class Worker:
                 outcome = status.value if status else "no longer running"
                 # A job that gave up is an error (and a Sentry event); a retry is not.
                 dead = status is JobStatus.DEAD
+                self._last_job_was_dead_tick = dead and job.kind is JobKind.SCHEDULE_TICK
                 logger.log(
                     logging.ERROR if dead else logging.WARNING,
                     "job failed",
@@ -146,7 +149,12 @@ class Worker:
             try:
                 worked = self.run_once()
                 # Re-arm a dead tick even when other jobs keep the worker busy.
-                scheduler.ensure_tick(bind=self._queue_bind)
+                scheduler.ensure_tick(
+                    bind=self._queue_bind,
+                    delay_seconds=scheduler.TICK_INTERVAL_SECONDS
+                    if self._last_job_was_dead_tick
+                    else 0,
+                )
             except Exception:
                 # The queue itself failed (database unreachable): back off.
                 logger.exception("worker loop error")

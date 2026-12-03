@@ -48,6 +48,9 @@ class AllowedNumbers:
     # Whether a draft may say a cost is zero (rule 14a): false for a 401(k)
     # decision, whose context never gives a zero cost (rule 7c).
     zero_cost: bool = True
+    # Exact dollar values of W-4 outcomes the calculator calls about even.
+    # These remain ordinary allowed money when used for another purpose.
+    about_even_outcomes: frozenset[Decimal] = frozenset()
 
     @classmethod
     def from_decision(cls, *documents: Mapping[str, Any]) -> AllowedNumbers:
