@@ -1816,3 +1816,34 @@ when it describes another fact such as pay-stub withholding.
 **Fix:** Keep initial worker startup immediate, but schedule a replacement for a dead tick after the normal 60-second interval.
 
 **Time saved or lost:** Not measured.
+
+## 2026-12-04: the December 4 survey of `main`, seven issues, and eight PRs built one subagent per issue (issues 393 to 399, 290, 408)
+
+**Task:** Four days after the last round, read `main` at `2127023` (1,025 commits; 122 PRs merged, 3 open; 9 issues open) for what still needed fixing, file an issue for each thing verified against the code, and raise a PR per issue.
+
+**Tool:** Claude Code (Fable 5.1), the coordinating session, for the survey, the issues and the PRs; one subagent per issue, each in its own worktree with its own test database, orchestrated from the main session.
+
+**Prompt or skill:** For each agent: the issue body, the binding `CLAUDE.md` files, spec before test before code, the failing test first, the gate command, no push and no GitHub action; report the diff, what failed first and the gate's real output.
+
+**What it produced:**
+- Seven issues (#393 to #399), each re-checked against the code before filing: the report and quality page a week behind `main`; five drifted docs; Node pinned in three places with three values; six fixed waits in the e2e specs and axe only on sample screens; two list-join styles and formatters outside `lib/`; live regions mounted with their text and calculator headlines announced on every recalculation; a monthly check-in whose job died never queued again that month. Plus the backlog YAML half of #290 (the board write needs the `project` scope the session's token lacks).
+- #400 (#394): the plan's M10 row, the technical spec's upload rows, spec 001 rule 9 (`api/db/rls.py`, `public.current_user_id()`), the pre-commit header, the scripts list in `CLAUDE.md` and its mirror; then, from a finding of the #399 agent, the migration list in `api/CLAUDE.md` and spec 001's table and head line, which still ended at `0028` though `0029_explanation_job_attempts` had merged on December 2.
+- #401 (#395): `web/.nvmrc` at `22.23.5`, read by `node-version-file` in `ci.yml`, `web.yml` and `nightly.yml`; hkwan16 confirms Vercel's Node major.
+- #402 (#290): `docs/backlog.yaml` from 204 to 274 entries, 70 added and 5 fixed, one per GitHub issue.
+- #403 (#397): `lib/text.ts:joinList`, `formatDate` styles (`full`, `month-day`, `long-month-year`, `month`, `month-short`) and `formatMoney(cents, { compact: true })`, every inline formatter replaced.
+- #404 (#398): three status regions always rendered (`sr-only` while empty) and filled later; `decisions/ResultStatus.tsx` with `useSettledText` announcing one headline per settled result; the visible headlines lost `aria-live`; spec 018 rule 18. The PR body says what a VoiceOver reviewer should hear.
+- #405 (#396): five of six `waitForTimeout` calls became conditions (animations settled, `scrollend`, no row left to confirm); the sixth is `viewerPause`, the demo recording's reading hold, named and justified; `support/a11y.ts` and `support/settled.ts`; `alpha.spec.ts` audits nine real-API screens with axe, none with a finding.
+- #406 (#399): spec 015 rule 14 keys the month's jobs by attempt (`checkin.monthly:YYYY-MM`, `:2`, `:3`); the tick's single INSERT per month skips users with a check-in and inserts the next key when no keyed job is live and fewer than three are dead; pruning keeps every attempt key of a current month; no migration, because a month's job is only queued during that month.
+- #407 (#393): the report and `docs/quality.md` re-measured at `2127023` (3,221 tests collected, API 98%, web 97.66% statements, calc 50 of 50, both audits clean, one GitHub review on 122 merged PRs), a paragraph on that review and `008996f0`, a Round 6 table, the 23 December 2 merges with UTC times.
+
+**What was wrong:**
+- The scratchpad worktrees from November 30 were gone (routine cleanup); `git worktree prune` and fresh worktrees from the origin branches.
+- Playwright 1.65.1 wants Chromium build 1255; after `playwright install chromium` the 15 darwin visual baselines differ by about 0.01 on pristine `main` too. Local only (CI compares Linux baselines), left for a baseline commit of their own.
+- `api/CLAUDE.md` and spec 001 named `0028_explain_write_job` as the migration head six days after hkwan16's `0029` merged; the #399 agent noticed it while choosing not to add a table of its own. Fixed on #400.
+- #399's first design question: an attempt table like `0029`'s, or key suffixes. The explain backfill needs a marker because its jobs are pruned while the decision stays a candidate forever; a month's check-in is only queued during that month and pruning already exempts the current month's keys, so the jobs table holds the whole state.
+
+**How it was caught:** Each candidate was re-checked against the code before filing (two from the November 30 list had already been fixed by hkwan16's December 2 commits and were dropped). Tests red first on #403 to #406; `grep -rn waitForTimeout web/e2e` on #405; `make coverage` and `make eval` re-run for #407. CI's first run on every one of the eight PRs was green, #405's including the real-API Playwright job where the two Plaid-dependent axe audits run; #400 re-ran after the two migration-head commits.
+
+**Fix:** The eight PRs above, each with hkwan16 requested as reviewer, none merged by the session.
+
+**Time saved or lost:** Not measured.
