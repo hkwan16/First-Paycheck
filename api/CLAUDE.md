@@ -279,9 +279,9 @@ Rules:
   `0018_check_in_last_run_at`, `0019_explanation_context_digest`,
   `0020_pay_stub_superseded_by`, `0021_paycheck_change`, `0022_deadline_dates`,
   `0023_salary_pay_stub`, `0024_document_review_draft`,
-  `0025_account_role_fits_kind`, `0026_the_persons_day`, `0027_remove_documents`
-  and `0028_explain_write_job` (each revises the one before it); the head is
-  `0028_explain_write_job`.
+  `0025_account_role_fits_kind`, `0026_the_persons_day`, `0027_remove_documents`,
+  `0028_explain_write_job` and `0029_explanation_job_attempts` (each revises the
+  one before it); the head is `0029_explanation_job_attempts`.
 - Adding an enum label is `ALTER TYPE ... ADD VALUE IF NOT EXISTS` (with
   `AFTER` when the order means something, as `by_kind` does for
   `account_kind`); the downgrade maps the rows that use it and rebuilds the

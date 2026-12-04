@@ -56,7 +56,8 @@ api/        FastAPI app and worker (Python 3.12, uv). See api/CLAUDE.md.
 web/        Next.js client (pnpm). See web/CLAUDE.md.
 evals/      eval runner, suites, fixtures, baseline.json. See evals/CLAUDE.md.
 docs/       technical spec, plan, specs/NNN-*.md, mockup/, backlog.yaml, ai-log.md
-scripts/    sync_backlog.py, check_no_em_dash.py, dev.sh, record_plaid_fixtures.py
+scripts/    sync_backlog.py, check_no_em_dash.py, dev.sh, record_plaid_fixtures.py,
+            e2e_stack.py (make e2e-full and e2e.yml), git-hooks/ (the pre-commit hook)
 ```
 
 ## Commands
