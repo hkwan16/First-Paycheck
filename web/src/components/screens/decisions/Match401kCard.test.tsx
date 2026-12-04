@@ -187,6 +187,41 @@ describe('Match401kCard calculating', () => {
     expect(within(card()).getByText('Changes not saved')).toBeInTheDocument();
     expect(saveButton()).toHaveTextContent('Save changes');
   });
+  it('announces a result once it has settled, not at every step of a drag (issue 398)', async () => {
+    savedDecision();
+    await renderReady();
+    const status = within(card()).getByRole('status');
+    // The headline itself is not a live region: the status speaks for it.
+    expect(within(result()).queryByText(/match/, { selector: '[aria-live]' })).toBeNull();
+    // The first result is announced once it has been current for a beat.
+    await act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+    expect(status).toHaveTextContent('At 4% you would capture the full $2,600 match');
+
+    const announced: { text: string; at: number }[] = [];
+    const observer = new MutationObserver(() =>
+      announced.push({ text: status.textContent ?? '', at: Date.now() }),
+    );
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+
+    // Three moves, each answered before the next, none a beat after its answer.
+    let landedAt = 0;
+    for (const percent of [1, 2, 3]) {
+      drag(percent);
+      await settle();
+      await waitFor(() => expect(result()).not.toHaveAttribute('aria-busy', 'true'));
+      landedAt = Date.now();
+      // The headline shows each step as it lands.
+      expect(result()).toHaveTextContent(`At ${percent}% you would leave`);
+    }
+    expect(announced).toEqual([]);
+    expect(status).toHaveTextContent('At 4% you would capture the full $2,600 match');
+
+    await act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+    observer.disconnect();
+    expect(announced.map((a) => a.text)).toEqual(['At 3% you would leave $650 of match behind']);
+    // Measured on the test clock: the announcement waited a beat after the last result.
+    expect(announced[0]!.at - landedAt).toBeGreaterThanOrEqual(CALC_DEBOUNCE_MS);
+  });
 });
 
 describe('Match401kCard and the rate the pay stub shows (spec 006 rule 14, issue 132)', () => {

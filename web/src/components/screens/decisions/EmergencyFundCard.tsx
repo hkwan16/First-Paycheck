@@ -50,6 +50,7 @@ import {
 import { EmergencyGoal } from './EmergencyGoal';
 import { FundResultRows } from './FundResultRows';
 import { PayScheduleForm } from './PaySchedule';
+import { ResultStatus } from './ResultStatus';
 
 const CALC_PATH = '/calc/emergency-fund';
 /** The target slider's range: the product suggests 3 to 6 months; the calculator takes up to 12. */
@@ -295,6 +296,7 @@ interface FundResultProps {
 /** The result panel: every figure is a field of the calculator's result. */
 function FundResult({ inputs, missing, calc, periods, monthsValue }: FundResultProps) {
   const result = calc.data;
+  const headline = result && inputs !== null && !calc.isError ? fundHeadline(result) : null;
   let content: ReactNode;
   if (inputs === null) {
     content = (
@@ -311,9 +313,7 @@ function FundResult({ inputs, missing, calc, periods, monthsValue }: FundResultP
   } else if (result) {
     content = (
       <>
-        <div className={cn('text-headline font-bold', toneText.teal)} aria-live="polite">
-          {fundHeadline(result)}
-        </div>
+        <div className={cn('text-headline font-bold', toneText.teal)}>{headline}</div>
         <Bar
           tone={fundBarTone(result)}
           value={Number(result.funded_pct)}
@@ -340,13 +340,16 @@ function FundResult({ inputs, missing, calc, periods, monthsValue }: FundResultP
     );
   }
   return (
-    <Tile
-      tone="teal"
-      role="group"
-      aria-label="Your numbers"
-      aria-busy={(inputs !== null && calc.isBusy) || undefined}
-    >
-      {content}
-    </Tile>
+    <>
+      <Tile
+        tone="teal"
+        role="group"
+        aria-label="Your numbers"
+        aria-busy={(inputs !== null && calc.isBusy) || undefined}
+      >
+        {content}
+      </Tile>
+      <ResultStatus text={headline} current={calc.isCurrent} />
+    </>
   );
 }

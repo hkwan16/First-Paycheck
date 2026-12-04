@@ -28,6 +28,7 @@ import {
   usageLabel,
   USAGES,
 } from './health-plan-format';
+import { ResultStatus } from './ResultStatus';
 
 export const HEALTH_CALC_PATH = '/calc/health-plans';
 
@@ -54,6 +55,8 @@ export function PlanResult({
   taxYear,
 }: PlanResultProps) {
   const result = calc.data;
+  const compared = result && plans && result.plans.length === plans.length;
+  const spoken = compared && inputs !== null && !calc.isError ? headline(result, usage) : null;
   let content: ReactNode;
   if (inputs === null) {
     content = (
@@ -67,7 +70,7 @@ export function PlanResult({
         {apiErrorMessage(calc.error, 'Could not work out your numbers. Try again in a moment.')}
       </Notice>
     );
-  } else if (result && plans && result.plans.length === plans.length) {
+  } else if (compared) {
     content = (
       <Comparison
         result={result}
@@ -89,14 +92,17 @@ export function PlanResult({
     );
   }
   return (
-    <Tile
-      tone="coral"
-      role="group"
-      aria-label="Your numbers"
-      aria-busy={(inputs !== null && calc.isBusy) || undefined}
-    >
-      {content}
-    </Tile>
+    <>
+      <Tile
+        tone="coral"
+        role="group"
+        aria-label="Your numbers"
+        aria-busy={(inputs !== null && calc.isBusy) || undefined}
+      >
+        {content}
+      </Tile>
+      <ResultStatus text={spoken} current={calc.isCurrent} />
+    </>
   );
 }
 
@@ -133,9 +139,7 @@ function Comparison({ result, plans, usage, scenarios, selected, taxYear }: Comp
 
   return (
     <>
-      <div className={cn('text-headline font-bold', toneText.coral)} aria-live="polite">
-        {headline(result, usage)}
-      </div>
+      <div className={cn('text-headline font-bold', toneText.coral)}>{headline(result, usage)}</div>
       <PlanTerms />
       <div
         role="region"
