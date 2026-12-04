@@ -29,8 +29,8 @@ Alembic revisions `0001_roles` through `0026_the_persons_day`, the SQLAlchemy mo
 
 ### Row-level security
 
-9. `alembic/rls.py:enable_rls(table)` runs `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, and creates the owner policy `FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid())`. Every table gets it unless listed under exceptions.
-10. The API connects as role `app_api` and, per request, runs `SET LOCAL ROLE authenticated` and `set_config('request.jwt.claims', <claims json>, true)` inside one transaction, so `auth.uid()` resolves in every policy. `app_api` cannot bypass RLS.
+9. `api/db/rls.py:enable_rls(table)` (imported by migrations as `db.rls`) runs `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, and creates the owner policy `FOR ALL TO authenticated USING (user_id = (SELECT public.current_user_id())) WITH CHECK (user_id = (SELECT public.current_user_id()))`. `public.current_user_id()` (0001) returns the JWT `sub` by calling Supabase's `auth.uid()`. Every table gets it unless listed under exceptions.
+10. The API connects as role `app_api` and, per request, runs `SET LOCAL ROLE authenticated` and `set_config('request.jwt.claims', <claims json>, true)` inside one transaction, so `public.current_user_id()` resolves in every policy. `app_api` cannot bypass RLS.
 11. The privileged connection (`postgres` role) is used only by `jobs/queue.py`, `jobs/scheduler.py`, Alembic and the seed loader that runs with it before deploy.
 12. A row the user does not own reads as absent, so routes return 404, never 403.
 12a. A path id that is not a well-formed id (`/decisions/not-a-uuid`) names no row either, so it is 404 `not_found` too, never a 422 the client could fix and send again (issue 237). Every path parameter is a row's id; a malformed query parameter or body field is still 422 `validation_error`.
@@ -39,9 +39,9 @@ Alembic revisions `0001_roles` through `0026_the_persons_day`, the SQLAlchemy mo
 
 | Table | Policy |
 |---|---|
-| `category_rules` | `SELECT` allows `user_id = auth.uid() OR user_id IS NULL`, so seed rows are visible to everyone. `INSERT`, `UPDATE`, `DELETE` require `user_id = auth.uid()`; seed rows are written only by the seed loader. |
+| `category_rules` | `SELECT` allows `user_id = current_user_id() OR user_id IS NULL`, so seed rows are visible to everyone. `INSERT`, `UPDATE`, `DELETE` require `user_id = current_user_id()`; seed rows are written only by the seed loader. |
 | `irs_citations` | No `user_id`. `SELECT` to `authenticated` with `USING (true)`; no write policy, so only the seed loader writes. |
-| `decisions` | `SELECT` owner. `INSERT` checks `user_id = auth.uid()` and, when `supersedes_id` is set, that the superseded row exists with the same `user_id`. No `UPDATE` or `DELETE` policy, and a trigger rejects both (rule 19). |
+| `decisions` | `SELECT` owner. `INSERT` checks `user_id = current_user_id()` and, when `supersedes_id` is set, that the superseded row exists with the same `user_id`. No `UPDATE` or `DELETE` policy, and a trigger rejects both (rule 19). |
 | `jobs` | `SELECT` owner (for `GET /jobs/{id}`). `INSERT` owner (routes enqueue as the user). No `UPDATE` or `DELETE` policy: dequeue, progress, heartbeat and completion run in `jobs/queue.py` on the privileged connection, the first of the two cross-user places (spec amendment 9). |
 | `sync_items` | Owner policy, plus the `SECURITY DEFINER` function `enqueue_sync_for_plaid_item(provider_item_id text)`, the second cross-user place: it looks up the item across users, inserts one `sync.incremental` job for its owner, and returns nothing. It is owned by the privileged role, sets `search_path` explicitly, and is `EXECUTE`-granted only to `app_api`. |
 | `document_blobs` | Owner policy. The rule that only `ingest/store.py` touches it is enforced in code by `tests/unit/test_boundaries.py`, not in SQL. |

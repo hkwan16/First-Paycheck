@@ -1,4 +1,8 @@
-# Installed by `make setup` (pre-commit install). Run on everything with
+# Run by the repo's own git hook: `make setup` sets `core.hooksPath
+# scripts/git-hooks`, and `scripts/git-hooks/pre-commit` runs
+# `uv run pre-commit run --hook-stage pre-commit` from the checkout being
+# committed (not `pre-commit install`, which writes one hook into the .git
+# directory every worktree shares). Run on everything by hand with
 # `uv run pre-commit run --all-files`.
 #
 # Python tools run through `uv run` so their versions come from uv.lock and
