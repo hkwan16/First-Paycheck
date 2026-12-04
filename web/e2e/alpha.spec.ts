@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { blockingViolations } from './support/a11y';
 import {
   e2eApiUrl,
   linkSandboxBank,
@@ -9,6 +10,7 @@ import {
   plaidSandboxAvailable,
 } from './support/api';
 import { alphaUser, NO_ALPHA_USER, submitSignIn, waitForHydration } from './support/auth';
+import { settled as animationsSettled } from './support/settled';
 import { showPeriodWithTransactions } from './support/spending';
 
 /*
@@ -21,7 +23,9 @@ import { showPeriodWithTransactions } from './support/spending';
  * hosted API, create a fresh confirmed user), because the decision versions
  * are asserted exactly. Without Plaid sandbox keys the link steps are skipped
  * and noted on the test. Every wait follows what the screen says (job
- * progress, saved badges, the explanation's status), never a timer.
+ * progress, saved badges, the explanation's status), never a timer. Each
+ * screen, once it has settled, is audited with axe (issue 396): these states
+ * come only from the real API, so the smoke spec's samples never reach them.
  */
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'acme-paystub.pdf');
@@ -38,6 +42,11 @@ const saveButton = (page: Page) =>
 async function settled(page: Page) {
   await expect(result(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
   await expect(result(page)).toContainText(/(You|you would) (capture|leave)/);
+}
+
+/** No axe violation at any impact, the smoke spec's gate, on the screen as it is now. */
+async function audited(page: Page) {
+  expect(await blockingViolations(page)).toEqual([]);
 }
 
 async function setContribution(page: Page, slider: Locator, percent: number) {
@@ -60,12 +69,14 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     await expect(page.getByRole('button', { name: user.email })).toBeVisible();
     await openLink(page);
     await expect(page.getByText(/No accounts linked yet/)).toBeVisible();
+    await audited(page);
   });
 
   if (plaidSandboxAvailable()) {
     await test.step('link the sandbox bank and follow its sync', async () => {
       await linkSandboxBank(page);
       await expect(page.getByRole('progressbar')).toHaveCount(0);
+      await audited(page);
     });
 
     await test.step('see transactions with source badges and fix a category', async () => {
@@ -85,6 +96,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
       await select.selectOption(target);
       await expect(select).toHaveValue(target.toLowerCase());
       await expect(page.getByText(/^Saved\./)).toBeVisible({ timeout: 15_000 });
+      await audited(page);
     });
   } else {
     test.info().annotations.push({ type: 'skipped steps', description: NO_PLAID_SANDBOX });
@@ -99,6 +111,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     const row = docs.getByRole('group', { name: /^Pay stub/ }).first();
     await expect(row.getByText('Review needed')).toBeVisible({ timeout: 180_000 });
     await expect(row.getByText(/^[1-9]\d* numbers? hidden$/)).toBeVisible();
+    await audited(page);
     await row.getByRole('link', { name: 'Review pay stub' }).click();
   });
 
@@ -112,6 +125,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
         name: 'Hidden number',
       }),
     ).not.toHaveCount(0);
+    await audited(page);
 
     // Every line the stub prints is read, its 401(k) dash as $0.00 (issue
     // 195), so Confirm all remaining leaves nothing to type.
@@ -119,6 +133,9 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     await expect(fields.getByRole('button', { name: /^Confirm (?!all)/ })).toHaveCount(0);
 
     await expect(fields.getByText('The math checks out.')).toBeVisible();
+    // The rows' change of state transitions; axe reads them once they are still.
+    await animationsSettled(fields);
+    await audited(page);
     await page.getByRole('button', { name: /Confirm and continue/ }).click();
     await expect(page).toHaveURL('/setup/spending', { timeout: 30_000 });
   });
@@ -130,6 +147,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     for (const tile of ['Income deposited', 'Essentials', 'Flexible', 'Savings']) {
       await expect(summary.getByText(tile, { exact: true })).toBeVisible();
     }
+    await audited(page);
   });
 
   await test.step('save the 401(k) contribution at 4% as v1', async () => {
@@ -160,6 +178,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     await saveButton(page).click();
     await expect(saveButton(page)).toHaveText('Saved', { timeout: 15_000 });
     await expect(page.getByText('1 of 4 saved')).toBeVisible();
+    await audited(page);
   });
 
   await test.step('change it and save v2 over v1', async () => {
@@ -197,5 +216,6 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
       'href',
       /^https:\/\/www\.irs\.gov\//,
     );
+    await audited(page);
   });
 });

@@ -133,8 +133,10 @@ e2e/                Playwright specs (smoke, auth.setup, auth, link, confirm, sp
                     support/spending.ts (a period with transactions), support/days.ts (a zone
                     whose date is not UTC's, and calendar dates in it), support/capture.ts (the
                     capture's upload, confirm and screenshots), support/demo.ts (the demo's
-                    captions, pointer and MP4), fixtures/ (synthetic
-                    acme-paystub.pdf and the script that makes it, bank-export.csv), baselines
+                    captions, pointer and MP4), support/a11y.ts (axe at every impact,
+                    `blockingViolations`), support/settled.ts (an element's animations finished),
+                    fixtures/ (synthetic acme-paystub.pdf and the script that makes it,
+                    bank-export.csv), baselines
 ../docs/user-test/  the 5-to-8-person user test kit (script, quiz, consent, observation sheet)
 ```
 
@@ -647,7 +649,11 @@ page (a date field takes one Tab per part and is not a trap). Each screen also c
 h1 ends within the first screenful. M10 added the sample screens that
 were missing: sign-in after a deletion (`/sign-in?deleted=1`), Confirm while reading, failed and
 confirmed, and `account` (the account menu); the unlink and account deletion confirmations are
-checked in place.
+checked in place. The axe helper is `blockingViolations` in `e2e/support/a11y.ts` and the
+animation wait before it is `settled` in `e2e/support/settled.ts`; `alpha.spec.ts` runs the same
+audit on every screen the real API reaches (issue 396), the states the samples never show. The
+e2e specs wait on conditions, never a fixed time; the one `waitForTimeout` is the demo recording's
+`viewerPause` (`support/capture.ts`), a hold for a person watching.
 
 What the audit found and fixed:
 
@@ -1406,7 +1412,8 @@ stack makes per run; against a hosted API, a fresh confirmed user): it signs in 
 links the sandbox bank and fixes a category, uploads and confirms the Acme stub, reads the
 Spending tiles, goes on to Decisions (the emergency fund step) and through its footer to the 401(k),
 saves it at 4% as v1 and a change as v2, and expects the note "We checked every
-number here..." with an irs.gov source (what the fake model produces).
+number here..." with an irs.gov source (what the fake model produces). Each screen it reaches is
+audited with axe once it has settled (`blockingViolations`, issue 396).
 
 `persons-day.spec.ts` (project `persons-day`, issue 232) is a new user (`E2E_DAY_USER_*`, made
 per run by the stack) whose browser runs in a zone whose date is not UTC's while the test runs

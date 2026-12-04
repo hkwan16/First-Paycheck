@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { viewerPause } from './capture';
 
 /*
  * The alpha demo's recording helpers (capture-demo.spec.ts): a caption that
@@ -25,6 +26,37 @@ export const DEMO_MP4 = path.resolve(
 const FFMPEG = process.env.FFMPEG?.trim() || '/opt/homebrew/bin/ffmpeg';
 
 type Overlay = Awaited<ReturnType<Page['screencast']['showOverlay']>>;
+
+type ScrollTarget = 'center' | 'start' | 'top';
+
+/**
+ * In the page: start a smooth scroll of the window and resolve when it has
+ * ended. Chromium fires `scrollend` once a smooth scroll stops. When the
+ * target is already in place nothing scrolls and no event comes, so two frames
+ * with no `scroll` event resolve too.
+ */
+function scrollSmoothly(element: Element, to: ScrollTarget): Promise<void> {
+  return new Promise((resolve) => {
+    let moved = false;
+    const onScroll = () => {
+      moved = true;
+    };
+    const done = () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scrollend', done);
+      resolve();
+    };
+    window.addEventListener('scroll', onScroll);
+    window.addEventListener('scrollend', done);
+    if (to === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else element.scrollIntoView({ behavior: 'smooth', block: to });
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!moved) done();
+      });
+    });
+  });
+}
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -66,23 +98,24 @@ export class Demo {
 
   /** Let the viewer read what is on screen. */
   async hold(ms: number) {
-    await this.page.waitForTimeout(ms);
+    await viewerPause(this.page, ms);
   }
 
-  /** Scroll `target` smoothly to the middle of the window (or its top), then let it settle. */
+  /**
+   * Scroll `target` smoothly to the middle of the window (or its top), wait
+   * for the scroll to end, then hold `settle` ms for the viewer.
+   */
   async scrollTo(target: Locator, block: 'center' | 'start' = 'center', settle = 900) {
     await expect(target).toBeVisible({ timeout: 60_000 });
-    await target.evaluate(
-      (element, where) => element.scrollIntoView({ behavior: 'smooth', block: where }),
-      block,
-    );
-    await this.page.waitForTimeout(settle);
+    await target.evaluate(scrollSmoothly, block);
+    await this.hold(settle);
   }
 
-  /** Scroll back to the top of the page. */
+  /** Scroll back to the top of the page, wait for the scroll to end, then hold for the viewer. */
   async scrollTop(settle = 700) {
-    await this.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
-    await this.page.waitForTimeout(settle);
+    const top: ScrollTarget = 'top';
+    await this.page.locator(':root').evaluate(scrollSmoothly, top);
+    await this.hold(settle);
   }
 
   async end() {
