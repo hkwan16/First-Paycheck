@@ -11,11 +11,10 @@ import { formatNumber, formatTransactionAmount } from '@/lib/money';
 import { OTHER_BUCKET_TEXT, shareText } from './spending-format';
 import { SourceBadge } from './TransactionTable';
 import { decisionStepRoute } from '@/lib/routes';
+import { joinList } from '@/lib/text';
 
 /** How many of a category's transactions the popover lists. */
 export const POPOVER_LINES = 8;
-
-const list = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' });
 
 const count = (n: number, one: string, many: string) =>
   `${formatNumber(n)} ${n === 1 ? one : many}`;
@@ -126,8 +125,7 @@ export function FlowDetails({ node, flow, transactions, masks }: FlowDetailsProp
       }
       return (
         <Muted>
-          {stubWords}:{' '}
-          {list.format(flow.pay_stubs.map((stub) => formatDate(stub.pay_date, 'short')))}
+          {stubWords}: {joinList(flow.pay_stubs.map((stub) => formatDate(stub.pay_date, 'short')))}
         </Muted>
       );
 

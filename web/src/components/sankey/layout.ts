@@ -1,6 +1,7 @@
 import type { CashFlow, FlowDiagramNode, SpendingBucket, WithholdingLine } from '@/lib/api/types';
 import { categoryLabel } from '@/lib/categories';
 import { isQuietFlow, type FlowColor } from '@/lib/design/tone';
+import { joinList } from '@/lib/text';
 
 /*
  * The cash-flow diagram's geometry, ported from the construction in
@@ -381,12 +382,9 @@ const LEGEND_ORDER: readonly FlowColor[] = [
 
 /** "Taxes, other deductions and other spending": every part after the first lower case. */
 function joinParts(parts: readonly string[]): string {
-  const words = parts.map((part, i) =>
-    i === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1),
+  return joinList(
+    parts.map((part, i) => (i === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1))),
   );
-  return words.length < 3
-    ? words.join(' and ')
-    : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
 /**

@@ -37,30 +37,15 @@ export const NET_WORTH_SERIES: readonly NetWorthSeries[] = [
   { key: 'liabilities', label: 'What you owe', tone: 'coral' },
 ];
 
-const MONTH_TICK = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
-
 /** Map the API's series to chart rows. Nothing is added or derived: each field is the API's. */
 export function netWorthChartData(series: readonly NetWorthPoint[]): NetWorthRow[] {
   return series.map((point) => ({
     month: point.month,
-    tick: MONTH_TICK.format(new Date(`${point.month}T00:00:00Z`)),
+    tick: formatDate(point.month, 'month-short'),
     name: formatDate(point.month, 'month-year'),
     asOf: point.as_of,
     netWorth: point.net_worth_cents,
     assets: point.assets_cents,
     liabilities: point.liabilities_cents,
   }));
-}
-
-const COMPACT = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  notation: 'compact',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-/** A y-axis tick (cents, chosen by the chart) in compact dollars: "$450", "$6K", "$1.25M". */
-export function formatAxisMoney(cents: number): string {
-  return COMPACT.format(cents / 100);
 }

@@ -8,23 +8,17 @@ import type {
   FindingSeverity,
   PlanLine,
 } from '@/lib/api/types';
-import { parseISODate } from '@/lib/dates';
+import { formatDate, parseISODate } from '@/lib/dates';
 import type { Hue, Tone } from '@/lib/design/tone';
 import { formatNumber } from '@/lib/money';
 import { monthName } from '../spending/spending-format';
 import { decisionKindRoute } from '@/lib/routes';
 
-const MONTH_YEAR = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** "November check-in" for the period `2026-11-01`. */
 export const checkInTitle = (period: string) => `${monthName(period)} check-in`;
 
 /** "November 2026", for the list of check-ins. */
-export const checkInMonth = (period: string) => MONTH_YEAR.format(parseISODate(period));
+export const checkInMonth = (period: string) => formatDate(period, 'long-month-year');
 
 /**
  * The API's severity (spec 015 rules 1-7) as a state: an alert is something

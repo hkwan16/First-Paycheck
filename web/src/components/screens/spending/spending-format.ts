@@ -1,5 +1,5 @@
 import type { SpendingSummary, Transaction } from '@/lib/api/types';
-import { parseISODate } from '@/lib/dates';
+import { formatDate, parseISODate } from '@/lib/dates';
 import type { Tone } from '@/lib/design/tone';
 import { formatNumber, formatPct } from '@/lib/money';
 
@@ -95,22 +95,9 @@ export function sourceBadge(txn: Transaction): SourceBadgeView {
   }
 }
 
-const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-const FULL = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** "October" for a `YYYY-MM-DD` calendar date. */
 export function monthName(date: string): string {
-  return MONTH.format(parseISODate(date));
+  return formatDate(date, 'month');
 }
 
 /** "October 1 to 17", "September 28 to October 17", or with years across a year end. */
@@ -118,10 +105,10 @@ export function periodText(start: string, end: string): string {
   const from = parseISODate(start);
   const to = parseISODate(end);
   if (from.getUTCFullYear() !== to.getUTCFullYear()) {
-    return `${FULL.format(from)} to ${FULL.format(to)}`;
+    return `${formatDate(start, 'full')} to ${formatDate(end, 'full')}`;
   }
   if (from.getUTCMonth() === to.getUTCMonth()) {
-    return `${MONTH_DAY.format(from)} to ${to.getUTCDate()}`;
+    return `${formatDate(start, 'month-day')} to ${to.getUTCDate()}`;
   }
-  return `${MONTH_DAY.format(from)} to ${MONTH_DAY.format(to)}`;
+  return `${formatDate(start, 'month-day')} to ${formatDate(end, 'month-day')}`;
 }
