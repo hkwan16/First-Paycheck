@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleNetWorth } from '@/test/fixtures/checkins';
-import { formatAxisMoney, NET_WORTH_SERIES, netWorthChartData } from './net-worth-chart';
+import { NET_WORTH_SERIES, netWorthChartData } from './net-worth-chart';
 
 describe('netWorthChartData', () => {
   it('maps each month of the API series to one chart row, amounts untouched', () => {
@@ -47,15 +47,5 @@ describe('NET_WORTH_SERIES', () => {
       ['assets', 'What you have', 'teal'],
       ['liabilities', 'What you owe', 'coral'],
     ]);
-  });
-});
-
-describe('formatAxisMoney', () => {
-  it('labels the axis in whole dollars, compact from a thousand', () => {
-    expect(formatAxisMoney(0)).toBe('$0');
-    expect(formatAxisMoney(45_000)).toBe('$450');
-    expect(formatAxisMoney(600_000)).toBe('$6K');
-    expect(formatAxisMoney(150_000)).toBe('$1.5K');
-    expect(formatAxisMoney(125_000_000)).toBe('$1.25M');
   });
 });

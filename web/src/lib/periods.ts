@@ -1,4 +1,5 @@
 import type { Period } from '@/lib/api/hooks/spending';
+import { formatDate } from '@/lib/dates';
 
 /*
  * The Spending screen's period choices: whole calendar months, counted from
@@ -15,12 +16,6 @@ export interface PeriodOption {
   /** What to ask the API for; null is its default, the last complete month. */
   period: Period | null;
 }
-
-const MONTH_YEAR = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -45,7 +40,7 @@ export function periodOptions(today: string, count = 6): PeriodOption[] {
     const first = monthStart(today, back);
     const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
     const start = isoDate(first);
-    const label = MONTH_YEAR.format(first);
+    const label = formatDate(start, 'long-month-year');
     if (back === 0) {
       return { value: monthKey(start), label: `${label} so far`, period: { start, end: today } };
     }

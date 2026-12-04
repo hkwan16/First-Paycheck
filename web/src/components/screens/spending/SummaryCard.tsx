@@ -18,8 +18,7 @@ import {
   periodText,
   shareText as share,
 } from './spending-format';
-
-const list = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' });
+import { joinList } from '@/lib/text';
 
 /**
  * "Chase ··4821 and ··7730": the active accounts the totals cover, of the
@@ -34,7 +33,7 @@ function accountsText(accounts: readonly Account[], kinds?: readonly AccountKind
     masks.push(maskLabel(account.mask) ?? account.name);
     byInstitution.set(name, masks);
   }
-  return list.format([...byInstitution].map(([name, masks]) => `${name} ${list.format(masks)}`));
+  return joinList([...byInstitution].map(([name, masks]) => `${name} ${joinList(masks)}`));
 }
 
 /** "Left over: $1,618.94, still in your accounts.", or that spending ran past income. */

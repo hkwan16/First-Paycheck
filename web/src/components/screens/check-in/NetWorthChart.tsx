@@ -6,17 +6,15 @@ import { Money } from '@/components/ui/Money';
 import type { NetWorthPoint } from '@/lib/api/types';
 import { cn } from '@/lib/cn';
 import { toneMark } from '@/lib/design/tone';
-import {
-  formatAxisMoney,
-  NET_WORTH_SERIES,
-  netWorthChartData,
-  type NetWorthRow,
-} from './net-worth-chart';
+import { formatMoney } from '@/lib/money';
+import { NET_WORTH_SERIES, netWorthChartData, type NetWorthRow } from './net-worth-chart';
 
 const HEIGHT = 180;
 const TICK = { fill: 'currentColor', fontSize: 12 };
 /** End and hover dots: 8 px, in the series color, with a 2 px ring in the card's surface. */
 const DOT = { r: 4, fill: 'currentColor', strokeWidth: 2, className: 'stroke-surface' };
+/** A y-axis tick (cents, chosen by the chart) in compact dollars: "$450", "$6K", "$1.25M". */
+const axisMoney = (cents: number) => formatMoney(cents, { compact: true });
 
 interface TooltipProps {
   active?: boolean;
@@ -84,7 +82,7 @@ export function NetWorthChart({ series }: { series: readonly NetWorthPoint[] }) 
           <YAxis
             width={56}
             allowDecimals={false}
-            tickFormatter={formatAxisMoney}
+            tickFormatter={axisMoney}
             tickLine={false}
             axisLine={false}
             tick={TICK}
