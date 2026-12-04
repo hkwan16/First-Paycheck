@@ -11,10 +11,11 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, text
 
 from app.config import REPO_ROOT
@@ -30,9 +31,16 @@ from tests.conftest import USER_A, FixtureUser
 from tests.support.database import upgrade
 
 
-def enqueue(connection: Connection, user: FixtureUser, kind: JobKind) -> uuid.UUID:
+def enqueue(
+    connection: Connection,
+    user: FixtureUser,
+    kind: JobKind,
+    payload: Mapping[str, Any] | None = None,
+) -> uuid.UUID:
     with user_session_for(user.id, bind=connection) as session:
-        return queue.enqueue(session, user_id=user.id, kind=kind, payload={"n": 1})
+        return queue.enqueue(
+            session, user_id=user.id, kind=kind, payload=payload if payload else {"n": 1}
+        )
 
 
 def job(connection: Connection, job_id: uuid.UUID) -> dict[str, Any]:
@@ -110,12 +118,15 @@ def test_handler_writes_roll_back_when_it_fails(
     )
 
 
-def test_unknown_kind_fails_the_job(empty_queue: Connection, user_a: FixtureUser) -> None:
+def test_unknown_kind_kills_the_job_on_its_first_attempt(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
     job_id = enqueue(empty_queue, user_a, JobKind.CHECKIN_MONTHLY)
     assert worker_for(empty_queue, {}).run_once() is True
-    assert job(empty_queue, job_id)["last_error"] == (
-        "UnknownJobKind: no handler for job kind checkin.monthly"
-    )
+    row = job(empty_queue, job_id)
+    # No retry registers a handler (issue 331), so the job is dead, not backing off.
+    assert (row["status"], row["attempts"]) == ("dead", 1)
+    assert row["last_error"] == "UnknownJobKind: no handler for job kind checkin.monthly"
 
 
 def job_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, Any]]:
@@ -182,6 +193,71 @@ def test_a_dead_job_logs_an_error_with_its_traceback(
     assert (vars(record)["outcome"], record.levelname) == ("dead", "ERROR")
     assert record.exc_info is not None
     assert record.exc_info[0] is RuntimeError
+
+
+# A value the job's statement binds; it reaches the handler through the payload so
+# no line of the traceback's source carries it. What a database error's text must
+# never carry (spec 001 rule 28, issue 321): the statement, SQLAlchemy's statement
+# and parameter brackets, Postgres's DETAIL line (the row's values) and the value.
+MERCHANT = {"merchant": "SECRET-MERCHANT-42"}
+LEAKS = ("INSERT", "[SQL", "[parameters", "DETAIL", MERCHANT["merchant"])
+
+DUPLICATE_RULE = text(
+    "INSERT INTO category_rules (user_id, merchant_norm, match, category, source)"
+    " VALUES (:u, :merchant, 'exact', 'other', 'user')"
+)
+
+
+def duplicate_rule_handler(ctx: JobContext) -> dict[str, Any]:
+    """Violates ``category_rules``' unique key with the payload's merchant."""
+    with ctx.user_session() as session:
+        for _ in range(2):
+            session.execute(DUPLICATE_RULE, {"u": ctx.user_id, **ctx.job.payload})
+    return {}
+
+
+def test_a_database_errors_text_names_the_error_and_no_sql_or_values(
+    empty_queue: Connection,
+    user_a: FixtureUser,
+    caplog: pytest.LogCaptureFixture,
+    client_as: Callable[[FixtureUser], TestClient],
+) -> None:
+    """The row, the worker's log line and GET /jobs/{id} all carry the type and the
+    driver's first line only."""
+    caplog.set_level(logging.INFO)
+    job_id = enqueue(empty_queue, user_a, JobKind.CATEGORIZE_RUN, MERCHANT)
+    worker_for(empty_queue, {JobKind.CATEGORIZE_RUN: duplicate_rule_handler}).run_once()
+    row = job(empty_queue, job_id)
+    assert row["status"] == "queued"
+    [record] = [r for r in caplog.records if r.name == "jobs.worker" and "job_id" in vars(r)]
+    body = client_as(user_a).get(f"/jobs/{job_id}").json()
+    for seen in (row["last_error"], vars(record)["error"], body["last_error"]):
+        assert seen == (
+            "IntegrityError: duplicate key value violates unique constraint"
+            ' "uq_category_rules_user_id_merchant_norm_match"'
+        )
+    for leak in LEAKS:
+        assert leak not in JsonFormatter().format(record)
+
+
+def test_a_dead_jobs_traceback_carries_no_sql_or_values(
+    empty_queue: Connection, user_a: FixtureUser, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The ERROR line's traceback ends with the driver's first line, nothing after it."""
+    caplog.set_level(logging.INFO)
+    job_id = enqueue(empty_queue, user_a, JobKind.CATEGORIZE_RUN, MERCHANT)
+    empty_queue.execute(
+        text("UPDATE jobs SET attempts = :n WHERE id = :id"),
+        {"n": queue.MAX_ATTEMPTS - 1, "id": job_id},
+    )
+    worker_for(empty_queue, {JobKind.CATEGORIZE_RUN: duplicate_rule_handler}).run_once()
+    assert job(empty_queue, job_id)["status"] == "dead"
+    [record] = [r for r in caplog.records if r.name == "jobs.worker" and "job_id" in vars(r)]
+    assert record.exc_info is not None
+    line = JsonFormatter().format(record)
+    assert "duplicate key value violates unique constraint" in json.loads(line)["exc"]
+    for leak in LEAKS:
+        assert leak not in line
 
 
 def test_idle_worker_reports_no_work(empty_queue: Connection) -> None:

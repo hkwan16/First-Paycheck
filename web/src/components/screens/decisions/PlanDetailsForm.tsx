@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent, type Ref } from 'react';
+import { useEffect, useId, useState, type FormEvent, type Ref } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FieldError } from '@/components/ui/FieldError';
 import { Input } from '@/components/ui/Input';
@@ -11,6 +11,7 @@ import { useUpdateProfile } from '@/lib/api/hooks';
 import { apiErrorMessage } from '@/lib/api/errors';
 import type { FilingStatus, PayStub, Profile } from '@/lib/api/types';
 import { formatDate } from '@/lib/dates';
+import { deepEqual } from '@/lib/deep-equal';
 import { cancelOnEscape } from '@/lib/escape-cancel';
 import { useFocusHandoff } from '@/lib/focus-handoff';
 import { examplePlaceholder } from './decision-format';
@@ -43,6 +44,8 @@ export interface PlanDetailsFormProps {
   onSaved: () => void;
   /** Shown as Cancel when the profile already has everything (changing it); Escape does it too. */
   onCancel?: () => void;
+  /** Whether the form has values not yet submitted, including incomplete entries. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** The form, which takes focus (its first field) when it opens in place of a button. */
   ref?: Ref<HTMLFormElement>;
 }
@@ -60,12 +63,18 @@ export function PlanDetailsForm({
   payStub,
   onSaved,
   onCancel,
+  onDirtyChange,
   ref,
 }: PlanDetailsFormProps) {
   const id = useId();
   // A tier added or removed: focus the tier in its place (issue 167).
   const focus = useFocusHandoff<`tier-${number}`>();
   const [draft, setDraft] = useState<PlanDetailsDraft>(() => draftFromProfile(profile, payStub));
+  const [initialDraft] = useState(draft);
+  useEffect(
+    () => onDirtyChange?.(!deepEqual(draft, initialDraft)),
+    [draft, initialDraft, onDirtyChange],
+  );
   const [errors, setErrors] = useState<Partial<Record<PlanDetailsField, string>>>({});
   const fromStub = stubSchedule(profile);
   // Where the starting salary came from, while it is still the stub's.
@@ -74,7 +83,7 @@ export function PlanDetailsForm({
     payStub && fromStub && stubSalary !== null && draft.salary === stubSalary
       ? `Your ${formatDate(payStub.pay_date)} paycheck times ${fromStub.periods_per_year} paychecks a year. Change it if that paycheck had overtime or a bonus.`
       : null;
-  const update = useUpdateProfile();
+  const update = useUpdateProfile(onSaved);
 
   const change = (next: Partial<PlanDetailsDraft>) => setDraft((d) => ({ ...d, ...next }));
   const changeTier = (index: number, next: Partial<TierDraft>) =>
@@ -93,14 +102,11 @@ export function PlanDetailsForm({
       return;
     }
     setErrors({});
-    update.mutate(
-      {
-        ...profileInput(profile),
-        ...read.values,
-        salary_pay_stub_id: salaryStubId(profile, payStub, read.values.salary_cents),
-      },
-      { onSuccess: onSaved },
-    );
+    update.mutate({
+      ...profileInput(profile),
+      ...read.values,
+      salary_pay_stub_id: salaryStubId(profile, payStub, read.values.salary_cents),
+    });
   };
 
   const fieldId = (name: string) => `${id}-${name}`;

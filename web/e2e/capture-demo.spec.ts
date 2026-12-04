@@ -26,8 +26,8 @@ import { Demo, DEMO_MP4, DEMO_SIZE, toMp4 } from './support/demo';
  * stub (replacing any stub left waiting for review) and waits for the worker
  * to read it, because how long the model takes is not something to watch.
  * On camera it confirms that stub, saves the next 401(k) version, and opens
- * that version's explanation, which the off-camera window starts writing as
- * soon as the version is saved. Those are the only changes it makes: a new
+ * that version's explanation, which the worker starts writing as soon as the
+ * version is saved and the off-camera window waits for. Those are the only changes it makes: a new
  * confirmed stub with the same values, a decision version and its
  * explanation. Until a second confirmed copy of a stub stops counting again
  * (docs/backlog.yaml), each run adds the Acme stub to October's cash flow once more.
@@ -41,8 +41,9 @@ test.skip(
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Setup steps' });
 
 /**
- * Write the decision's explanation from another window while the recording
- * goes on, as the Why screen's own button does. A draft the verifier rejects
+ * Wait for the decision's explanation from another window while the recording
+ * goes on: the save queued its write (spec 008 rule 20a), and the Why screen's
+ * own button is clicked only when nothing is writing it. A draft the verifier rejects
  * shows the calculator's result instead; it is asked for once more, which is
  * what "Try again" offers anyone.
  */
@@ -55,7 +56,9 @@ async function writeExplanation(page: Page, whyHref: string) {
   const none = page.getByRole('region', { name: 'No explanation yet' });
   await expect(verified.or(fallback).or(none)).toBeVisible({ timeout: 60_000 });
   if (await none.isVisible()) {
-    await none.getByRole('button', { name: 'Write the explanation' }).click();
+    // Busy while the worker writes what the save queued (spec 008 rule 20a).
+    const write = none.getByRole('button', { name: 'Write the explanation' });
+    if (await write.isEnabled()) await write.click();
   }
   await expect(verified.or(fallback).or(unavailable)).toBeVisible({ timeout: 180_000 });
   if (await fallback.isVisible()) {
@@ -183,7 +186,7 @@ test('records the alpha demo', async ({ browser }, testInfo) => {
   await settled(page);
   await demo.hold(2500);
 
-  await page.getByRole('link', { name: 'Next: 401(k) match' }).click();
+  await page.getByRole('link', { name: 'Next: 401(k)' }).click();
   await expect(page).toHaveURL('/setup/decisions/401k');
   await demo.scene(
     '4. Make four decisions: the 401(k)',
@@ -215,6 +218,7 @@ test('records the alpha demo', async ({ browser }, testInfo) => {
   const whyHref = await k401.getByRole('link', { name: 'Why this decision' }).getAttribute('href');
   expect(whyHref).toMatch(/^\/why\/[^/]+$/);
   // The explanation is written off camera while the recording goes on.
+  // (The save queued it; the helper window waits for it, spec 008 rule 20a.)
   const explained = writeExplanation(helper, whyHref!);
   await demo.hold(2000);
 

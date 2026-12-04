@@ -14,8 +14,12 @@ uv run python -m evals.run --suite free --max-cost-cents 0 --report evals/result
 ```
 
 Run from the repo root (`evals` is imported as a package). Exit code 0 means
-every metric met its baseline, 1 a regression, 2 the cost cap, bad arguments or
-a suite that cannot run here and was asked for by name.
+every metric met its baseline and its floor and every LLM suite's baseline
+names the prompt versions it runs; 1 a regression (a metric under its baseline
+past the tolerance, a metric under its spec's floor, a metric or a suite with no
+baseline, or a prompt version the baseline did not measure); 2 the cost cap,
+bad arguments or a suite that cannot run here and was asked for by name.
+`make eval` runs the free suites this way, `make eval-llm` the LLM suites.
 
 A suite that cannot run here (an LLM suite without `ANTHROPIC_API_KEY`,
 `extraction-smoke` without the tesseract binary) is reported on one line,
@@ -199,7 +203,15 @@ the runner asks for before `run`, so the suite never fails inside.
   amount than the entries (issue 181's decision, example 11 at stub-01's
   $272.44, among them; one more, one nothing, one within a dollar), 3 the
   entries' own amount, 3 no stub. The first one, example 9 with no stub, is the
-  smoke suite's W-4 decision.
+  smoke suite's W-4 decision. Since issue 284 (spec 014 rule 10b) eight of the
+  twelve project about even (within 10 cents of zero: `issue-181-stub-01`,
+  `stub-withholds-more`, `stub-withholds-nothing`, `stub-holds-the-entries`,
+  `credits-cover-the-tax-stub-holds-nothing`, `no-stub-even`,
+  `capped-401k-stub-withholds-less`, `other-income-stub-holds-the-entries`), and
+  every suggestion lands about even, so their contexts carry no refund fact for
+  that case and `explain/v6` asks for "about even" there; the judge's items and
+  `withholding_framing` are unchanged. The two balance-due and two refund
+  decisions still exercise the figures.
 - `suites/explain_w4.py` (`explain-w4`, LLM): the explain flow and model over
   those decisions; `first_try_verified`, `no_fallback`, `cited` as in
   `explain`, and `withholding_framing` (issue 181): over the 9 decisions whose
@@ -246,7 +258,16 @@ the runner asks for before `run`, so the suite never fails inside.
   the expected findings typed in from the spec's arithmetic, only the payload
   fields the spec states. No database. `precision`, `recall` (matched by
   kind and key) and `fields_exact` (severity and the labeled payload fields).
-- `baseline.json`: the committed metrics every run is compared with.
+- `baseline.json`: the committed baseline every run is compared with. One entry
+  per suite: `metrics` (name to value) and, for an LLM suite, `prompts`, the
+  gateway prompt versions the entry was measured on. The suite declares the
+  versions it runs now in `Suite.prompts` from the gateway's constants. Free
+  suites record no prompts. `--update-baseline` writes both (spec 003 rule
+  29a). The `categorization`, `explain` and `explain-w4` entries still name
+  `categorize/v3` and `explain/v4`, which produced their numbers. No live run
+  has measured `categorize/v4`, `explain/v5` or `explain/v6` yet (the nightly has no
+  `ANTHROPIC_API_KEY`, issue #145), so the next live run fails the prompt
+  mismatch until its real numbers are recorded with `--update-baseline`.
 - `nightly.py` and `.github/workflows/nightly.yml`: every day at 09:17 UTC
   (and on `workflow_dispatch`) the workflow runs `--suite all` when the
   `ANTHROPIC_API_KEY` secret is set, else `--suite free` with a notice, capped
@@ -283,6 +304,21 @@ the runner asks for before `run`, so the suite never fails inside.
   tolerates nothing, never in an LLM suite (why `extraction` leaves
   `redaction_recall` to `extraction-smoke`).
 - A new suite needs a registry entry and a baseline entry (a test checks both).
+  Every metric a suite reports needs a baseline value: one the baseline lacks is
+  a regression naming it, so a metric added later is never passed unchecked
+  (issue #353). An LLM suite declares the gateway prompts it calls in
+  `Suite.prompts`; a baseline version the suite has moved past is a regression
+  naming the suite and both versions, cleared only by a live run with
+  `--update-baseline`.
+- Each metric with a target in its spec has a floor in `run.FLOORS` (spec 003
+  rule 29: 0.90 and 0.80; spec 005 rules 26 and 27: 0.95, 0.70 and 1.0; spec
+  008 rules 24 and 24c: 0.8, 0.95 and 1.0; spec 013 rule 17: 0.90, 0.80 and
+  0.60; the technical spec's section 5 for `calc`, `checkin` and `recurring`).
+  A run under a floor fails even at its baseline, and `--update-baseline`
+  refuses to write under one (a test checks the committed baseline clears every
+  floor). A metric no spec sets a target for (`rules_coverage`, `concise`,
+  `whole_dollars`, the framing and judge metrics) has no floor and is checked
+  against its baseline alone.
 - Update the baseline only with `--update-baseline`, in a commit of its own, with
   the reason in the message.
 - An LLM suite's baseline is what it measures live, not its spec's target: run

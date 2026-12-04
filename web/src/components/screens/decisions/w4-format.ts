@@ -1,47 +1,70 @@
 import type { Decision, W4Input, W4Result } from '@/lib/api/types';
 import { asHealthPlansInputs, asK401Inputs } from '@/lib/decisions';
 import type { Tone } from '@/lib/design/tone';
-import { formatMoney, formatRate } from '@/lib/money';
+import { formatMoney, formatRate, formatRefund } from '@/lib/money';
 import type { ReadAmount } from './decision-format';
 
 /*
  * The W-4 card's words. Every amount here is a field the calculator returned
  * or one the person entered; nothing is added, split or compared. Whether the
- * projection is a refund or a balance due is only the sign of the API's
- * signed `projected_refund_cents`.
+ * projection is a refund, a balance due or about even is the API's standing
+ * (spec 014 rule 10b); without one (a result stored before the rule) it is
+ * only the sign of the API's signed `projected_refund_cents`.
  */
 
-type Outcome = 'refund' | 'due' | 'even';
+/** How a refund reads (spec 014 rule 10b); null on a result stored before the rule. */
+export type Standing = NonNullable<W4Result['projected_standing']>;
 
-/** Positive is a refund and negative a balance due (spec 014 rule 10). */
-function outcome(cents: number): Outcome {
+type Outcome = Standing;
+
+/**
+ * The API's standing when it gives one; else positive is a refund and negative
+ * a balance due (spec 014 rule 10), and zero is about even.
+ */
+function outcome(cents: number, standing: Standing | null = null): Outcome {
+  if (standing !== null) return standing;
   const sign = Math.sign(cents);
-  return sign > 0 ? 'refund' : sign < 0 ? 'due' : 'even';
+  return sign > 0 ? 'refund' : sign < 0 ? 'due' : 'about_even';
 }
 
 const magnitude = (cents: number) => formatMoney(Math.abs(cents));
 
-/** The result's headline: "A $0.08 refund at tax time", "$3,449.92 due at tax time". */
-export function refundHeadline(cents: number): string {
-  switch (outcome(cents)) {
+/**
+ * The result's headline: "A $2,400.08 refund at tax time", "$3,449.92 due at
+ * tax time", or "About even at tax time" inside the rounding payroll is
+ * allowed (spec 014 rules 10b and 21), where naming the cents would claim a
+ * precision the projection does not have.
+ */
+export function refundHeadline(cents: number, standing: Standing | null = null): string {
+  switch (outcome(cents, standing)) {
     case 'refund':
       return `A ${magnitude(cents)} refund at tax time`;
     case 'due':
       return `${magnitude(cents)} due at tax time`;
-    default:
-      return 'Even at tax time';
+    case 'about_even':
+      return 'About even at tax time';
   }
 }
 
-/** What the person would get or owe after the suggestion: "get a $6.08 refund", "owe $0.10". */
-function landing(cents: number): string {
-  switch (outcome(cents)) {
+/**
+ * A refund in a row of the plan (spec 016 rule 3, issue 284): "$0.08 refund",
+ * "$3,918.70 due", or "About even" with no figure where the API's standing says so,
+ * as the W-4 card's headline does. Without a standing (a result stored before rule
+ * 10b) the sign alone picks the words, as `formatRefund` does.
+ */
+export function refundText(cents: number, standing: Standing | null): string {
+  return standing === 'about_even' ? 'About even' : formatRefund(cents);
+}
+
+/** What the suggestion leads to: "get a $2,018.24 refund", "owe $110.10", "come out about even". */
+function landing(cents: number, standing: Standing | null): string {
+  switch (outcome(cents, standing)) {
     case 'refund':
       return `get a ${magnitude(cents)} refund`;
     case 'due':
       return `owe ${magnitude(cents)}`;
-    default:
-      return 'owe nothing and get no refund';
+    case 'about_even':
+      return 'come out about even';
   }
 }
 
@@ -49,11 +72,12 @@ function landing(cents: number): string {
  * A balance due is the off status; a refund is neutral, never confirmed: an
  * interest-free loan to the IRS is not a success to color green.
  */
-export const refundTone = (cents: number): Tone => (outcome(cents) === 'due' ? 'off' : 'neutral');
+export const refundTone = (cents: number, standing: Standing | null = null): Tone =>
+  outcome(cents, standing) === 'due' ? 'off' : 'neutral';
 
 /** The calculator's suggestion in words, or null when it suggests nothing (spec 014 rule 14). */
 export function suggestionText(result: W4Result): string | null {
-  const after = `You would then ${landing(result.suggested_refund_cents)} at tax time.`;
+  const after = `You would then ${landing(result.suggested_refund_cents, result.suggested_standing)} at tax time.`;
   switch (result.suggestion) {
     case 'increase_extra_withholding':
       return `Enter ${formatMoney(result.suggested_extra_withholding_cents)} in Step 4(c) to have that much more taken out of each paycheck. ${after}`;

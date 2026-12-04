@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Decision, DecisionList } from './api/types';
+import { formatDate } from './dates';
 import { sampleEmergencyFund, sampleHealthPlans } from '@/test/fixtures/planning';
 import { sampleW4, sampleW4Inputs } from '@/test/fixtures/w4';
 import {
@@ -19,6 +20,7 @@ import {
   percentInput,
   savedCountText,
   savedCountTone,
+  savedDateText,
 } from './decisions';
 import { CALCULATORS } from './features';
 
@@ -59,6 +61,7 @@ function decision(overrides: Partial<Decision> = {}): Decision {
     result,
     created_at: '2026-10-20T19:12:00Z',
     is_current: true,
+    explain_job_id: null,
     review: [],
     ...overrides,
   };
@@ -317,6 +320,44 @@ describe('asW4Inputs', () => {
     expect(asW4Inputs({ ...stored, filing_status: 'married' })).toBeNull();
     expect(asW4Inputs({ ...stored, expected_deductions_cents: undefined })).toBeNull();
     expect(asW4Inputs(inputs)).toBeNull();
+  });
+});
+
+describe('savedDateText (spec 019 rule 6, issue 328)', () => {
+  // 05:30 UTC on October 22 is 22:30 PDT on October 21: the browser's day and
+  // the person's differ, so the test pins the browser's zone to UTC.
+  const SAVED_AT = '2026-10-22T05:30:00Z';
+  const saved = () => decision({ created_at: SAVED_AT });
+
+  it("reads created_at in the person's zone, not the browser's", () => {
+    vi.stubEnv('TZ', 'UTC');
+    expect(formatDate(SAVED_AT)).toBe('Oct 22, 2026');
+    expect(savedDateText(saved(), 'America/Los_Angeles')).toBe('Oct 21, 2026');
+    expect(savedDateText(saved(), 'America/Los_Angeles', 'short')).toBe('Oct 21');
+    expect(savedDateText(saved(), 'America/New_York')).toBe('Oct 22, 2026');
+  });
+
+  it('reads saved_on as the day it names, whatever the zone', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const dated = { ...saved(), saved_on: '2026-10-21' };
+    expect(savedDateText(dated, 'Pacific/Kiritimati')).toBe('Oct 21, 2026');
+    expect(savedDateText(dated)).toBe('Oct 21, 2026');
+  });
+
+  it("reads no saved zone as the API's default, America/New_York (rule 1)", () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    expect(formatDate(SAVED_AT)).toBe('Oct 21, 2026');
+    expect(savedDateText(saved(), null)).toBe('Oct 22, 2026');
+    expect(savedDateText(saved(), undefined)).toBe('Oct 22, 2026');
+  });
+
+  it("dates the save badge by the person's day", () => {
+    vi.stubEnv('TZ', 'UTC');
+    expect(decisionSaveState(saved(), inputs, { timeZone: 'America/Los_Angeles' })).toEqual({
+      status: 'saved',
+      action: 'Saved',
+      label: 'Saved Oct 21',
+    });
   });
 });
 

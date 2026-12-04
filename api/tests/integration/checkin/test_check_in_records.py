@@ -351,3 +351,125 @@ def test_a_new_version_keeps_its_reminder(
     (reminder,) = check_in_of(client, "2026-11-01")["findings"]
     assert reminder["payload"]["due_at"] == "2026-11-15"
     assert reminder["decision_id"] == str(v2)
+
+
+# ---------------------------------------------------------------- issue 260
+
+NOV_2 = dt.datetime(2026, 11, 2, 15, 0, tzinfo=dt.UTC)
+NOV_16 = dt.datetime(2026, 11, 16, 12, 0, tzinfo=dt.UTC)
+NOV_20 = dt.datetime(2026, 11, 20, 15, 0, tzinfo=dt.UTC)
+NEXT_PAYDAY = "2026-11-30"
+# The W-4 saved again with a different premium: a new version, due the next payday.
+W4_V2 = {**W4, "health_premium_per_paycheck_cents": 3_000}
+
+
+@dataclass(frozen=True)
+class LateW4:
+    """The 401(k) and W-4 saved on November 2, both due the 15th, reported overdue
+    by Check in now on the 16th; the clock stands at November 20."""
+
+    client: TestClient
+    w4_v1: uuid.UUID
+    check_in: dict[str, Any]
+
+    def finding(self, calendar_kind: str) -> dict[str, Any]:
+        (found,) = [
+            f for f in self.check_in["findings"] if f["payload"]["calendar_kind"] == calendar_kind
+        ]
+        return found
+
+    def mark_done(self, calendar_kind: str) -> None:
+        finding = self.finding(calendar_kind)
+        done = self.client.patch(
+            f"/check-ins/{self.check_in['id']}/findings/{finding['id']}",
+            json={"user_action": "done"},
+        )
+        assert done.status_code == 200, done.text
+
+
+@pytest.fixture
+def late_w4(
+    clock: Clock, db_connection: Connection, client_as: Client, user_a: FixtureUser
+) -> LateW4:
+    client = client_as(user_a)
+    clock.now = NOV_2
+    make_pay_stub(db_connection, user_a.id, make_document(db_connection, user_a.id))
+    save_decision(client, "k401_match", K401_V2)
+    w4_v1 = save_decision(client, "w4", W4)
+    clock.now = NOV_16
+    first = check_in_now(db_connection, client, clock)
+    assert first["inserted"] == 2
+    check_in = check_in_of(client, "2026-11-01")
+    assert deadlines(check_in) == [
+        ("overdue_deadline", "election_check", "2026-11-15", -1),
+        ("overdue_deadline", "w4_submit", "2026-11-15", -1),
+    ]
+    clock.now = NOV_20
+    return LateW4(client=client, w4_v1=w4_v1, check_in=check_in)
+
+
+def test_a_saved_decision_refreshes_the_open_check_ins_dates(late_w4: LateW4) -> None:
+    """Issue 260: after the W-4 was saved again, the check-in still said the
+    hand-in was overdue from the old payday while Coming up on the same page
+    said the new one, and only Check in now fixed it. The save refreshes the
+    open check-in's dates itself (rule 25)."""
+    client = late_w4.client
+    w4_v2 = save_decision(client, "w4", W4_V2, supersedes_id=late_w4.w4_v1)
+
+    check_in = check_in_of(client, "2026-11-01")
+
+    assert deadlines(check_in) == [
+        ("overdue_deadline", "election_check", "2026-11-15", -5),
+        ("upcoming_deadline", "w4_submit", NEXT_PAYDAY, 10),
+    ]
+    (hand_in,) = [f for f in check_in["findings"] if f["kind"] == "upcoming_deadline"]
+    assert hand_in["decision_id"] == str(w4_v2)
+    assert hand_in["severity"] == "info"
+    # The dates were judged as of the save's day; no pay stubs or spending were compared.
+    assert check_in["as_of"] == "2026-11-20"
+    assert check_in["last_run_at"] == late_w4.check_in["last_run_at"]
+    assert check_in["status"] == "open"
+    # Coming up agrees with the findings.
+    coming_up = client.get("/calendar", params={"to": "2026-12-31"})
+    assert coming_up.status_code == 200, coming_up.text
+    assert [(e["due_at"], e["kind"], e["overdue"]) for e in coming_up.json()] == [
+        ("2026-11-15", "election_check", True),
+        (NEXT_PAYDAY, "w4_submit", False),
+    ]
+
+
+def test_a_saved_decision_keeps_a_handled_date(late_w4: LateW4) -> None:
+    """Rule 10.4 holds for the refresh: the hand-in the person marked done stays
+    as it was, while the new version's date is added."""
+    client = late_w4.client
+    late_w4.mark_done("w4_submit")
+
+    save_decision(client, "w4", W4_V2, supersedes_id=late_w4.w4_v1)
+
+    check_in = check_in_of(client, "2026-11-01")
+    assert deadlines(check_in) == [
+        ("overdue_deadline", "election_check", "2026-11-15", -5),
+        ("overdue_deadline", "w4_submit", "2026-11-15", -1),
+        ("upcoming_deadline", "w4_submit", NEXT_PAYDAY, 10),
+    ]
+    kept = [f for f in check_in["findings"] if f["kind"] == "overdue_deadline"]
+    assert {f["payload"]["calendar_kind"]: f["user_action"] for f in kept} == {
+        "election_check": None,
+        "w4_submit": "done",
+    }
+    assert check_in["status"] == "open"
+
+
+def test_a_saved_decision_leaves_a_completed_check_in(late_w4: LateW4) -> None:
+    """Rule 8: a check-in the person completed is not refreshed, by a save either."""
+    client = late_w4.client
+    late_w4.mark_done("election_check")
+    late_w4.mark_done("w4_submit")
+    assert check_in_of(client, "2026-11-01")["status"] == "completed"
+
+    save_decision(client, "w4", W4_V2, supersedes_id=late_w4.w4_v1)
+
+    check_in = check_in_of(client, "2026-11-01")
+    assert deadlines(check_in) == deadlines(late_w4.check_in)
+    assert check_in["status"] == "completed"
+    assert check_in["as_of"] == "2026-11-16"

@@ -16,11 +16,11 @@ from calc.health_plans import HealthPlansInput, HealthPlansResult
 from calc.k401 import K401MatchInput, K401MatchResult, RateChange, rate_costs
 from calc.pay_stub import StubRate, StubWithholding, stub_rate, stub_withholding
 from calc.types import STORED
-from calc.w4 import W4Input, W4Result, at_withholding
+from calc.w4 import AtWithholding, Standing, W4Input, W4Result, at_withholding, standing
 from llm.schemas import ExplanationDraft, NumberClaim
 from verify.format import dollars, net_cost, percent
 
-__all__ = ["FALLBACK_VERSION", "fallback_draft"]
+__all__ = ["FALLBACK_VERSION", "at_stub_standing", "fallback_draft"]
 
 # Stored as a fallback row's prompt_version: the text comes from this module,
 # not a prompt, so a change to it is a new version here. v2 (issue 132): the
@@ -31,8 +31,10 @@ __all__ = ["FALLBACK_VERSION", "fallback_draft"]
 # the pay stub withholds now and the refund or balance due at it (spec 008
 # rule 7b). v5 (issue 223): the 401(k) text says what the rate chosen takes from
 # each paycheck against the stub's rate and for the part above the full match
-# (spec 008 rule 7c).
-FALLBACK_VERSION = "fallback/v5"
+# (spec 008 rule 7c). v6 (issue 284): the W-4 text says "about even" where a
+# standing is about_even (spec 014 rule 10b) and names no refund or balance due
+# for that case.
+FALLBACK_VERSION = "fallback/v6"
 
 K401_CONCEPT = "Your employer's 401(k) match and what it costs you to earn all of it."
 HEALTH_CONCEPT = "Comparing health plans by what each costs you in a year, not just by the premium."
@@ -240,8 +242,21 @@ def _health(data: HealthPlansInput, result: HealthPlansResult) -> tuple[str, lis
     return " ".join(sentences), claims
 
 
-def _projection_words(cents: int) -> str:
-    """A projected refund (positive) or balance due (negative) in words."""
+def at_stub_standing(data: W4Input, result: W4Result, at: AtWithholding) -> Standing | None:
+    """Spec 014 rule 10b's standing of the outcome at the stub's withholding, by the
+    calculator's own rule over rule 10a's figures, for a result that carries standings;
+    None for one stored before the rule, whose words follow the sign as the W-4 card's
+    "If you change nothing" does (spec 014 rule 21)."""
+    if result.projected_standing is None:
+        return None
+    return standing(at.refund_cents, data.pay_periods_per_year)
+
+
+def _projection_words(cents: int, outcome: Standing | None) -> str:
+    """A projected refund (positive) or balance due (negative) in words; about even
+    (spec 014 rule 10b) names no cents."""
+    if outcome == "about_even":
+        return "about even at tax time"
     if cents > 0:
         return f"a refund of about {dollars(cents)}"
     if cents < 0:
@@ -266,7 +281,9 @@ def _w4_stub_sentences(
         ], claims
     at = at_withholding(data, result, pay_stub_withholding_cents)
     amount = dollars(abs(at.refund_cents))
-    if at.refund_cents > 0:
+    if at_stub_standing(data, result, at) == "about_even":
+        outcome = "come out about even at tax time"
+    elif at.refund_cents > 0:
         outcome = f"get a refund of about {amount}"
         claims.append(NumberClaim(value=amount, label="Refund at your pay stub's withholding"))
     elif at.refund_cents < 0:
@@ -305,7 +322,11 @@ def _w4(
             f" the {dollars(data.other_jobs_withholding_cents)} it withholds"
         )
     refund = result.projected_refund_cents
-    if refund > 0:
+    if result.projected_standing == "about_even":
+        sentences.append(
+            f"{tax_sentence}, so with these entries you would come out about even at tax time."
+        )
+    elif refund > 0:
         sentences.append(
             f"{tax_sentence}, so with these entries you would get a refund of about"
             f" {dollars(refund)}."
@@ -334,7 +355,7 @@ def _w4(
             "Step 2 is checked, so the withholding uses half the standard deduction and half of"
             " each tax bracket."
         )
-    after = _projection_words(result.suggested_refund_cents)
+    after = _projection_words(result.suggested_refund_cents, result.suggested_standing)
     extra = dollars(result.suggested_extra_withholding_cents)
     if result.suggestion == "increase_extra_withholding":
         sentences.append(

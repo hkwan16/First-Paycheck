@@ -23,8 +23,8 @@ Save the calculator result a user picks as an immutable, versioned `decisions` r
 
 ## Outputs
 
-- `POST /decisions` is 201 with `DecisionSaved`: `decision_id`, `calculator`, `version`, `supersedes_id`, `created_at`, `calendar_event_id` (null when the decision implies none) and `goal_id` (always null for `k401_match`).
-- `DecisionOut`: `id`, `calculator`, `version`, `supersedes_id`, `check_in_id`, `inputs`, `result`, `created_at`, `is_current`, `review` (what changed since it was saved, rules 19a-19e).
+- `POST /decisions` is 201 with `DecisionSaved`: `decision_id`, `calculator`, `version`, `supersedes_id`, `created_at`, `calendar_event_id` (null when the decision implies none), `goal_id` (always null for `k401_match`) and `explain_job_id` (the `explain.write` job the save queued, spec 008 rule 20a; null for a calculator that is never explained).
+- `DecisionOut`: `id`, `calculator`, `version`, `supersedes_id`, `check_in_id`, `inputs`, `result`, `created_at`, `is_current`, `review` (what changed since it was saved, rules 19a-19e), `explain_job_id` (the job writing its explanation, found by its idempotency key `explain.write:<id>`, spec 008 rule 20a; null for an emergency fund and for decisions saved before the job existed).
 - `GET /decisions` returns `DecisionList`: `items`, one `CalculatorDecisions` per calculator the user has saved, in `calculator_kind` order: `calculator`, `current` (a `DecisionOut`) and `versions` (every version, newest first, as `DecisionVersion`: `id`, `version`, `supersedes_id`, `created_at`).
 - `GET /decisions/{id}` returns `DecisionOut` for any version the user owns; another user's id is 404.
 - `GET /calendar` returns `CalendarEventOut` items (`id`, `kind`, `title`, `due_at`, `decision_id`, `status`) with status `upcoming`, ordered by `due_at`, then `created_at`; spec 015 rule 22 leaves out the dates a check-in finding settled and adds `overdue`.
@@ -102,14 +102,14 @@ Some of a decision's inputs are not what the person chose but what its step read
     | Reason | Text |
     |---|---|
     | `pay_periods_per_year` | Your pay schedule changed from 26 to 24 paychecks a year. |
-    | `salary_cents` | Your yearly salary changed from $95,000.10 to $64,999.92. |
+    | `salary_cents` | Your yearly salary changed from $95,000.10 to $65,000.00. |
     | `tax_year` | The tax year changed from 2026 to 2027. |
     | `filing_status` | Your filing status changed from single to married filing jointly. |
     | `age` | Your age at the end of the tax year changed from 24 to 25. (For the W-4 without a birth year then or now: "Your birth year was added." or "Your birth year was removed.") |
     | `match_tiers` | Your employer match changed from 100% of the first 3%, then 50% up to 5% to 100% of the first 4%. |
     | `k401_contribution_pct` | Your 401(k) decision changed from 5% to 6%. |
     | `health_premium_per_paycheck_cents` | Your health plan's premium changed from $4.00 to $62.50 a paycheck. |
-    | `salary_unconfirmed` | Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use. |
+    | `salary_unconfirmed` | Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use. |
 
 19e. **Nothing is stored.** The reasons are computed on every read; the decision stays immutable (rule 9). A decision stops needing review when a new version is saved from the inputs of now, or when what changed changes back.
 
@@ -125,7 +125,7 @@ Some of a decision's inputs are not what the person chose but what its step read
 
 ### Rules
 
-20. **Buckets** live in `sync/categories.py` (`CATEGORY_BUCKETS`), next to the category list, and cover every category: `income` (income); `essentials` (housing, utilities, phone_internet, groceries, transport, insurance, healthcare); `flexible` (dining, subscriptions, shopping, entertainment, travel, personal_care, education, gifts_donations, cash); `savings` (savings_investment); `other` (debt_payment, fees, taxes, other); `transfer` (transfer).
+20. **Buckets** live in `sync/categories.py` (`CATEGORY_BUCKETS`), next to the category list, and cover every category: `income` (income); `essentials` (housing, utilities, phone_internet, groceries, transport, insurance, healthcare); `flexible` (dining, subscriptions, shopping, entertainment, travel, personal_care, education, gifts_donations, cash); `savings` (savings_investment); `other` (debt_payment, fees, taxes, other); `transfer` (transfer). The summary returns the whole map as `category_buckets`, and the web reads a category's bucket from it (the transaction table's swatch and select groups, the cash-flow diagram's category nodes), keeping only the category labels of its own (issue #305).
 20a. **Cash withdrawn is spending** (spec 003 rule 9d, issue #250). An ATM or teller withdrawal is `cash`, a `flexible` category, so it counts in `flexible_cents` and lowers `left_over_cents` by the cash taken out; it is not a transfer. Only money moved between the person's own accounts, a peer payment that is not clearly spending and a cash deposit are `transfer` (rule 23).
 21. **Which transactions.** Posted (`pending = false`) transactions of active `checking`, `savings` and `credit` accounts (rule 21a) with `posted_at` in the period, read under RLS. The per-category sums and counts are one SQL `GROUP BY category`; the bucket roll-up and percentages are `calc/spending.py:summarize`, a pure function.
 21a. **Cash accounts only.** The summary reads rows on the accounts money is spent from and saved in: `checking`, `savings` and `credit` (`SPENDING_ACCOUNT_KINDS` in `api/db/accounts.py`, returned as `account_kinds_counted`; recurring detection reads the same accounts, spec 009 rule 1a). Rows on `loan`, `investment` and `retirement` accounts (`LEDGER_ACCOUNT_KINDS`) are that account's own bookkeeping, not cash the user spent or received: a loan books the payment it received as money in, though that payment is the transfer that already left checking, and books accrued interest as money out, though no cash left an account; an investment or retirement account books contributions, dividends and trades inside the account. Counting them would add every loan payment twice (once as the checking outflow, once as the loan's inflow) and could make it income. They are left out of every bucket, of `uncategorized_*` and of `transaction_count`, whatever their category, and reported as `ledger_rows_skipped`: `count`, the number of such posted rows in the period on active accounts, and `net_cents`, their sum (net, positive is money out, like `uncategorized_cents`). Every `account_kind` belongs to exactly one of the two sets; a new kind must be placed in one (a unit test checks it). `GET /transactions` lists every account's rows by default; with `cash_accounts_only=true` (spec 003 rule 17) it lists only rows on active accounts of these kinds, which is how the Spending screen lists the period it totals (issue 200: its list showed the loans' "Monthly payment" and "Interest charged" rows, unmarked, under totals that left them out).
@@ -161,9 +161,9 @@ Issue 222's account: stub-01 confirmed (biweekly, paid 2026-04-10), plan details
 | # | Test | Then | `review` of each current decision |
 |---|---|---|---|
 | 1 | `test_every_decision_is_current_before_the_new_stub` | nothing more | 401(k), health plan and W-4: `[]` |
-| 2 | `test_issue_222_a_newer_stub_on_another_schedule` | the Acme stub confirmed | each: `changed` `pay_periods_per_year` "Your pay schedule changed from 26 to 24 paychecks a year.", then `salary_unconfirmed` (spec 005 rule 24c: 6,499,992 against 9,500,010) |
+| 2 | `test_issue_222_a_newer_stub_on_another_schedule` | the Acme stub confirmed | each: `changed` `pay_periods_per_year` "Your pay schedule changed from 26 to 24 paychecks a year.", then `salary_unconfirmed` (spec 005 rule 24c: 6,499,992, $65,000 to the dollar, against 9,500,010) |
 | 3 | `test_keeping_the_salary_leaves_the_schedule` | row 2, then "Keep $95,000.10" | each: the schedule only |
-| 4 | `test_using_the_stubs_salary_changes_it_too` | row 2, then "Use $64,999.92" | each: the schedule, then `salary_cents` "Your yearly salary changed from $95,000.10 to $64,999.92." |
+| 4 | `test_using_the_stubs_salary_changes_it_too` | row 2, then "Use $65,000" | each: the schedule, then `salary_cents` "Your yearly salary changed from $95,000.10 to $65,000.00." |
 | 5 | `test_saving_again_clears_it` | row 4, then each saved again with the inputs of now | each `[]`; the earlier versions `[]` too, as versions that are not current |
 | 6 | `test_the_w4_follows_the_other_decisions` | row 1, then the 401(k) saved at 6% | the W-4: `k401_contribution_pct` "Your 401(k) decision changed from 5% to 6%."; the 401(k) `[]` |
 | 7 | `test_a_new_tax_year` | row 1, then a stub-01 copy paid 2027-01-08 | 401(k) and W-4: `tax_year` 2026 to 2027 and `age` 24 to 25; health plan: `tax_year` |
@@ -258,7 +258,7 @@ The recorded sandbox user (`api/tests/fixtures/plaid/recorded/dynamic`, recorded
 ## Edge cases
 
 - A `supersedes_id` for a decision of a different calculator is 422 `supersedes_mismatch`; for a superseded (not current) row it is 409.
-- A tax year without constants is 422 from input validation, before anything is saved.
+- A tax year without constants is 422 from input validation, before anything is saved; the message names the years the calculators cover (spec 006 edge cases, issue 324).
 - A user with no profile and no pay stub still gets an event, dated from `pay_periods_per_year` with no anchor.
 - A month with no income gives null percentages and a negative or zero `left_over_cents`.
 - A month whose only `income` rows are money out has `income_cents = 0` (never negative), the rows in `income_outflows_ignored_cents`, and null percentages.

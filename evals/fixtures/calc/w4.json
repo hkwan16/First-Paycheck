@@ -13,8 +13,10 @@
       "projected_tax_cents": 404440,
       "projected_tax_after_credits_cents": 404440,
       "projected_refund_cents": -10,
+      "projected_standing": "about_even",
       "suggestion": "none",
-      "suggested_refund_cents": -10
+      "suggested_refund_cents": -10,
+      "suggested_standing": "about_even"
     }
   },
   {
@@ -29,6 +31,7 @@
       "annual_withholding_cents": 561990,
       "projected_tax_after_credits_cents": 562000,
       "projected_refund_cents": -10,
+      "projected_standing": "about_even",
       "suggestion": "none"
     }
   },
@@ -44,6 +47,7 @@
       "annual_withholding_cents": 562008,
       "projected_tax_after_credits_cents": 562000,
       "projected_refund_cents": 8,
+      "projected_standing": "about_even",
       "suggestion": "none"
     }
   },
@@ -68,6 +72,7 @@
       "projected_taxable_income_cents": 4402500,
       "projected_tax_after_credits_cents": 503500,
       "projected_refund_cents": -10,
+      "projected_standing": "about_even",
       "citation_keys": [
         "w4.percentage_method",
         "w4.form_adjustments",
@@ -97,6 +102,7 @@
       "projected_taxable_income_cents": 8780000,
       "projected_tax_after_credits_cents": 1004000,
       "projected_refund_cents": 16,
+      "projected_standing": "about_even",
       "suggestion": "none"
     }
   },
@@ -117,9 +123,11 @@
       "annual_withholding_cents": 381992,
       "projected_tax_after_credits_cents": 657000,
       "projected_refund_cents": -236008,
+      "projected_standing": "due",
       "suggestion": "increase_extra_withholding",
       "suggested_extra_withholding_cents": 9100,
-      "suggested_refund_cents": 592
+      "suggested_refund_cents": 592,
+      "suggested_standing": "about_even"
     }
   },
   {
@@ -140,6 +148,7 @@
       "projected_tax_cents": 158500,
       "projected_tax_after_credits_cents": 0,
       "projected_refund_cents": 0,
+      "projected_standing": "about_even",
       "suggestion": "none"
     }
   },
@@ -162,7 +171,8 @@
       "annual_withholding_cents": 811008,
       "projected_taxable_income_cents": 6090000,
       "projected_tax_after_credits_cents": 811000,
-      "projected_refund_cents": 8
+      "projected_refund_cents": 8,
+      "projected_standing": "about_even"
     }
   },
   {
@@ -179,9 +189,11 @@
       "withholding_per_paycheck_cents": 31615,
       "annual_withholding_cents": 821990,
       "projected_refund_cents": 259990,
+      "projected_standing": "refund",
       "suggestion": "decrease_extra_withholding",
       "suggested_extra_withholding_cents": 0,
-      "suggested_refund_cents": -10
+      "suggested_refund_cents": -10,
+      "suggested_standing": "about_even"
     }
   },
   {
@@ -203,9 +215,11 @@
       "annual_withholding_cents": 1096992,
       "projected_tax_after_credits_cents": 1004000,
       "projected_refund_cents": 235004,
+      "projected_standing": "refund",
       "suggestion": "increase_deductions",
       "suggested_deductions_cents": 1068300,
-      "suggested_refund_cents": -10
+      "suggested_refund_cents": -10,
+      "suggested_standing": "about_even"
     }
   },
   {
@@ -229,7 +243,8 @@
       "annual_withholding_cents": 4346394,
       "projected_taxable_income_cents": 20940000,
       "projected_tax_after_credits_cents": 4346400,
-      "projected_refund_cents": -6
+      "projected_refund_cents": -6,
+      "projected_standing": "about_even"
     }
   },
   {
@@ -251,9 +266,11 @@
       "annual_withholding_cents": 1100216,
       "projected_tax_after_credits_cents": 1100214,
       "projected_refund_cents": 2,
+      "projected_standing": "about_even",
       "suggestion": "none",
       "current_annual_withholding_cents": 708344,
-      "current_refund_cents": -391870
+      "current_refund_cents": -391870,
+      "current_standing": "due"
     }
   },
   {
@@ -275,9 +292,11 @@
       "annual_withholding_cents": 512808,
       "projected_tax_after_credits_cents": 512800,
       "projected_refund_cents": 8,
+      "projected_standing": "about_even",
       "suggestion": "none",
       "current_annual_withholding_cents": 714624,
-      "current_refund_cents": 201824
+      "current_refund_cents": 201824,
+      "current_standing": "refund"
     }
   },
   {
@@ -296,11 +315,14 @@
       "withholding_per_paycheck_cents": 14692,
       "projected_tax_after_credits_cents": 657000,
       "projected_refund_cents": -236008,
+      "projected_standing": "due",
       "suggestion": "increase_extra_withholding",
       "suggested_extra_withholding_cents": 9100,
       "suggested_refund_cents": 592,
+      "suggested_standing": "about_even",
       "current_annual_withholding_cents": 382200,
-      "current_refund_cents": -235800
+      "current_refund_cents": -235800,
+      "current_standing": "due"
     }
   },
   {
@@ -317,8 +339,10 @@
       "withholding_per_paycheck_cents": 21615,
       "projected_tax_after_credits_cents": 562000,
       "projected_refund_cents": -10,
+      "projected_standing": "about_even",
       "current_annual_withholding_cents": 0,
-      "current_refund_cents": -562000
+      "current_refund_cents": -562000,
+      "current_standing": "due"
     }
   },
   {
@@ -334,8 +358,10 @@
     "expected": {
       "withholding_per_paycheck_cents": 21615,
       "projected_refund_cents": -10,
+      "projected_standing": "about_even",
       "current_annual_withholding_cents": null,
-      "current_refund_cents": null
+      "current_refund_cents": null,
+      "current_standing": null
     }
   }
 ]

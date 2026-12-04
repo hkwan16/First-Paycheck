@@ -22,6 +22,7 @@ import {
 } from '@/test/fixtures/planning';
 import { SAMPLE_NOW } from '@/test/fixtures/sample';
 import { W4_DECISION_ID } from '@/test/fixtures/w4';
+import { queryKeys } from '@/lib/api/keys';
 import { apiUrl, scriptJob } from '@/test/msw/handlers';
 import { planDb } from '@/test/msw/plan-handlers';
 import { server } from '@/test/msw/server';
@@ -96,8 +97,23 @@ describe('PlanScreen with every decision saved', () => {
     expect(figure(w4, 'Federal tax withheld per paycheck with your new W-4')).toHaveTextContent(
       '$213.67',
     );
-    // Issue 209: the sign picks the words; no "negative is owed".
-    expect(figure(w4, 'At tax time with your new W-4')).toHaveTextContent('$0.08 refund');
+    // Issue 284: the sample's 8 cents is about even on the W-4 card (spec 014 rule 10b),
+    // so the plan names no cents either.
+    expect(figure(w4, 'At tax time with your new W-4')).toHaveTextContent('About even');
+    expect(w4).not.toHaveTextContent('$0.08');
+  });
+
+  it("says a W-4 refund or amount due with its figure, by the API's standing (issue 209)", async () => {
+    const plan = samplePlan();
+    const w4Plan = plan.decisions.find((d) => d.calculator === 'w4')!;
+    const outcome = w4Plan.figures.find((f) => f.key === 'result.projected_refund_cents')!;
+    outcome.value = 240_008;
+    outcome.standing = 'refund';
+    planDb.plan = plan;
+    await open();
+    expect(figure(region('W-4, federal only'), 'At tax time with your new W-4')).toHaveTextContent(
+      '$2,400.08 refund',
+    );
   });
 
   it('dates a save on the day the API answers, the person’s, not the browser’s (issue 232)', async () => {
@@ -261,7 +277,7 @@ describe('PlanScreen with decisions that need review (spec 016 rule 3a, issue 22
   const question = {
     kind: 'salary_unconfirmed' as const,
     input: 'salary_cents' as const,
-    text: 'Your newest pay stub comes to $64,999.92 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
+    text: 'Your newest pay stub comes to $65,000.00 a year, not the $95,000.10 in your plan details. Choose which salary to use.',
   };
 
   function reviewPlan() {
@@ -352,6 +368,44 @@ describe('PlanScreen when the plan cannot be read', () => {
     );
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+});
+
+describe('PlanScreen when the plan cannot be read again (issue 325)', () => {
+  it('keeps the plan on screen, says it could not refresh, and Try again reads it again', async () => {
+    let refused = false;
+    server.use(
+      http.get(apiUrl('/plan'), () =>
+        refused
+          ? HttpResponse.json(
+              { error: { code: 'internal_error', message: 'Something went wrong.' } },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    const seen = requests();
+    const { user, queryClient } = await open();
+
+    // A save or a time zone change reads the plan again while the page is open.
+    refused = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.plan() }));
+    const notice = await screen.findByRole('status', { name: 'Could not refresh.' });
+    expect(notice).toHaveTextContent(
+      'Could not refresh. Showing what loaded before. Something went wrong.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
+    expect(region('401(k) match')).toBeInTheDocument();
+    expect(region('Next 90 days')).toBeInTheDocument();
+
+    refused = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Could not refresh.' })).toBeNull(),
+    );
+    expect(seen.filter((r) => r === 'GET /plan')).toHaveLength(3);
+    expect(screen.getByText('4 of 4 decisions saved')).toBeInTheDocument();
   });
 });
 

@@ -32,6 +32,7 @@ import {
 import { formatMoney, formatRate } from '@/lib/money';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_PERIOD_CENTS, MAX_STEP3_CREDITS_CENTS, MAX_YEARLY_CENTS } from '@/lib/entry-limits';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -224,11 +225,22 @@ export function W4Card() {
   // A newer stub alone does not change a saved decision (spec 014 rule 17a).
   const state = decisionSaveState(current, ready ? inputs : (current?.inputs ?? null), {
     ignore: W4_CONTEXT_INPUTS,
+    timeZone: profile.data?.time_zone,
   });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with an entry changed and not saved asks first (issue 259).
+  const edited = Object.keys(texts).length > 0 || status !== null || multipleJobs !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: ready && edited && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
   const setText = (key: TextKey, text: string) =>
     edit(() => setTexts((previous) => ({ ...previous, [key]: text })));
   // No means none (spec 014 rule 20): the box clear, every amount 0 and no expected deductions.
@@ -301,7 +313,7 @@ export function W4Card() {
           pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -311,7 +323,10 @@ export function W4Card() {
     body = (
       <Notice tone="blue" compact icon={null}>
         This step needs your yearly salary and how often you are paid.{' '}
-        <Link href={decisionStepRoute('401k_match')}>Add them on the 401(k) step</Link>.
+        <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+          Add them on the 401(k) step
+        </Link>
+        .
       </Notice>
     );
   } else if (question !== null) {
@@ -436,7 +451,7 @@ export function W4Card() {
             }}
           />
           {current && (
-            <Link href={whyRoute(current.id)} className="text-small">
+            <Link href={whyRoute(current.id)} onClick={guardLeaving} className="text-small">
               Why this decision
             </Link>
           )}
@@ -495,11 +510,15 @@ function FromYourDecisions({ id, from }: { id: string; from: FromDecisions }) {
         <p className="m-0 text-tiny text-ink-3">
           A decision you have not saved yet counts as zero here.{' '}
           {from.k401Pct === null && (
-            <Link href={decisionStepRoute('401k_match')}>Save your 401(k) decision</Link>
+            <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+              Save your 401(k) decision
+            </Link>
           )}
           {from.k401Pct === null && from.premium === null && ' · '}
           {from.premium === null && (
-            <Link href={decisionStepRoute('health_plan')}>Choose your health plan</Link>
+            <Link href={decisionStepRoute('health_plan')} onClick={guardLeaving}>
+              Choose your health plan
+            </Link>
           )}
         </p>
       ) : (

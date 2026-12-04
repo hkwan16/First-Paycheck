@@ -7,7 +7,9 @@ year's brackets and standard deduction (``calc/data/<year>.json``). The
 suggestion finds the whole-dollar Step 4(c), or failing that Step 4(b), entry
 that brings the projected refund or balance due closest to zero. Rule 10a sets
 beside it the refund or balance due at the withholding the newest confirmed
-pay stub shows, against the same tax. Every
+pay stub shows, against the same tax, and rule 10b says of each refund
+whether it is a refund, a balance due or about even (inside the whole-dollar
+rounding payroll is allowed, 50 cents a paycheck either way). Every
 intermediate value is an exact ``Decimal``; each output is rounded once, half
 up, to whole cents.
 """
@@ -27,6 +29,7 @@ from calc.data import (
     TaxYearData,
     UnknownTaxYear,
     WithholdingRow,
+    covered_years_message,
     pub15t,
     tax_year,
 )
@@ -51,13 +54,16 @@ __all__ = [
     "MAX_STEP3_CREDITS_CENTS",
     "MULTIPLE_JOBS_KEY",
     "PRETAX_DEFERRAL_KEY",
+    "ROUNDING_BAND_PER_PAYCHECK_CENTS",
     "TARGET_CENTS",
     "AtWithholding",
     "Schedule",
+    "Standing",
     "Suggestion",
     "W4Input",
     "W4Result",
     "at_withholding",
+    "standing",
     "w4",
 ]
 
@@ -65,6 +71,8 @@ Schedule = Literal["standard", "step2_checkbox"]
 Suggestion = Literal[
     "none", "increase_extra_withholding", "decrease_extra_withholding", "increase_deductions"
 ]
+# Rule 10b: how a refund reads; about even inside payroll's rounding band.
+Standing = Literal["refund", "due", "about_even"]
 
 # Rule 16a: Step 3's credits. The 2026 Form W-4 asks $2,200 for each child under
 # 17 and $500 for each other dependent, so the 20 dependents a profile holds
@@ -77,6 +85,9 @@ STEP3_LIMIT = EntryLimit(
 
 # Rule 11: a projection within $100 of zero needs no change.
 TARGET_CENTS = 10_000
+# Rule 10b: Pub 15-T lets payroll round each paycheck's withholding to the
+# dollar, so a year's figure is only good to this much a paycheck either way.
+ROUNDING_BAND_PER_PAYCHECK_CENTS = 50
 # Rule 15, in this order.
 BASE_CITATION_KEYS = (
     "w4.percentage_method",
@@ -157,7 +168,7 @@ class W4Input(BaseModel):
             tax_year(value)
             pub15t(value)
         except UnknownTaxYear as exc:
-            raise ValueError(f"We do not have the federal tax figures for {value} yet") from exc
+            raise ValueError(covered_years_message(value)) from exc
         return value
 
     @model_validator(mode="after")
@@ -199,10 +210,23 @@ class W4Result(BaseModel):
         description="The refund (negative, balance due) at the current withholding, against"
         " the same tax; null without it",
     )
+    # Rule 10b. The standings default to null so a result stored before them
+    # still validates; every response sends them.
+    projected_standing: Standing | None = Field(
+        default=None,
+        description="How the projected refund reads: a refund, a balance due, or about even"
+        " (within 50 cents a paycheck of zero, the rounding payroll is allowed)",
+    )
+    current_standing: Standing | None = Field(
+        default=None, description="The same for the refund at the current withholding"
+    )
     suggestion: Suggestion
     suggested_extra_withholding_cents: Cents = Field(description="Step 4(c) to use, per paycheck")
     suggested_deductions_cents: Cents = Field(description="Step 4(b) to use, for the year")
     suggested_refund_cents: SignedCents
+    suggested_standing: Standing | None = Field(
+        default=None, description="The same for the refund with the suggested entries"
+    )
     citation_keys: list[str]
 
 
@@ -232,6 +256,17 @@ def at_withholding(data: W4Input, result: W4Result, per_paycheck_cents: int) -> 
         data.pay_periods_per_year,
         data.other_jobs_withholding_cents - result.projected_tax_after_credits_cents,
     )
+
+
+def standing(refund_cents: int, periods: int) -> Standing:
+    """Rule 10b: ``refund`` or ``due`` beyond 50 cents a paycheck over the year,
+    the most whole-dollar payroll rounding can move it; ``about_even`` inside."""
+    band = ROUNDING_BAND_PER_PAYCHECK_CENTS * periods
+    if refund_cents > band:
+        return "refund"
+    if refund_cents < -band:
+        return "due"
+    return "about_even"
 
 
 def _deferral(data: W4Input, year: TaxYearData) -> tuple[Decimal, bool]:
@@ -374,10 +409,12 @@ def w4(data: W4Input) -> W4Result:
         # Rule 10a: the same tax, at what the newest stub withholds each paycheck.
         current_annual: int | None = None
         current_refund: int | None = None
+        current_standing: Standing | None = None
         if data.current_withholding_per_paycheck_cents is not None:
             at_stub = _at(data.current_withholding_per_paycheck_cents, periods, other)
             current_annual = at_stub.annual_withholding_cents
             current_refund = at_stub.refund_cents
+            current_standing = standing(current_refund, periods)
 
         # Rules 11 to 14: the suggestion.
         extra = data.extra_withholding_cents
@@ -413,9 +450,12 @@ def w4(data: W4Input) -> W4Result:
             projected_refund_cents=refund,
             current_annual_withholding_cents=current_annual,
             current_refund_cents=current_refund,
+            projected_standing=standing(refund, periods),
+            current_standing=current_standing,
             suggestion=suggestion,
             suggested_extra_withholding_cents=extra,
             suggested_deductions_cents=suggested_deductions,
             suggested_refund_cents=suggested_refund,
+            suggested_standing=standing(suggested_refund, periods),
             citation_keys=_citation_keys(data, deferral),
         )

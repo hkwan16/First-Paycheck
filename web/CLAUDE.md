@@ -33,7 +33,8 @@ over a generated OpenAPI client, and Supabase Auth. The visual target is Mockup 
 ## Commands
 
 pnpm comes from Corepack (`"packageManager"` in `package.json`). If `pnpm` is not on your PATH,
-run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.13+ is required.
+run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.22.2+
+(or 24.15.0+ or 26+) is required by jsdom 31.
 
 | Command                                 | What it does                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -62,7 +63,8 @@ baselines in that same image (mount `web/` read-only, copy it without `node_modu
 ## Layout
 
 ```
-src/app/            routes. (auth)/sign-in; (app)/setup/{link,confirm,confirm/[documentId],spending},
+src/app/            routes. page.tsx (`/`, home: sign in when signed out, else the home screen,
+                    see "Home"); (auth)/sign-in; (app)/setup/{link,confirm,confirm/[documentId],spending},
                     (app)/setup/decisions/{emergency-fund,401k,health-plan,w4} (one step each;
                     /setup/decisions itself is the proxy's redirect to the first live step),
                     (app)/why (index of saved decisions), (app)/why/[decisionId], (app)/plan,
@@ -77,7 +79,8 @@ src/proxy.ts        Next 16 proxy (formerly middleware): refreshes the Supabase 
                     /auth/sign-out alone
 src/components/ui/  design system (below)
 src/components/chrome/  app frame (below)
-src/components/screens/<screen>/  one 'use client' screen component per page
+src/components/screens/<screen>/  one 'use client' screen component per page; home/HomeScreen is
+                    the root's (see "Home")
 src/components/sankey/  the cash-flow diagram: layout.ts, popover.ts, keyboard.ts, useFlowPopover,
                     useContainerWidth, CashFlowSankey, FlowStack (see "Cash flow diagram")
 src/components/icons.tsx  the mockup's SVG glyphs, decorative, drawn in currentColor
@@ -89,14 +92,17 @@ src/lib/            api/ (schema.d.ts, types.ts, base-url.ts, auth-middleware.ts
                     documents.ts, decisions.ts, decision-steps.ts, deep-equal.ts, explanations.ts,
                     escape-cancel.ts, features.ts, focus-handoff.ts, land-at-top.ts,
                     findings.ts, periods.ts,
-                    setup-progress.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
-                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts
-src/app/dev/screens/{link,account,spending,confirm,confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
-                    confirm/failed,confirm/confirmed,decisions/{emergency-fund,401k,health-plan,w4,
+                    setup-progress.ts, home.ts, routes.ts, navigation.ts, query-client.ts, cn.ts,
+                    page-hydration.ts, page-title.ts, log-error.ts, timeout.ts, unsaved-guard.ts
+src/app/dev/screens/{home,link,link/documents,account,spending,spending/load-more-failed,confirm,
+                    confirm/manual,confirm/unread,confirm/benefits,confirm/extracting,
+                    confirm/failed,confirm/confirmed,confirm-index,confirm-index/empty,
+                    decisions/{emergency-fund,401k,401k/refused,health-plan,w4,
                     after-alpha},why,why/fallback,why/stale,why/emergency-fund,why/replaced,
-                    why-index,check-in,
-                    check-in/complete,check-in-index,plan,plan/empty}  a screen on the sample data, no
-                    API (development only); `account` is Link with the header's account menu
+                    why/not-loaded,why-index,check-in,check-in/complete,check-in/overdue,
+                    check-in-index,plan,plan/empty,plan/waking,plan/unanswered,plan/refresh-failed}
+                    a screen on the sample data, no API (development only); `account` is Link
+                    with the header's account menu; `home` is the loading card in the root's frame
 src/test/           setup.ts (jest-dom, MSW lifecycle, db reset, Recharts' batched updates settled
                     before jsdom closes: animation-frames.ts; Testing Library's async wrapper
                     taught Vitest's fake timers: async-wrapper.ts), render.tsx, fake-xhr.ts,
@@ -156,6 +162,8 @@ comment.
 | `FieldError`                                    | none (follows the input's invalid border)         | inline message under an invalid field; `id` for `aria-describedby`; renders nothing when empty                                                                                                                                                                       |
 | `Notice`                                        | `.notice` and inline result rows                  | `tone` blue, confirmed, warning; `compact`; forwards `ref` (focus a notice that replaced the control pressed)                                                                                                                                                        |
 | `CardErrorBoundary`                             | `.card` (fallback only)                           | class component; `title`, `className` (the card's layout classes, kept by the fallback); see "Error boundaries"                                                                                                                                                      |
+| `RefreshFailedNotice`                           | `.notice` (compact)                               | `error`, `onRetry`, `retrying`; a polite `role="status"` "Could not refresh. Showing what loaded before." with the API's sentence and Try again, under a page or card that keeps the data a failed refetch left (issue 325); see "Cold starts"                       |
+| `CardErrorNotice`                               | `.notice` (warning)                               | `error`, `fallback`, `onRetry`, `retrying`, `compact`; a `role="alert"` with the API's sentence (else the card's `fallback`, "Could not load your dates.") and Try again, in the data's place when a card's first read failed (issue 281); see "Cold starts"         |
 | `Swatch`                                        | `.sw`                                             | token `color` or `dashed` (a $0 node)                                                                                                                                                                                                                                |
 | `ListRows`                                      | `.list`                                           | hairline-separated rows                                                                                                                                                                                                                                              |
 | `DropZone`                                      | `.drop`                                           | a real file input, keyboard operable; filters by `accept` (drops too)                                                                                                                                                                                                |
@@ -166,7 +174,8 @@ A `destructive` Button (Yes, unlink; Delete account) sits beside a safe choice t
 
 Chrome (`components/chrome`): `Wordmark`, `Header` (`chips`, `account` slot, `minimal`),
 `TimeZoneSync` (renders nothing: saves the browser's time zone on the profile, see "The
-person's day"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
+person's day"), `SessionProblemNotice` and `LoadStatusNotice` (in the `(app)` layout above every
+screen: why nothing loads, see "Auth" and "Cold starts"), `HeaderAccount` (server: "Sample data" chip, `UserMenu` and `RestoredPageGuard` from the Supabase
 user), `UserMenu` (the user chip as an APG menu button: a `role="menu"` with "Sign out" and, below
 a rule, a quieter "Account" `menuitem` that unfolds a nested menu holding "Delete account"; one Tab
 stop, arrows, Home, End, ArrowRight or Enter unfolds Account and ArrowLeft folds it, Escape back to
@@ -180,9 +189,10 @@ full width above the page under 780px, and from 780px up stuck in view while the
 the window below it so a short window scrolls the nav on its own, issue 262; main `999 1 560px`,
 skip link), `PageTitle` (`title`, `lead`, `aside`,
 `eyebrow`), `StepFooter` (`back`, `next` with `primary`, `disabled` and `loading`; a disabled
-next is a real disabled button, never a dead link; its links land the next page at the top, with
-Next's scroll off and `onNavigate={requestLandAtTop}`, which the new page's `HydrationMarker`
-carries out: `lib/land-at-top.ts`, spec 018 rule 6a, issue 172).
+next is a real disabled button, never a dead link; its links land the next page at the top with
+focus on its title, with Next's scroll off and `onNavigate={requestLandAtTop}` (`STEP_LINK`),
+which the new page's `HydrationMarker` carries out: `lib/land-at-top.ts`, spec 018 rule 6a,
+issues 172 and 329).
 
 ### Desktop only
 
@@ -212,7 +222,9 @@ or checked for a phone.
   issue 162), so write a fallback that stands on its own. A 422 `validation_error` also carries
   `details.errors`, each `{ path, message }` at its place in the body (spec 007 rule 2a):
   `fieldProblems(error)` reads them, so a form shows each beside its field (`planRefusal` in
-  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table).
+  `health-plan-format.ts` maps `['plans', i, field]` onto the plan table). `isUnanswered(error)`
+  is true when the API never answered at all (no code: fetch threw, `status` 0, or the host's own
+  page in place of the API's body), which the chrome offers to try again (see "Cold starts").
 - **Limits** (M10): every write route can answer 429 `rate_limited` (with Retry-After, which the
   API exposes through CORS) and 413 `body_too_large`. `apiErrorMessage` turns any 429 into the one
   sentence `rateLimitMessage` makes, "You have reached the limit for now. Try again in about 20
@@ -228,7 +240,10 @@ or checked for a phone.
   from plain reads under the same prefix, so every invalidation of `queryKeys.transactions()`
   reaches every period's list too. `null` filters read nothing (the Spending screen before it
   knows its period); when the filters change the last rows stay on screen (`isPlaceholderData`)
-  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'. After an unlink, `invalidateAfterUnlink` reads again
+  and `hasNextPage` is false until the new rows arrive, since the kept cursor is the old filters'.
+  Its `isError` means the list itself could not be read; a failed Load more is
+  `isFetchNextPageError`, and the card keeps the loaded rows, with an inline Try again that calls
+  `fetchNextPage` for that page alone (issue 326). After an unlink, `invalidateAfterUnlink` reads again
   everything the institution's rows fed (spec 017 rules 12-14): accounts, transactions, summary,
   cash flow, check-ins (their cash flow), net worth, holdings, goals and the plan.
   `DELETE /sync/items/{id}` answers `{ recurring_job_id }`, the `recurring.detect` job it queued
@@ -267,7 +282,10 @@ or checked for a phone.
   (`PUT /profile/time-zone`) when it differs from the saved zone, each zone at most once per
   page load (a refused one is logged once); the saved profile goes into its cache and
   `invalidateAfterTimeZone` reads everything else again. A sample screen that shows a date
-  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17).
+  from today seeds `queryKeys.profile()` (`sampleProfile`, October 17). Every "Saved" date is
+  the person's day: `savedDateText(decision, profile.time_zone)` (`lib/decisions.ts`) reads
+  `saved_on` where the API gives it (`GET /plan`), else `created_at` in the profile's zone
+  (`DEFAULT_TIME_ZONE`, New York, until one is saved), never the browser's (issue 328).
   `GET /plan` repeats decisions, goals, the calendar, explanation statuses and the newest pay stub,
   so whatever changes one of those invalidates `queryKeys.plan()` too (a goal change, a new
   explanation, a confirm, a sync's balances).
@@ -349,6 +367,16 @@ or checked for a phone.
   accounts the totals read (issue 200: loan ledgers sat unmarked under totals that left them out). `SpendingScreen` picks the filters and hands them to the card, whose
   `null` means not known yet, as the hook's does. Both build the same filters, so they share one
   cached list; setup progress reads `NEWEST_TRANSACTIONS`.
+  Which bucket a category is in is the summary's `category_buckets` (spec 007 rule 20, issue
+  305), never a table of the client's: `bucketOf(category, map)` in `lib/categories.ts`, which
+  keeps only the words (`CATEGORY_LABELS`, `BUCKET_LABELS`, the bucket swatches) and groups the
+  category select by the map it is given (`categoryGroups(map)`); a category the map does not
+  name is `other`. `SpendingScreen` hands `GET /cashflow`'s `spending.category_buckets` to the
+  Transactions card (no second request), and the Sankey layout reads it from the flow it draws.
+  With no summary to read (the totals failed) the select lists every category ungrouped and the
+  row's swatch is dashed. The MSW fixtures' `CATEGORY_BUCKETS` (`fixtures/cashflow.ts`) copies
+  `api/sync/categories.py`; `categories.test.ts` holds it and the labels to the enum in
+  `api/openapi.json`.
   `useRecurring()` lists recurring charges; `useUpdateRecurring()` PATCHes `user_status` or
   `name` optimistically, with rollback.
   The summary reads only the account kinds in `account_kinds_counted` (checking, savings,
@@ -411,6 +439,17 @@ or checked for a phone.
   newer confirm of the same paycheck superseded, `superseded` from the API, reads "Replaced by a
   newer copy" and offers no Replace, issue 199); `isReviewable`/`newestReviewable` pick what
   Confirm opens: a pay stub first, else a benefits summary that was read.
+  A row the API marks `can_remove` (a failed upload, a superseded copy, or a benefits
+  summary a newer confirmed summary superseded; spec 005 rule 22j, issue 264; spec 013 rule
+  14a, issue 311) offers Remove, named for its row by `removeLabel` ("Remove failed pay
+  stub", "Remove earlier copy of pay stub: Acme Corp, paid Oct 15, 2026", "Remove earlier
+  benefits summary: Bronze HSA and Gold PPO"), through
+  `useRemoveDocument` (`DELETE /docs/{id}`, not optimistic, owned by `DocumentsCard` since
+  the row leaves with it). It asks nothing first: nothing the person confirmed is deleted
+  (a superseded copy's stub stays). The notice that takes the row's place (`removedText`)
+  gets focus, as an unlink's does. The superseded copies are folded under one control at
+  the end of the list, "Show 2 earlier copies" (`earlierCopiesText`, `aria-expanded`),
+  closed by default (rule 22k), with View and Remove on each once opened.
 - **Money** is formatted only. Transactions keep Plaid's sign (positive is money out):
   `formatTransactionAmount` and `transactionFlow` in `lib/money.ts` turn that into "-$84.12" and
   "+$1,996.04". Counting rows (the source badges) is fine; summing amounts is not.
@@ -483,8 +522,10 @@ or checked for a phone.
 - A decision that needs review: set `review` on its `db.decisions` row (`SCHEDULE_CHANGED`,
   `SALARY_UNCONFIRMED` in `fixtures/decisions.ts`); a saved version has none. A plan's: set
   `review` on its decisions and rebuild `completeness` with `completenessOf`.
-  `salaryQuestionOpen()` is `decisionsReady()` with `sampleSalaryReview()` on the profile (the
-  sample stub's $64,999.92 against $65,000.00); `PUT /profile` answers it when the body names its
+  `salaryQuestionOpen()` is `decisionsReady()` with the newest stub paid at a raise
+  (`raisedPayStub()`, $2,916.67 twice a month) and `sampleSalaryReview()` on the profile ($70,000 to
+  the dollar against the saved $65,000.00; the sample stub's own $64,999.92 is $65,000 to the
+  dollar and asks nothing, spec 005 rule 24c); `PUT /profile` answers it when the body names its
   stub or takes its figure.
 - Decisions: `decisionsReady()` seeds a confirmed pay stub (with `SAMPLE_ANNUAL_SALARY_CENTS` and
   `SAMPLE_RETIREMENT_CONTRIBUTION_PCT`, the API's figures for it; the confirm handler keeps them
@@ -535,6 +576,47 @@ or checked for a phone.
 - Both log once with `console.error` through `logErrorOnce` (`lib/log-error.ts`, which remembers
   error objects, so Strict Mode's second effect run does not log again). React logs a caught error
   too; there is no web Sentry.
+
+## Cold starts
+
+The API sleeps when idle (Render's free tier, after 15 minutes) and its first answer then takes
+20 to 60 s, during which every screen shows skeletons and a disabled Continue (issue 258).
+`LoadStatusNotice` (chrome, in the `(app)` layout under `SessionProblemNotice`) reads
+`lib/api/load-status.ts`, which watches the query cache for the screen's first loads (active
+queries with `status: 'pending'`, so a background refresh or a kept placeholder never counts):
+once one has waited `SLOW_LOAD_MS` (4 s) without a break it shows a polite blue `role="status"`
+notice, "The app is waking up. This can take up to a minute.", and drops it as soon as nothing
+waits. A first load that failed because the API never answered (`isUnanswered` in
+`lib/api/errors.ts`: fetch threw, `status` 0, or a body not in the API's shape, such as the host's
+502 page) gets "Something on this page did not load." with Try again, which
+`retryUnansweredLoads` turns into one `refetchQueries` over exactly those; TanStack puts a
+data-less query back to `pending` while it refetches, so the waking notice takes over if the
+retry is slow too. A refusal the API did answer (a 404, a 422, a 500 `internal_error`) carries a
+code and is the screen's to show, so the notice says nothing about it; a session read that timed
+out is `SessionProblemNotice`'s. A local stack answers well under the threshold, so the smoke
+spec sees both states only on their samples (issue 286): `/dev/screens/plan/waking` seeds the
+plan's read as still waiting (`seed.waiting`: a fetch in flight that never settles, which the
+hook's own read joins) and its smoke row waits `SLOW_LOAD_MS` for the notice;
+`/dev/screens/plan/unanswered` seeds it as failed with a `NoApiAnswer` (`seed.failed`). Tests
+shorten nothing: they drive `SLOW_LOAD_MS` on the fake clock with a delayed MSW handler.
+
+- **A refresh that fails is not a first load** (issue 325). TanStack keeps the data when a refetch
+  fails, and refetches happen while a page is open (`TimeZoneSync` invalidates everything after
+  hydration; every save calls `invalidateAfterDecision`), so `PlanScreen`, `CheckInScreen` and
+  `NetWorthCard` (its holdings too) test `data` before `isError`: with data, the page stays and a
+  compact `RefreshFailedNotice` (`components/ui`: "Could not refresh. Showing what loaded before.",
+  the API's sentence or the waking words above when it never answered, Try again calls `refetch`)
+  sits above it; only a first read that fails shows the error in the data's place. Test it by
+  answering the first read and refusing the next, then `invalidateQueries` on the read's key.
+  Sample: `/dev/screens/plan/refresh-failed` (the plan's read seeded failed, its data kept).
+- **A first read that fails offers Try again** (issue 281). A refusal the API answered (a 500
+  `internal_error`) is the card's to show, and the chrome says nothing about it, so a card that
+  showed a sentence alone left nothing to click. `CheckInIndexScreen`, `CheckInScreen` (any
+  failure but `not_found`), `DeadlinesCard` and `NetWorthCard` (its holdings too) show a
+  `CardErrorNotice` (`components/ui`: a warning `role="alert"` with the API's sentence, else the
+  card's own, such as "Could not load your net worth.", and Try again, which calls the read's
+  `refetch`) in the data's place. No sentence asks the person to reload the page. Test it with an
+  MSW handler that refuses `{ once: true }`, then click Try again and wait for the data.
 
 ## Deleting the account
 
@@ -690,8 +772,11 @@ done marks and the Plan's completeness badge, and the same words as `savedCountT
 count a `Num` as the chip always drew it, issue 257), the step's question as the h1 (`STEP_TEXT` in
 `lib/decision-steps.ts`, which also has the tab title, the nav label and the footer's name), the
 lead (live calculators only), the one card in its `CardErrorBoundary` in a `max-w-3xl` column,
-and a `StepFooter` from `stepFooter(calculator, live)` (`step-footer.ts`): Back to the previous
-live step or Spending, next to the next live step or "See your plan". Steps that are not live
+and a `StepFooter` from `stepFooter(calculator, live, { settled })` (`step-footer.ts`): "Back to
+{name}" (the previous live step, or Spending) and "Next: {name}" (the next live step), the names
+"emergency fund", "401(k)", "health plan" and "W-4", or "See your plan" after the last, primary
+only once that step's decision is saved and needs no review (spec 018 rules 5b and 6, issue 270).
+The lead is dropped while the salary question stands in for the card (`SALARY_STEPS`). Steps that are not live
 are skipped, so the alpha walks Spending, 401(k), Plan. A calculator off in
 `features.calculators` still has its page, showing the muted "After alpha" `PlaceholderCard`.
 Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
@@ -713,8 +798,30 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   `settledDecisionCalculators`, `decisionProgress(list).settled`, keyed by the calculator id;
   spec 018 rule 8, issue 222);
   "Decisions" when every live one is. A step that is not live is muted with "After alpha" under
-  its label (its name ends ", After alpha") and still links to its placeholder page.
-  `navKeyForPath` returns the calculator id for a step's path.
+  its label (its name ends ", After alpha") and still links to its placeholder page. Decisions and
+  its steps open the step as the footer does (`STEP_LINK`: at the top, focus on its title; spec 018
+  rule 6a, issue 329). `navKeyForPath` returns the calculator id for a step's path.
+- **Unsaved edits** (issue 259, `lib/unsaved-guard.ts`): each card tells the guard when it is
+  dirty, meaning the person changed one of its inputs (the health plan's usage, a what-if,
+  never counts) or typed into a plan-details or plan-options form; a changed 401(k) slider stays
+  dirty while its form is open. It hands the guard its save (`mutateAsync`, null while a form is
+  open or `useCalc` says the result is not current). While dirty, the
+  step footer's Back and next, side nav items, and header home link (`guardLeaving` as `onClick`; a
+  modified click, a new tab, passes) are held and the step's `UnsavedEditsDialog` (a native
+  modal `<dialog>` like `DeleteAccountConfirm`; "Save your changes?") asks: Keep editing (first,
+  so it has focus; Escape does the same), Discard (follows the link) or Save (the card's save,
+  then the link; disabled with "Your numbers are not ready to save yet." until the result is
+  current; a save that fails closes the dialog and the card's notice says why). Following a held
+  link clicks it again past the guard, so the navigation is the link's own (land at top and
+  all). The browser's ways out (close, reload, a typed address) get `beforeunload`, which only
+  the browser can word. Every link inside a card that leaves the step takes the same `onClick`
+  (issue 282, spec 018 rule 6b): the W-4's "Save your 401(k) decision" and "Choose your health
+  plan", each card's "Why this decision", the "Confirm your pay stub" buttons, the "Add them on
+  the 401(k) step" links and the pay schedule's links to Confirm and Link. Not guarded: a button
+  that opens a form in place ("Change plan details", "Edit plans") and the W-4 result's source,
+  which opens a new tab. A Playwright spec that edits a card and then follows a footer, nav or
+  card link must choose in the dialog; `page.goto` after an edit gets the `beforeunload` prompt,
+  which Playwright accepts when no `dialog` listener is set.
 
 - **Needs review** (spec 007 rules 19a-19e, spec 018 rule 5c, issue 222): the API reports on each
   current decision why it needs review (`review`: what its step read, such as the pay schedule or
@@ -725,8 +832,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
 - **The salary question** (spec 005 rule 24c, spec 018 rule 5d, issue 221): while
   `profile.salary_review` is set, the 401(k), health plan and W-4 cards show `SalaryQuestion` in
   place of their calculator and send no calculator request: the stub's gross and schedule, its
-  yearly pay and the saved salary (`salaryQuestionText`, every figure the API's), with "Use
-  $64,999.92" (primary) and "Keep $95,000.10". Each saves the profile with `salary_pay_stub_id` set
+  yearly pay to the dollar and the saved salary (`salaryQuestionText`, every figure the API's; the
+  stub's figure reads without cents, "$65,000"), with "Use $65,000" (primary) and "Keep
+  $95,000.10". Each saves the profile with `salary_pay_stub_id` set
   to the stub, which answers it; focus then goes to the card's first control. The plan details form
   names the newest stub only when it saves a salary other than the saved one (`salaryStubId`),
   so saving another field never answers the question. The emergency fund reads no salary.
@@ -750,7 +858,15 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   the stub's dollars. The calculator still takes `age`, which is
   `ageAtYearEnd(tax_year, birth_year)` (`lib/decisions.ts`), a difference of years.
 - Every figure in the result (`K401ResultRows`, `K401Notices`, `matchHeadline`) is a field of the
-  calculator's result. `matchHeadline(result, { chosen, payStub })` speaks in the present ("You
+  calculator's result. The card sends the stub's `retirement_contribution_pct` as
+  `pay_stub_contribution_pct` (null when the stub has none), and the two per-paycheck rows read
+  against that stub ("Each paycheck against your Oct 15 pay stub, before tax": "$108.33 more",
+  "$54.17 less" or "No change", `paycheckChangeText` over the API's signed
+  `per_paycheck_change_from_stub_cents`; spec 006 rule 8a, issue 270) when the card passes
+  `payStubDate` and the result has them; otherwise (the Why screen's stored result, a stub with no
+  rate) they read the cost of reaching the full match from this rate. The save badge ignores that
+  input (`K401_CONTEXT_INPUTS`): it is payroll today, so a newer stub alone never marks the saved
+  401(k) changed. `matchHeadline(result, { chosen, payStub })` speaks in the present ("You
   leave $950 of match behind") only when the result's rate is the stub's, compared as the API's
   two-place strings; any other rate is a choice ("At 5% you would capture the full $3,800
   match"). The rate is `calc.inputs.contribution_pct`, the result's own, so the previous result
@@ -818,7 +934,11 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   Step 4(b) entry) wait behind "Anything else on your W-4?" (spec 014 rule 20): No or Yes, open
   while `hasMoreEntries` says one holds a value, and No sets them back to none. The result
   is the calculator's: a balance due takes the `off` tone, a refund stays neutral (never
-  `confirmed`). The result panel opens with "If you change nothing" (spec 014 rule 10a): the
+  `confirmed`). Each headline words the API's standing (`projected_standing`,
+  `current_standing`, `suggested_standing`; spec 014 rule 10b, issue 270): "About even at tax
+  time" inside payroll's rounding band, else the refund or amount due with its cents; the row
+  under it keeps the figure, and the client compares nothing with the band. The result panel
+  opens with "If you change nothing" (spec 014 rule 10a): the
   refund or balance due at the newest stub's withholding, `current_refund_cents`, with the
   stub's per-paycheck figure and `current_annual_withholding_cents`, and says it assumes every
   paycheck this year is the same; then "If you give your employer this W-4", the projection,
@@ -858,7 +978,19 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   the saved numbers (`CalculatorResultCard`) and the sources.
 - **None yet** (404): offers "Write the explanation". A 503 `llm_unavailable` is a calm blue
   notice, with the calculator result still shown. An unknown decision is "Decision not found"
-  with a link back to `/why`.
+  with a link back to `/why`. Any other failed decision read (a 500, no answer) is "Could not
+  load this decision" with the API's sentence, Try again (`refetch`) and the same link, never a
+  skeleton title left on screen (issue 327).
+- **Being written** (spec 008 rule 20a, issue 266): saving a decision queues its explanation on
+  the API, and `DecisionOut.explain_job_id` names that job. The page follows it with
+  `useJob(decision.explain_job_id)`: while it is queued or running, the "No explanation yet"
+  card shows the "Writing the explanation..." status and its button is busy (`loading`), so
+  nobody starts a second run; when it ends, `JOB_INVALIDATES['explain.write']` reads the
+  explanation and the plan again and the checked note appears. A dead job leaves the button as
+  it was. The MSW save scripts the job (`explainJobStates`) and writes the row when it is polled
+  to its end.
+- **The way back**: "All saved decisions" (`/why`) sits beside the title in every state, as a
+  check-in page's "All check-ins" does.
 - **Out of date** (`explanation.stale`, spec 008 rules 19a and 19b, issue 161): the API compares
   what the row was written from with what the decision would be explained from now. A stale
   verified row keeps its text and its note becomes `StaleNote`, a calm blue "Written <date>.
@@ -877,11 +1009,20 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
 - **Index states**: each explained row reads its explanation (`useExplanation`) and shows
   `explanationState` (`lib/explanations.ts`) as a badge in words: "Explanation up to date",
   "Explanation out of date", "Explanation could not be written" or "Explanation not written yet".
+  An out-of-date row also offers "Update the <calculator> explanation" ("Update the 401(k) match
+  explanation"; spec 008 rule 19b, issue 266): `useExplain` without `force`, as the page's "Write
+  it again", busy while the run lasts; the answer lands where `useExplanation` reads, so the badge
+  flips to up to date; an error is the API's sentence in an alert under the row. Issue 283: a row
+  whose decision names an `explain_job_id` still queued or running (`useJob`, as the Why page)
+  shows a busy "Writing the explanation" status instead, with no button, and reads its
+  explanation again when the job ends.
 - **"Your numbers" labels** go through `sentenceCase` (rule 19d, issue 243): only a lowercase
   first letter changes, so "401(k) ..." and "W-4 ..." stay as written.
 - `e2e/why.spec.ts` (project `authenticated-why`, after plan and check-in) saves two 401(k)
-  rates over each other, writes the first one's explanation, and checks the replaced page, its
-  link to the current one and the index's states against the real API.
+  rates over each other, waits for the first one's explanation (the worker writes what the save
+  queued; the button is clicked only when it is enabled), and checks the replaced page, its
+  link to the current one and the index's states against the real API. `decisions.spec.ts`,
+  `alpha.spec.ts` and `capture-demo.spec.ts` wait the same way.
 
 ## Check-in screen
 
@@ -926,16 +1067,23 @@ opens the newest open check-in, else the list (`checkInNavHref`; `/check-in` unt
   maps the API series to rows without deriving anything. Colors (blue net worth, teal assets,
   coral liabilities) pass the dataviz palette validator; teal is under 3:1 on white, which the
   legend and the table cover.
-- **Coming up** (`DeadlinesCard`): `GET /calendar?to=` the end of next month (`checkInWindow`, no
-  start), so an open date that passed with nothing done is listed first, "Was due" with an `off`
-  Overdue badge from the API's `overdue` (issue 233). Only a check-in that is not `past` shows it.
+- **Overdue and Coming up** (`DeadlinesCard`): one read of `GET /calendar?to=` the end of next
+  month (`checkInWindow`, no start), split by the API's `overdue` (issue 233) into two cards: an
+  "Overdue" card ("Was due {date}", with a line asking to mark the finding done) only when there
+  is one, then "Coming up" with the dates still ahead ("Due {date}"; "Nothing else is due by" when
+  only overdue dates remain). Overdue dates were headed "Coming up" before issue 260 (spec 015
+  rule 27). Only a check-in that is not `past` shows them.
 - **A past check-in is a record** (spec 015 rule 9b, issue 233). When `past` is true the lead says
   it is the month's record as of `as_of`, not checked again; `FindingText` takes `past` and words
   every finding in the past (and drops that day's advice: "Ask payroll to update it."); the
   cash-flow note says the targets are the choices saved now and the month counts in full instead
   of "This month counts up to today"; there is no Coming up card. No finding prints a count of
   days, this month's included: `days_until` counts from the run's day. An `overdue_deadline`
-  says "It was due {date}, and is not marked done." A recurring finding with `charge_gone` adds
+  says "It was due {date}, and is not marked done. Mark it done once you have done it." while
+  open (on a record, "and was not marked done."); once handled it says what the person did ("You
+  marked it done." or "You dismissed it.") from `user_action`, read now, on a record too (spec
+  015 rule 26, issue 260: a done finding still said to mark it done). A
+  recurring finding with `charge_gone` adds
   "Spending no longer counts this as a recurring charge." The deposits line is `income`, "Income
   deposited" as on Spending (issue 235), and a line with `needs_pay_stub` reads "No pay stub yet"
   where a line without a plan reads "No target".
@@ -972,7 +1120,9 @@ nav's "Plan and calendar" gets its done mark when the plan's `completeness.missi
   with "Saved {date}" from `saved_on` (the person's day of the save, the date the PDF prints;
   never `created_at` in the browser's zone), the API's `figures` by their labels (`figureText` formats by
   `kind`: money, a net cost (negative reads "$260.00 ahead"), a refund ("$0.08 refund",
-  "$3,918.70 due"), a percentage as stored, a count,
+  "$3,918.70 due", or "About even" with no cents where the figure's `standing` is `about_even`:
+  the API's spec 014 rule 10b standing, copied from the saved result, worded by
+  `decisions/w4-format.ts:refundText`, issue 284), a percentage as stored, a count,
   text; a null `months_to_target` reads "Not within 10 years"; a value of the wrong type throws rather than guessing), and the explanation:
   a `confirmed` "Read the explanation" badge linking to Why, "Written before some of your
   information changed. Update the explanation" for a stale verified one (`explanationView` gives
@@ -1054,7 +1204,12 @@ for the amounts over one SVG of cubic bands. Not d3-sankey and not a chart libra
    `/dev/screens/<screen>` (`SampleScreen` seeds a QueryClient that never fetches) and add it to
    `SCREENS` in `e2e/smoke.spec.ts` with `sample: true` (frozen clock, Plaid's script stubbed). It
    then gets axe, a baseline at both widths and the Tab walk. Add a sample for each state that
-   renders differently. An end-to-end spec against the real API goes in an `authenticated-*`
+   renders differently: a read that failed is `seed.failed(key, error, data?)` (the error the
+   hook's queryFn throws: the API's body from `$api.useQuery`, an `ApiError` from `unwrap`, a
+   `NoApiAnswer` for no answer; `data` keeps what loaded before, as a failed refresh does), one
+   still waiting is `seed.waiting(key)`. A state the page reaches only after an action (the whole
+   transactions list, the cold-start notice) gets a `ready` step on its row, run after hydration
+   and before every check. An end-to-end spec against the real API goes in an `authenticated-*`
    project (below).
 8. Wrap each card in a `CardErrorBoundary` with its title.
 
@@ -1083,8 +1238,9 @@ previews without secrets).
   verifies the user with `getUser()` (deduped per render by React `cache`) and redirects; the path
   comes from the `x-first-paycheck-path` header the proxy sets, because layouts cannot read the
   URL. Redirect in the proxy, not while rendering: `next dev` validates each route's instant UI
-  and logs an error when a redirect stops the segment from rendering. `/` sends a signed-in person
-  to `/setup/link`.
+  and logs an error when a redirect stops the segment from rendering. `/` sends a signed-out
+  visitor to `/sign-in` (a real 307: `page.tsx` reads the session at the top level with
+  `instant = false`) and shows a signed-in person the home screen (below).
 - **Auth that does not answer the server** (issue 288): `getCurrentUser()` waits `AUTH_TIMEOUT_MS`
   for `getUser()`. When it runs out nothing says the session was revoked, and the proxy has already
   verified the request's JWT, so the screen renders for the user that JWT names instead of bouncing
@@ -1291,6 +1447,22 @@ the local stack: `uv run python -m scripts.e2e_stack up` with your own `E2E_*` p
 for transactions when the stack has no Plaid keys, then run the config with `E2E_WEB_URL` and
 `E2E_API_URL` set to the stack.
 
+## Home
+
+`/` for a signed-in person is `HomeScreen` (`components/screens/home`, issue 261), under the app
+header with the account menu and no side nav, like the not-found page. It shows a neutral
+loading card (`aria-busy`) while `useSetupReads()` (the side nav's reads, `hooks/setup.ts`, with
+a `status` of pending, error or success) and `useCheckIns()` load, then `router.replace`s to
+`homeRoute(state)` (`lib/home.ts`, pure): with the Decisions step done (every live calculator
+saved and needing no review, `setupProgress().decisions`), the newest open check-in whose
+findings are not all handled, else `/plan`; otherwise the first unfinished step in the nav's
+order (Link, Confirm, Spending, then the first live decision step not done). A failed read is no
+basis for a guess: it goes to `/setup/link`, where home always went, and that screen says what
+failed. The wordmark and the not-found page's way back both link to `/`, never to a fixed step.
+In Playwright, where `/` lands depends on the e2e user's data, so `signIn` and the root tests
+wait for `SIGNED_IN_SCREEN` (`support/auth.ts`); a new user (alpha, persons-day,
+schedule-change) still lands on `/setup/link`.
+
 ## Feature flags
 
 `NEXT_PUBLIC_FEATURES` is a comma-separated list, parsed by `lib/features.ts`:
@@ -1313,7 +1485,9 @@ for transactions when the stack has no Plaid keys, then run the config with `E2E
   `globals.css`, the text color) and hands it back to the platform only in forced colors.
 - `cn()` uses a tailwind-merge config that knows the token names; without it `text-small` and
   `text-ink-3` would collide.
-- jsdom is pinned to 29 because jsdom 30 needs Node 22.22+; bump it with the Node floor.
+- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; keep `web/package.json`'s
+  engine floor aligned when updating it. Older Node 22 releases fail the web
+  tests while loading undici's compression interceptor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
 - `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
   something to show: a build error, or the security "Insight" it adds when the installed Next has

@@ -107,6 +107,69 @@ def test_w4_figures_are_in_plain_words_with_the_outcome_as_a_refund_figure() -> 
     ]
 
 
+@pytest.mark.parametrize(
+    ("entries", "standing"),
+    [
+        # Example 7: 8 cents at 24 paychecks, inside the $12.00 rounding band.
+        (
+            {
+                "salary_cents": 8_000_000,
+                "pay_periods_per_year": 24,
+                "other_income_cents": 200_000,
+                "deductions_cents": 500_000,
+            },
+            "about_even",
+        ),
+        # Example 8: $2,400.08 back.
+        (
+            {
+                "salary_cents": 6_500_000,
+                "pay_periods_per_year": 26,
+                "extra_withholding_cents": 10_000,
+            },
+            "refund",
+        ),
+        # Example 5: $2,360.08 due.
+        (
+            {
+                "salary_cents": 5_000_000,
+                "pay_periods_per_year": 26,
+                "other_jobs_wages_cents": 2_000_000,
+                "other_jobs_withholding_cents": 39_000,
+            },
+            "due",
+        ),
+    ],
+)
+def test_w4_refund_figure_carries_the_standing(entries: dict[str, Any], standing: str) -> None:
+    """Spec 016 rule 3 and spec 014 rule 10b (issue 284): the refund figure carries the
+    stored standing, so the Plan page and the PDF say "About even" where the W-4 card
+    does; every other figure has none."""
+    found = w4_figures(**entries)
+    refund = next(figure for figure in found if figure.kind == "refund")
+    assert refund.standing == standing
+    assert all(figure.standing is None for figure in found if figure is not refund)
+
+
+def test_w4_refund_figure_has_no_standing_for_a_result_stored_before_the_rule() -> None:
+    inputs = W4Input.model_validate(
+        {
+            "filing_status": "single",
+            "tax_year": 2026,
+            "salary_cents": 8_000_000,
+            "pay_periods_per_year": 24,
+            "other_income_cents": 200_000,
+            "deductions_cents": 500_000,
+        }
+    )
+    stored = w4(inputs).model_dump(mode="json")
+    for field in ("projected_standing", "current_standing", "suggested_standing"):
+        del stored[field]
+    found = figures(CalculatorKind.W4, inputs.model_dump(mode="json"), stored)
+    refund = next(figure for figure in found if figure.kind == "refund")
+    assert (refund.value, refund.standing) == (8, None)
+
+
 def test_w4_deductions_figure_names_its_step() -> None:
     found = w4_figures(
         salary_cents=9_000_000,

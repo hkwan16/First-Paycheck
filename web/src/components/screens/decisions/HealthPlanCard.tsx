@@ -26,6 +26,7 @@ import { formatDate } from '@/lib/dates';
 import { asHealthPlansInputs, currentDecision, decisionSaveState } from '@/lib/decisions';
 import { decisionStepRoute, whyRoute } from '@/lib/routes';
 import { MAX_YEARLY_CENTS } from '@/lib/entry-limits';
+import { guardLeaving, useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import {
@@ -121,6 +122,7 @@ export function HealthPlanCard() {
   // The salary question is open (spec 005 rule 24c): nothing is compared until it is answered.
   const question = profile.data?.salary_review ?? null;
   const showForm = editing || plans === null;
+  const [planDraftDirty, setPlanDraftDirty] = useState(false);
 
   // What the comparison reads rather than asks, once it is all there.
   const context =
@@ -167,15 +169,28 @@ export function HealthPlanCard() {
   // The badge compares what is decided, the usage left out: it is a what-if (spec 012 rule 18).
   const state = decisionSaveState(current, decidable ? decided : (current?.inputs ?? null), {
     ignore: HEALTH_WHAT_IF_INPUTS,
+    timeZone: profile.data?.time_zone,
   });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with a decided input changed and not saved asks first (issue 259); the
+  // usage is a what-if, so it never counts.
+  const edited = override !== null || hsa !== null || selected !== undefined || deadline !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: planDraftDirty || (decidable && edited && state.status !== 'saved'),
+    save:
+      calc.isCurrent && result && sent && selectedValue !== null
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
   const applyPlans = (next: HealthPlanOption[], from: Source) =>
     edit(() => {
       // Back to the button that opened the table, else on to the comparison's first control.
       focus.moveTo(editing ? 'edit-plans' : 'usage');
+      setPlanDraftDirty(false);
       setOverride({ plans: next, source: from });
       // The chosen plan stays chosen while the new plans still offer it (issue 168).
       setSelected(choiceAmong(plans, selectedValue, next));
@@ -226,7 +241,7 @@ export function HealthPlanCard() {
           This step reads your tax year from a confirmed pay stub.
         </Notice>
         <div>
-          <Button href="/setup/confirm" variant="primary">
+          <Button href="/setup/confirm" onClick={guardLeaving} variant="primary">
             Confirm your pay stub
           </Button>
         </div>
@@ -236,7 +251,11 @@ export function HealthPlanCard() {
     body = (
       <Notice tone="blue" compact icon={null}>
         This step needs your yearly salary, filing status and pay schedule to work out the tax an
-        HSA saves. <Link href={decisionStepRoute('401k_match')}>Add them on the 401(k) step</Link>.
+        HSA saves.{' '}
+        <Link href={decisionStepRoute('401k_match')} onClick={guardLeaving}>
+          Add them on the 401(k) step
+        </Link>
+        .
       </Notice>
     );
   } else if (question !== null) {
@@ -259,11 +278,13 @@ export function HealthPlanCard() {
         <PlanOptionsForm
           ref={focus.target('plans-form')}
           initial={plans}
+          onDirtyChange={setPlanDraftDirty}
           onCompare={comparePlans}
           onCancel={
             plans !== null
               ? () => {
                   focus.moveTo('edit-plans');
+                  setPlanDraftDirty(false);
                   setEditing(false);
                 }
               : undefined
@@ -386,7 +407,7 @@ export function HealthPlanCard() {
               Edit plans
             </Button>
             {current && (
-              <Link href={whyRoute(current.id)} className="text-small">
+              <Link href={whyRoute(current.id)} onClick={guardLeaving} className="text-small">
                 Why this decision
               </Link>
             )}

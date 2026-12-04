@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Context, Decimal
 
-__all__ = ["CONTEXT", "pct_of", "per_period", "rate_pct", "round_half_up"]
+__all__ = ["CONTEXT", "pct_of", "per_period", "rate_pct", "round_half_up", "whole_dollars_cents"]
 
 # Every calculator divides in this context: 50 significant digits leaves no
 # room for a quotient to land on the wrong side of a half cent.
@@ -26,6 +26,12 @@ def round_half_up(value: Decimal) -> int:
     if not isinstance(value, Decimal):
         raise TypeError(f"round_half_up takes a Decimal, not {type(value).__name__}")
     return int(value.quantize(_ONE, rounding=ROUND_HALF_UP))
+
+
+def whole_dollars_cents(cents: int) -> int:
+    """``cents`` rounded half up to a whole dollar, still in cents: ``6_499_992 ->
+    6_500_000`` (spec 005 rule 24c, the salary a stub comes to)."""
+    return round_half_up(Decimal(cents) / _HUNDRED) * 100
 
 
 def pct_of(amount: int | Decimal, pct: Decimal) -> Decimal:

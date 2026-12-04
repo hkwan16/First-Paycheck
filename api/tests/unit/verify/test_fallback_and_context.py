@@ -117,6 +117,12 @@ def test_refund_says_refund_or_due() -> None:
     assert refund(8) == "$0.08 refund"
     assert refund(-344_992) == "$3,449.92 due"
     assert refund(0) == "Nothing due, no refund"
+    # Spec 014 rule 10b (issue 284): the standing picks the words before the sign does.
+    assert refund(8, "about_even") == "About even"
+    assert refund(-10, "about_even") == "About even"
+    assert refund(8, "refund") == "$0.08 refund"
+    assert refund(-344_992, "due") == "$3,449.92 due"
+    assert refund(8, None) == "$0.08 refund"
 
 
 def test_net_cost_reads_as_coming_out_ahead() -> None:

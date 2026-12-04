@@ -25,7 +25,8 @@ llm/        gateway.py (the only anthropic import), schemas.py, cost.py, prompts
 retrieval/  IRS citations, benefits full-text search, context.py (what explain sends)
 verify/     numbers, allowed, verify (checks), flow (draft-verify-retry-fallback), fallback
 jobs/       queue.py, worker.py, scheduler.py, registry.py, services.py, context.py,
-            handlers/ (sync, categorize, recurring, ingest_extract, checkin, plan_export)
+            handlers/ (sync, categorize, recurring, ingest_extract, checkin, plan_export,
+            explain_write)
 checkin/    findings (one pure function per finding kind), facts (RLS reads), engine
 export/     calendar (.ics), store (plan_exports) (API-safe); html, pdf, templates/ (worker only)
 tests/      unit/ (no DB, no network), integration/ (real Postgres), rls/ (cross-user
@@ -82,6 +83,31 @@ Rules:
 - Migrations never create Supabase's `auth` schema; tests install a shim
   (`tests/support/auth_shim.py`) on plain Postgres.
 - CI runs upgrade, downgrade to base, upgrade and `alembic check`.
+  `tests/unit/test_migration_graph.py` reads the revision files without a
+  database and holds the graph to one head, every id equal to its file name,
+  and every number greater than its parent's.
+- **Three revisions are numbered before their parent**, and stay so because
+  deployed `alembic_version` rows hold their ids: `0003_documents` revises
+  `0006_webhook_fn`, `0004_decisions` revises `0007_lock_alembic_version` and
+  `0009_w4_calendar_kind` revises `0011_no_model_reason` (there is no `0010`).
+  Spec 001 assigned 0003 to 0005 to the M2, M3 and M8 tables on October 21,
+  2026, before M1 was done, and each gap was then filled by a fix on `main`
+  while a milestone branch was open: `0006` landed before `0003`; the M3
+  branch wrote `0004` revising `0003` while `0007` landed on `main` revising
+  `0003` too, and the merge pointed `0004` at `0007`; a worker fix took
+  `0011`, the W-4 (M7) and check-in (M8) branches then wrote `0009` and
+  `0012`, each revising `0011`, M7 merged first and the M8 merge pointed
+  `0012` at `0009`. The test lists the three in `ORDER_EXCEPTIONS`; nothing
+  new goes there.
+- **When two open PRs both carry the next number** (two `0027`s), the one that
+  merges second renumbers its revision to `0028`: rename the file
+  (`0028_<slug>.py`), set `revision = "0028_<slug>"` and `down_revision` to the
+  merged `0027`'s id, update the `Revision ID` and `Revises` lines of the
+  docstring and any reference to the old id in specs or this file, then run
+  `uv run pytest api/tests/unit/test_migration_graph.py
+  api/tests/integration/test_migrations.py` (the first catches the second
+  head and a file whose name and id differ; the second runs the chain
+  forward and back). Issue #354.
 
 ## Errors and the API contract
 
@@ -128,7 +154,7 @@ Rules:
   ATM withdrawals out of `transfer`, spec 003 rule 9d, issue 250),
   `extract_pay_stub` (`extract_pay_stub/v2`: a dash or `0.00` printed on a line is 0
   tied to that line, not null; spec 005 rule 1a, issue 195), `extract_benefits`
-  (`extract_benefits/v2`), `explain` (`explain/v5`), `judge_rate_claim`
+  (`extract_benefits/v2`), `explain` (`explain/v6`), `judge_rate_claim`
   (`judge_rate_claim/v1`, schema `RateClaimVerdict`; spec 008 rule 24a), the
   explain eval's judge of whether a final explanation calls the chosen 401(k)
   rate the one in effect, and `judge_withholding_claim`
@@ -188,12 +214,23 @@ Rules:
   its database session, then calls `enqueue_sync_for_plaid_item` through
   `ServiceSession` (`SET LOCAL ROLE app_api`), the one granted function.
 - `jobs/services.py:default_services` builds the worker's Plaid provider
-  factory and gateway. Missing Plaid credentials fail sync jobs (and retry),
+  factory and gateway (`Services.labeler`, `extractor` and `explainer` are the
+  one gateway). Missing Plaid credentials fail sync jobs,
   never the worker; a rejected model key is "no model" (spec 003 rule 12a),
-  and so is a missing one outside production. `APP_ENV=production` without
+  and so is a missing one outside production: categorize runs its rules,
+  extraction goes to manual entry and `explain.write` writes nothing.
+  `APP_ENV=production` without
   `ANTHROPIC_API_KEY` is a settings error at startup, like `LLM_FAKE`
   (`app/config.py:_production_guards`). Handlers are registered in
   `jobs/registry.py`.
+- A handler steers the queue with two error kinds from `jobs/errors.py` (spec
+  002 rule 34). `RetryLater(after_seconds=...)` is a failed attempt that waits
+  at least that long; any other exception backs off `min(2^n * 30 s, 1 h)` and
+  the job is `dead` after five attempts. `PermanentFailure` is an error no
+  retry can fix (a malformed payload, `UnknownJobKind`, a worker with no sync
+  provider): `queue.fail` marks the job `dead` on the attempt that raised it,
+  with `last_error` naming the cause (issue 331). Raise it, not `ValueError`,
+  when a payload cannot be read.
 - `sync/categorize.py`: normalization, the `RuleBook`, the `categorize.run`
   job (rules, reuse of earlier LLM labels, then 50 merchants per gateway call)
   and `record_user_label` for `PATCH /transactions/{id}` (spec 003). The
@@ -242,8 +279,9 @@ Rules:
   `0018_check_in_last_run_at`, `0019_explanation_context_digest`,
   `0020_pay_stub_superseded_by`, `0021_paycheck_change`, `0022_deadline_dates`,
   `0023_salary_pay_stub`, `0024_document_review_draft`,
-  `0025_account_role_fits_kind`, `0026_the_persons_day` (each revises the one
-  before it); the head is `0026_the_persons_day`.
+  `0025_account_role_fits_kind`, `0026_the_persons_day`, `0027_remove_documents`
+  and `0028_explain_write_job` (each revises the one before it); the head is
+  `0028_explain_write_job`.
 - Adding an enum label is `ALTER TYPE ... ADD VALUE IF NOT EXISTS` (with
   `AFTER` when the order means something, as `by_kind` does for
   `account_kind`); the downgrade maps the rows that use it and rebuilds the
@@ -280,7 +318,14 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   clearing it writes SQL NULL (the check refuses JSON null).
 - `ingest/store.py` is the only module that touches `document_blobs` (also
   enforced). Retention is `store.expire_unconfirmed(now)` in the scheduler tick
-  (7 days), which also prunes `rate_limit_counters` (`app/ratelimit.py`).
+  (7 days): the blob goes and, in the same statement, `proposal` and
+  `review_draft` (issue 322), so an expired document keeps nothing the model
+  read, as a replaced one does. The tick also prunes `rate_limit_counters`
+  (`app/ratelimit.py`) and, with `scheduler.prune_finished_jobs(connection, now)`,
+  `succeeded` and `dead` jobs 30 days after `finished_at` (spec 001 rule 30,
+  result `pruned_jobs`), keeping the current month's keyed `checkin.monthly`
+  job in any zone and any job a `plan_exports` row still points at;
+  `llm_calls.job_id` goes null.
 - **Everything the model reads is redacted first** (`ingest/pipeline.py`):
   text-layer pages through `redact_text`, other pages as images through OCR and
   `redact_image` (black boxes), pages under OCR mean confidence 60 withheld.
@@ -313,7 +358,9 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   user's, `db/pay_stubs.py:find_pay_stub`). `ProfileOut.salary_review`
   (`app/salary_review.py`, computed on read) is set while the newest current
   stub's `annual_salary_cents` differs from `salary_cents` and from that
-  stub's. The API never changes the salary; the web asks which to use.
+  stub's, all three to the nearest dollar (`calc/money.py:whole_dollars_cents`,
+  issue 270), and `SalaryReview.annual_salary_cents` is the whole-dollar figure
+  the person would save. The API never changes the salary; the web asks which to use.
 - **One current stub per paycheck** (spec 005 rules 22a-22e, issue 190, migration
   `0020`). Confirm goes through `db/pay_stubs.py:add_confirmed`, which takes a
   per-user advisory lock and marks as superseded (`superseded_by_id`) the current
@@ -342,12 +389,36 @@ and asks the gateway, `GET /docs/{id}` shows the proposal, `POST
   /docs/{id}` of a confirmed document returns its `pay_stub` or `plans`, superseded
   or replaced or not. `routers/docs.py:_Confirmations` reads them for a whole list in
   one query per table.
+- **Removing a row** (spec 005 rule 22j, issue 264; migration `0027_remove_documents`
+  grants `authenticated` `DELETE` on `documents`, which `0003` left out):
+  `DELETE /docs/{id}` (`remove_document`, 204) deletes a `failed` document with its
+  blob, and retires a confirmed copy whose stub a newer confirm superseded the way a
+  Replace does (`_retire`, with `replaced_by_id` the superseding stub's document from
+  `db/pay_stubs.py:superseding_document`). The `pay_stubs` row stays: an older copy's
+  `superseded_by_id`, the profile's `salary_pay_stub_id` and the check-in's
+  `paycheck_id`s point at it, and deleting it would rename findings. Anything else is
+  409 `document_in_use` (a current stub, the newest benefits summary) or
+  `document_in_progress` (not confirmed yet); `DocumentOut.can_remove`
+  (`routers/docs.py:can_remove`) is the one place the rule lives, and the web offers
+  Remove from it. A benefits summary a newer confirmed summary superseded is retired the
+  same way, as replaced by the newest (`db/benefits.py:newest_confirmed_summary`), and
+  its `benefits_plans` rows stay (spec 013 rule 14a, issue 311).
+- **One spelling per employer** (rule 20a, issue 264): `add_confirmed` stores the
+  employer name as the user's earliest stub with that `employer_key` spelled it
+  (`db/pay_stubs.py:known_employer_name`), inside the confirm's advisory lock, so
+  "ACME CORP" confirmed after "Acme Corp" reads "Acme Corp" on every screen; a blank
+  name, or a name with another key ("Acme Corp."), is stored as sent.
 - Refusal, a spent budget, no readable page or no model (no gateway, or
   `LLMMisconfigured`: the API rejected the key or the model id) make the
   document `manual_entry_required` on the first attempt; schema and other API
   errors retry and the last attempt falls back to manual entry. The handler
   writes its outcome only while the document is still `extracting` under its
-  job.
+  job. Any other error on the last attempt (spec 005 rule 13a, issue 330) writes
+  `manual_entry_required` (`extraction_failed`) first and then re-raises, so the
+  job dies with the error on record and the document is never left `extracting`
+  with nothing to read it again; `can_read_again` is also true for an
+  `extracting` document whose job is dead or missing, and `POST /docs/{id}/extract`
+  queues a new one.
 - **Reading again** (spec 004 rules 32-37, issue #163): `no_model`, `budget`
   and `extraction_failed` say the reading was unavailable, so `POST
   /docs/{id}/extract` reads such a document again (same limit, same redacting
@@ -462,9 +533,10 @@ explanation, `GET /calendar` shows the check it implies.
   decision, which is immutable. The verifier checks numbers and citations
   only; whether drafts call the chosen rate the one in effect is the explain
   eval's `rate_framing` metric, read by `Gateway.judge_rate_claim`, not a
-  check. The gateway sends `explain/v5` (v4, issue 204: shorter, whole
+  check. The gateway sends `explain/v6` (v4, issue 204: shorter, whole
   dollars at $100 and over, no quoted passages; v5, issue 223: the costs
-  below); fallback rows are `fallback/v5`.
+  below; v6, issue 284: about even, under W-4 withholding); fallback rows are
+  `fallback/v6`.
 - **Every 401(k) cost names its move, and none is zero** (spec 008 rule 7c,
   issue 223). `calc/k401.py:rate_change(data, from_pct)` (spec 006 rule 15) is
   what the chosen rate takes from each paycheck against another rate, signed,
@@ -508,6 +580,39 @@ explanation, `GET /calendar` shows the check it implies.
   without `force` returns the latest verified row only while it is current. A
   row written in a test that should read as current needs the current digest
   and versions (`tests/support/plan_user.py:current_digest`).
+- **An explanation is written when the decision is saved** (spec 008 rule
+  20a, issue 266). `POST /decisions` queues the `explain.write` job
+  (`app/decision_effects.py:queue_explanation`, idempotency key
+  `explain.write:<decision id>`, payload `{"decision_id"}`) in the save's
+  transaction for every calculator `is_explainable` says the route explains,
+  and answers with `DecisionSaved.explain_job_id`; every `DecisionOut` names
+  the job too (`explain_job_id`, looked up by the key), so the Why page follows
+  it with `useJob` after a reload. `jobs/handlers/explain_write.py` runs the
+  route's flow under `user_session_for`: `app/explanations.py` holds what the
+  two share (`is_explainable`, `current_setup`, `is_stale`,
+  `latest_explanation`, `explanation_rows`); the handler reads in one user
+  session, calls `verify/flow.py:run_explain` with `Services.explainer` and no
+  session open, and stores the attempts in a second. It writes only when a run
+  is due by rule 20 (`{"status": "current"}` otherwise), skips a decision a
+  newer version replaced, one that is gone or a calculator it does not
+  explain (`{"status": "skipped", "reason"}`), and with no gateway writes
+  nothing (`{"status": "no_model"}`), as the route is 503. It does not count
+  against `ratelimit.EXPLAIN_RUNS`; the save's own limit and the gateway's
+  daily budget bound it. Migration `0028_explain_write_job` adds the label.
+  Tests that save decisions through the API and then run a `Worker` once get
+  these jobs first: `tests/support/plan_user.py` drops them after seeding
+  (it writes the explanations by hand), and a test's worker without an
+  `explainer` ends them as `no_model`. Decisions saved before the job existed
+  (issue 283): each scheduler tick runs `scheduler.queue_explanation_backfill(connection, limit)`,
+  which queues the same job (key from `app/explain_jobs.py`, the one light
+  module the save and the scheduler both import) for up to
+  `EXPLAIN_BACKFILL_PER_TICK` (20) current explained decisions with no
+  `explanations` row and no job under the key, oldest first (result
+  `explanations_queued`); a fallback or stale row is the person's to redo.
+  Migration `0029_explanation_job_attempts` keeps a compact owner-scoped marker
+  per enqueued decision after 30-day job pruning. Save and backfill create it
+  atomically with the job; backfill also excludes it, so a dead job without an
+  explanation is never queued again after retention.
 - **Error messages are for people** (spec 008 rule 22a): no `snake_case` or
   `SCREAMING_CASE` words, no enum `.value` or `!r` in an f-string;
   `tests/unit/test_error_messages.py` walks every `AppError` call. Name a
@@ -568,17 +673,27 @@ explanation, `GET /calendar` shows the check it implies.
   when it is a plain token, else generated), also on unhandled 500s. The worker
   logs each run (`job_id`, `kind`, `user_id`, `attempt`, `outcome`,
   `duration_ms`) and binds them for the handler's own lines; a job that goes
-  `dead` logs at ERROR with its traceback.
+  `dead` logs at ERROR with its traceback. A database error is cut to the
+  driver's first line everywhere it shows (spec 001 rule 28, issue 321):
+  `jobs/queue.py:error_text` for `last_error` and the `error` field, the
+  formatters' tracebacks and Sentry's `before_send` through
+  `app/logs.py:scrub_database_error` (no `[SQL: ...]`, `[parameters: ...]` or
+  `DETAIL:`), and every engine has `hide_parameters=True`.
 - Sentry (`app/sentry.py`) runs only when `SENTRY_DSN` is set (Render's env
   group; blank everywhere else, and tests blank it), from `create_app` and
   `jobs.worker.main`, tagged `component=api|worker`. No PII, no request
   bodies, no frame locals; `before_send` drops bodies, cookies and
   `Authorization`. Without a DSN `sentry_sdk` is never imported.
-- `GET /health` adds `worker: ok | stale` from `jobs/scheduler.py:worker_status`
-  (a running job's heartbeat or a succeeded tick in the last 5 minutes, read on
-  the privileged connection; spec 002 rule 38). It stays 200 when the worker is
-  stale or the read fails. Tests point `get_queue_bind` at their connection
-  (the `app` fixture does) or override `worker_state`.
+- `GET /health` adds `worker: ok | stale` and `last_tick_at` from
+  `jobs/scheduler.py:worker_health` (a running job's heartbeat or a succeeded
+  tick in the last three tick intervals, 180 s, and when the last tick
+  finished, null before any; read on the privileged connection; spec 002 rule
+  38). It stays 200 when the worker is stale or the read fails. Tests point
+  `get_queue_bind` at their connection (the `app` fixture does) or override
+  `worker_state` with a `WorkerHealth`. Each step of the tick runs in its own
+  savepoint and a failing step lands in the result's `errors`; the worker calls
+  `ensure_tick` on startup and on every idle poll, so a dead tick restarts
+  within one poll (issue 323).
 - `app/keepalive.py` keeps the Render Free instance warm (issue 197): when
   `KEEPALIVE_URL` is set (Render only; blank elsewhere) `app.serve` runs a
   `Pinger` thread that requests the service's own public `/health` every 10
@@ -662,7 +777,11 @@ kinds `goal_contribution` and `goal_review`, `profiles.birth_year` and
 
 - **Calculators.** `calc/emergency_fund.py` (`POST /calc/emergency-fund`) and
   `calc/health_plans.py` (`POST /calc/health-plans`), both in
-  `calc/registry.py` as `emergency_fund` and `health_plans`. Essentials come
+  `calc/registry.py` as `emergency_fund` and `health_plans`. The 401(k) takes
+  the stub's rate as `pay_stub_contribution_pct` and answers rule 8a's signed
+  `per_paycheck_change_from_stub_cents` pair (what the chosen rate takes against
+  today's paycheck, `rate_change`; null without a stub rate, and payroll today
+  rather than the decision, like the W-4's stub withholding). Essentials come
   in as an input; `calc/` never reads the database. HSA and HDHP constants
   live in `calc/data/2026.json` (`hsa`, Rev. Proc. 2025-19);
   `calc/brackets.py:marginal_rate` is shared with the 401(k) calculator.
@@ -710,8 +829,11 @@ adds the `calendar_kind` label `w4_submit`; no new table or function.
 
 - **Calculator.** `calc/w4.py` (`POST /calc/w4`, `w4` in `calc/registry.py`):
   Pub 15-T Worksheet 1A per paycheck, the projected tax from
-  `calc/brackets.py:income_tax`, the refund (negative is a balance due) and a
-  whole-dollar Step 4(c) or 4(b) suggestion closest to zero. The 401(k) rate
+  `calc/brackets.py:income_tax`, the refund (negative is a balance due), its
+  standing (rule 10b: `refund`, `due` or `about_even` within 50 cents a paycheck
+  over the year, the rounding Pub 15-T allows payroll; `projected_standing`,
+  `current_standing`, `suggested_standing`, from `standing(refund_cents,
+  periods)`) and a whole-dollar Step 4(c) or 4(b) suggestion closest to zero. The 401(k) rate
   and the health premium per paycheck are inputs the client copies from the
   saved decisions; `calc/` never reads them. `expected_deductions_cents` keeps
   the projection honest when a Step 4(b) entry is only a withholding
@@ -738,7 +860,15 @@ adds the `calendar_kind` label `w4_submit`; no new table or function.
   version dismisses the old one.
 - **Explain.** `retrieval/context.py` has W-4 facts (numbers only) and
   `w4_notes` (no digits), both beside what the newest stub withholds (spec 008
-  rule 7b, above); `verify/fallback.py` writes the W-4 fallback.
+  rule 7b, above); `verify/fallback.py` writes the W-4 fallback. **About even**
+  (spec 014 rule 10b, issue 284): where the stored result's `projected_standing`
+  (or `suggested_standing`, or `calc/w4.py:standing` over `at_withholding`'s
+  refund at the stub, read only for a result that carries standings,
+  `verify/fallback.py:at_stub_standing`) is `about_even`, `_refund_facts` gives
+  no refund fact, the note says about even (`ABOUT_EVEN_NOTE`,
+  `STUB_ABOUT_EVEN_NOTE`, `SUGGESTED_ABOUT_EVEN_NOTE`), the fallback says "you
+  would come out about even at tax time" and `explain/v6` tells the model to say
+  so and work out no figure. A result stored before the rule follows the sign.
   Citations: `db/seed/irs_citations/w4.yaml` (Pub 15-T web edition, the 2026
   Form W-4, IR-2025-103, the 401(k) Resource Guide). The verifier skips Form
   W-4 step numbers ("Step 2", "Steps 3") the way it skips "Form 1040".
@@ -790,6 +920,17 @@ finding by its day, folding a reminder a newer decision version repeated
   passed date is an `overdue_deadline` finding (`alert`) and `overdue: true`
   on `CalendarEventOut` (`routers/calendar.py:event_out`). `days_until` is the
   one count of days; callers pass the person's today (spec 019).
+- **A saved decision refreshes the dates** (spec 015 rule 25, issue 260).
+  `POST /decisions` calls `checkin.engine.refresh_dates(session, user_id,
+  now=now)` after `decision_effects.apply`, in the same transaction: under the
+  `checkin:{user}` lock, when the person's month has an open scheduled
+  check-in, it runs only `upcoming_deadline` and `overdue_deadline` over
+  `checkin.facts.load_events` as of the person's today (kept in the month) and
+  reconciles against that check-in's date findings only (`DATE_FINDINGS`),
+  through the same `_reported_elsewhere` and `_write` the job uses. It sets
+  `as_of`, leaves `last_run_at`, consumes no recurring flags and queues no job.
+  The W-4 saved again used to leave "Give your employer your updated Form W-4"
+  overdue from the old payday next to Coming up's new one.
 - **Records** (rule 9b). No run reaches a check-in after its month, so its
   findings are a record of `as_of`, stored on the row by each run
   (`check_ins.as_of`, migration `0026`, kept inside the month by
@@ -830,7 +971,8 @@ finding by its day, folding a reminder a newer decision version repeated
   `tests/integration/checkin/` (job, tick, refresh, routes, check in now) on
   the November user in `tests/support/november.py`, and `test_check_in_records.py`
   (spec 015's October user: decisions saved through the API, Check in now on
-  three days, records, overdue dates, settling a date, a new version's reminder), with the worker and job
+  three days, records, overdue dates, settling a date, a new version's reminder,
+  a save refreshing the open check-in's dates), with the worker and job
   readers in `tests/support/checkin_jobs.py`; factories `make_decision` (with a
   chosen `created_at`), `make_goal`, `make_check_in`, `make_finding`,
   `make_calendar_event`.
@@ -844,7 +986,10 @@ table `plan_exports` (`enable_rls`, SELECT and INSERT only).
 - **`GET /plan`** (`app/plan.py:build_plan`, shared with the worker): the
   current decisions in `calculator_kind` order with `figures` (fields copied by
   their path, `inputs.x` or `result.plans[i].y`; no arithmetic, a test follows
-  every key), the explanation status from the latest row (`verified`,
+  every key; the W-4's `refund` figure carries `standing` from the stored
+  `result.projected_standing`, spec 014 rule 10b, so `verify/format.py:refund`
+  and the web's `refundText` print "About even" with no cents where the W-4 card
+  does, issue 284), the explanation status from the latest row (`verified`,
   `fallback`, `none`) with its citations and `stale`, `GET /goals`'s goals (`goal_out`),
   open events (`db/calendar.py`) due by today + 90 days, the overdue ones
   included and marked, ordered by `due_at`, `kind`, `id`, the newest pay stub and `completeness`. A total the plan needs belongs
@@ -878,7 +1023,9 @@ table `plan_exports` (`enable_rls`, SELECT and INSERT only).
 - **Worker only.** `app/` never imports `export.html`, `export.pdf`, `jinja2`
   or `weasyprint`, and `import app.main` loads none of them
   (`tests/unit/test_boundaries.py`). `export/store.py` is the only module that
-  touches `plan_exports`; `expire_old` runs in the scheduler tick (7 days).
+  touches `plan_exports`; `expire_old` runs in the scheduler tick (7 days),
+  before the tick prunes finished jobs, whose DELETE keeps a job with an export
+  through the store's `still_exported(job_id)` condition (the FK cascades).
 - **Look.** Page 1 is the plan, page 2 starts with the calendar and "Why, with
   sources" (citation URLs printed in full). Ledger ink on white, hairlines, no
   fills or images, US Letter, `DejaVu Sans` first (the image installs
@@ -958,7 +1105,8 @@ that returns an already-queued job.
 | `POST /accounts/import` (`import_csv`) | 20 | parses up to 10 MB and syncs inside the request |
 
 No limit, with the reason in the table: `POST /docs/{id}/confirm` (once per
-document), `DELETE /sync/items/{id}` (deletes what links created),
+document), `DELETE /docs/{id}` (removes one of the user's own rows, bounded by
+the upload limit), `DELETE /sync/items/{id}` (deletes what links created),
 `DELETE /me` (once per account), `POST /sync/webhook` (no user; signature
 first, bounded body, deduplicated queueing), the four `POST /calc/*` (pure
 computation on bounded validated bodies) and the small own-row updates

@@ -533,7 +533,8 @@ class Document(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     page_count: Mapped[int | None] = mapped_column(Integer)
     # The reviewable proposal (ingest/proposal.py); redacted text only. None is
-    # SQL NULL (cleared on replace), never JSON null, which the check refuses.
+    # SQL NULL (cleared on replace and by retention), never JSON null, which the
+    # check refuses.
     proposal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     extract_job_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("jobs.id", ondelete="SET NULL")
@@ -819,6 +820,16 @@ def _decision_fk() -> ForeignKeyConstraint:
     return ForeignKeyConstraint(
         ["decision_id", "user_id"], ["decisions.id", "decisions.user_id"], ondelete="CASCADE"
     )
+
+
+class ExplanationJobAttempt(Base):
+    """Durable job deduplication after the terminal job row is pruned."""
+
+    __tablename__ = "explanation_job_attempts"
+    __table_args__ = (_decision_fk(),)
+
+    decision_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = _owner()
 
 
 class Goal(Base):

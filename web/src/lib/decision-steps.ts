@@ -18,7 +18,7 @@ export interface StepText {
   title: string;
   /** The tab title and the side nav's label. */
   label: string;
-  /** Mid-sentence, in the footer: "Back to health plan", "Next: W-4". */
+  /** Mid-sentence, in the footer, one noun each: "Back to health plan", "Next: 401(k)". */
   name: string;
 }
 
@@ -31,7 +31,7 @@ export const STEP_TEXT: Record<CalculatorId, StepText> = {
   '401k_match': {
     title: 'How much to put in your 401(k)',
     label: '401(k) match',
-    name: '401(k) match',
+    name: '401(k)',
   },
   health_plan: {
     title: 'Which health plan to choose',
@@ -41,11 +41,22 @@ export const STEP_TEXT: Record<CalculatorId, StepText> = {
   w4: { title: 'What to put on your W-4', label: 'W-4', name: 'W-4' },
 };
 
+/**
+ * The steps that read the salary, and so ask the salary question in place of
+ * their calculator while it is open (spec 005 rule 24c, spec 018 rule 5d); the
+ * emergency fund reads no salary.
+ */
+export const SALARY_STEPS = [
+  '401k_match',
+  'health_plan',
+  'w4',
+] as const satisfies readonly CalculatorId[];
+
 /** The step's place in the order, from 1, counting every calculator live or not. */
 export const stepNumber = (calculator: CalculatorId) => DECISION_STEPS.indexOf(calculator) + 1;
 
 /** The live steps in step order. */
-const liveSteps = (live: readonly CalculatorId[]) =>
+export const liveSteps = (live: readonly CalculatorId[]): CalculatorId[] =>
   DECISION_STEPS.filter((step) => live.includes(step));
 
 /**

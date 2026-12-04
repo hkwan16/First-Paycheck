@@ -1310,6 +1310,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1363,7 +1375,8 @@
           "inputs",
           "result",
           "is_current",
-          "review"
+          "review",
+          "explain_job_id"
         ],
         "title": "DecisionOut",
         "type": "object"
@@ -1394,6 +1407,18 @@
             "format": "uuid",
             "title": "Decision Id",
             "type": "string"
+          },
+          "explain_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain Job Id"
           },
           "goal_id": {
             "anyOf": [
@@ -1431,7 +1456,8 @@
           "supersedes_id",
           "created_at",
           "calendar_event_id",
-          "goal_id"
+          "goal_id",
+          "explain_job_id"
         ],
         "title": "DecisionSaved",
         "type": "object"
@@ -1536,6 +1562,10 @@
         "properties": {
           "can_read_again": {
             "title": "Can Read Again",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "title": "Can Remove",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -1700,6 +1730,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names",
@@ -1715,6 +1746,10 @@
         "properties": {
           "can_read_again": {
             "title": "Can Read Again",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "title": "Can Remove",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -1842,6 +1877,7 @@
           "replaced_by_id",
           "can_read_again",
           "superseded",
+          "can_remove",
           "employer_name",
           "pay_date",
           "plan_names"
@@ -2939,6 +2975,18 @@
             "title": "Git Sha",
             "type": "string"
           },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tick At"
+          },
           "plaid": {
             "$ref": "#/components/schemas/PlaidHealth"
           },
@@ -2961,6 +3009,7 @@
           "git_sha",
           "alembic_revision",
           "worker",
+          "last_tick_at",
           "plaid"
         ],
         "title": "Health",
@@ -3314,7 +3363,8 @@
           "recurring.detect",
           "checkin.monthly",
           "schedule.tick",
-          "plan.export"
+          "plan.export",
+          "explain.write"
         ],
         "title": "JobKind",
         "type": "string"
@@ -3453,6 +3503,23 @@
             "title": "Pay Periods Per Year",
             "type": "integer"
           },
+          "pay_stub_contribution_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate the newest confirmed pay stub shows going in now, for rule 8a's comparison only; null means no stub rate is known",
+            "title": "Pay Stub Contribution Pct"
+          },
           "salary_cents": {
             "description": "Annual base salary in cents",
             "exclusiveMinimum": 0.0,
@@ -3541,11 +3608,39 @@
             "title": "Missed Cents",
             "type": "integer"
           },
+          "per_paycheck_after_tax_change_from_stub_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": -100000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rule 8a: the same after federal income tax at the marginal rate; null without a stub rate",
+            "title": "Per Paycheck After Tax Change From Stub Cents"
+          },
           "per_paycheck_after_tax_cost_cents": {
             "maximum": 100000000000.0,
             "minimum": 0.0,
             "title": "Per Paycheck After Tax Cost Cents",
             "type": "integer"
+          },
+          "per_paycheck_change_from_stub_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": -100000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rule 8a: what the chosen rate takes from each paycheck before tax against the rate the pay stub shows, signed (negative: take-home pay goes up); null without a stub rate",
+            "title": "Per Paycheck Change From Stub Cents"
           },
           "per_paycheck_cost_delta_cents": {
             "maximum": 100000000000.0,
@@ -3567,7 +3662,9 @@
           "deferral_limit_cents",
           "capped",
           "compensation_capped",
-          "citation_keys"
+          "citation_keys",
+          "per_paycheck_change_from_stub_cents",
+          "per_paycheck_after_tax_change_from_stub_cents"
         ],
         "title": "K401MatchResult",
         "type": "object"
@@ -4806,6 +4903,22 @@
             "title": "Label",
             "type": "string"
           },
+          "standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standing"
+          },
           "value": {
             "anyOf": [
               {
@@ -4825,7 +4938,8 @@
           "key",
           "label",
           "kind",
-          "value"
+          "value",
+          "standing"
         ],
         "title": "PlanFigure",
         "type": "object"
@@ -6159,7 +6273,7 @@
         "description": "The newest stub's yearly pay beside the saved salary, for the question.",
         "properties": {
           "annual_salary_cents": {
-            "description": "The stub's gross pay times its pay periods a year (spec 005 rule 24a)",
+            "description": "The stub's gross pay times its pay periods a year (spec 005 rule 24a), to the nearest dollar",
             "title": "Annual Salary Cents",
             "type": "integer"
           },
@@ -6982,6 +7096,23 @@
             "description": "The refund (negative, balance due) at the current withholding, against the same tax; null without it",
             "title": "Current Refund Cents"
           },
+          "current_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the refund at the current withholding",
+            "title": "Current Standing"
+          },
           "health_premium_annual_cents": {
             "maximum": 100000000000.0,
             "minimum": 0.0,
@@ -7004,6 +7135,23 @@
             "minimum": -100000000000.0,
             "title": "Projected Refund Cents",
             "type": "integer"
+          },
+          "projected_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the projected refund reads: a refund, a balance due, or about even (within 50 cents a paycheck of zero, the rounding payroll is allowed)",
+            "title": "Projected Standing"
           },
           "projected_tax_after_credits_cents": {
             "maximum": 100000000000.0,
@@ -7042,6 +7190,23 @@
             "minimum": -100000000000.0,
             "title": "Suggested Refund Cents",
             "type": "integer"
+          },
+          "suggested_standing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "due",
+                  "about_even"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the refund with the suggested entries",
+            "title": "Suggested Standing"
           },
           "suggestion": {
             "enum": [
@@ -7097,10 +7262,13 @@
           "projected_refund_cents",
           "current_annual_withholding_cents",
           "current_refund_cents",
+          "projected_standing",
+          "current_standing",
           "suggestion",
           "suggested_extra_withholding_cents",
           "suggested_deductions_cents",
           "suggested_refund_cents",
+          "suggested_standing",
           "citation_keys"
         ],
         "title": "W4Result",
@@ -8519,6 +8687,76 @@
       }
     },
     "/docs/{document_id}": {
+      "delete": {
+        "description": "Remove a failed upload's row and file, or retire a confirmed document a\nnewer confirm superseded, which keeps its stub (spec 005 rule 22j) or its\nplans (spec 013 rule 14a).",
+        "operationId": "remove_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Document",
+        "tags": [
+          "docs"
+        ]
+      },
       "get": {
         "description": "One document, with its proposal while it is being reviewed.",
         "operationId": "get_document",
@@ -9056,7 +9294,7 @@
     },
     "/health": {
       "get": {
-        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last 5 minutes and whether Plaid is configured\n(setting names only). No auth.",
+        "description": "The running commit, the database's migration revision, whether the\nworker was active in the last three minutes and when its scheduler last\nticked, and whether Plaid is configured (setting names only). No auth.",
         "operationId": "health",
         "responses": {
           "200": {

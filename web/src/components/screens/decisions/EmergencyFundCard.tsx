@@ -26,6 +26,7 @@ import { asEmergencyFundInputs, currentDecision, decisionSaveState } from '@/lib
 import { toneText } from '@/lib/design/tone';
 import { formatFundedShare, formatMoney } from '@/lib/money';
 import { MAX_BALANCE_CENTS, MAX_PERIOD_CENTS } from '@/lib/entry-limits';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { AmountField } from './AmountField';
 import { CALCULATOR_CARDS, DecisionCard, SaveButton } from './DecisionCard';
 import { ReviewNotice } from './ReviewNotice';
@@ -140,11 +141,24 @@ export function EmergencyFundCard() {
         }
       : null;
   const calc = useCalc(CALC_PATH, inputs);
-  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null));
+  const state = decisionSaveState(current, periods !== null ? inputs : (current?.inputs ?? null), {
+    timeZone: profile.data?.time_zone,
+  });
   const edit = (apply: () => void) => {
     apply();
     if (save.isError) save.reset();
   };
+  // Leaving with a field changed and not saved asks first (issue 259).
+  const edited =
+    essentials !== null || months !== null || balance !== null || contribution !== null;
+  const { data: result, inputs: sent } = calc;
+  useUnsavedGuard({
+    dirty: periods !== null && edited && state.status !== 'saved',
+    save:
+      calc.isCurrent && result && sent
+        ? () => save.mutateAsync({ inputs: sent, result, current })
+        : null,
+  });
 
   const savedResult = current?.result as { funded?: unknown; horizon_months?: unknown } | undefined;
 

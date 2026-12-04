@@ -15,8 +15,8 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from app.explanations import is_explainable
 from app.plan import PlanFigure, PlanOut
-from app.routers.explain import is_explainable
 from db.enums import CalculatorKind, CalendarKind, GoalKind, GoalStatus
 from verify.format import dollars, net_cost, percent, refund
 
@@ -86,7 +86,7 @@ def figure_value(figure: PlanFigure) -> str:
     if figure.kind == "net_cost" and isinstance(value, int):
         return net_cost(value)
     if figure.kind == "refund" and isinstance(value, int):
-        return refund(value)
+        return refund(value, figure.standing)
     if figure.kind == "percent" and isinstance(value, str):
         return percent(Decimal(value))
     if figure.kind == "count" and (value is None or isinstance(value, int)):

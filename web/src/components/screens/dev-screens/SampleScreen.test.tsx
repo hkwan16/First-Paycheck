@@ -96,6 +96,125 @@ describe('SampleScreen', () => {
   });
 });
 
+describe('SampleScreen states from the hardening work (issue 286)', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(SAMPLE_NOW) }));
+  afterEach(() => {
+    vi.useRealTimers();
+    server.events.removeAllListeners();
+  });
+
+  it('renders the home screen loading, under the header alone, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="home" />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Opening First Paycheck' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Opening First Paycheck' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    expect(screen.queryByRole('navigation', { name: 'Setup steps' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'J. Rivera' })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(requests).toEqual([]);
+  });
+
+  it('renders Link with a failed upload to remove and two earlier copies folded, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="link-documents" />);
+    const docs = await screen.findByRole('region', { name: 'Documents' });
+    expect(
+      within(docs).getByRole('button', { name: 'Remove failed pay stub' }),
+    ).toBeInTheDocument();
+    expect(
+      within(docs).getByText(
+        'This file could not be opened. Upload it again as a PDF, PNG or JPEG.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(docs).getByRole('button', { name: 'Show 2 earlier copies' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(docs).queryByText('Replaced by a newer copy')).toBeNull();
+    expect(requests).toEqual([]);
+  });
+
+  it('renders the Confirm step with every document confirmed, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="confirm-index" />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your pay stub is confirmed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'The pay stub your plan uses' })).toHaveTextContent(
+      'Acme Corp',
+    );
+    expect(screen.getByRole('link', { name: /Continue to spending/ })).toHaveAttribute(
+      'href',
+      '/setup/spending',
+    );
+    expect(requests).toEqual([]);
+  });
+
+  it('renders the Confirm step before any document, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="confirm-index-empty" />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'No pay stub to check yet' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Add a pay stub/ })).toHaveAttribute(
+      'href',
+      '/setup/link',
+    );
+    expect(requests).toEqual([]);
+  });
+
+  it('renders Spending after a Load more failed, rows kept, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="spending-load-more-failed" />);
+    const table = await screen.findByRole('table', { name: 'Transactions' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11);
+    const card = screen.getByRole('region', { name: 'Transactions' });
+    const alert = within(card).getByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Could not load more transactions. Something went wrong on our side. Try again in a moment.',
+    );
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Show all transactions' })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(requests).toEqual([]);
+  });
+
+  it("renders the 401(k) step with the calculator's refusal of a 2027 stub, with no requests", async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="decisions-401k-refused" />);
+    const card = await screen.findByRole('region', { name: '401(k) match' });
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.',
+    );
+    // The new stub changed the inputs under the saved decision.
+    expect(card).toHaveTextContent('Your Jan 15 pay stub shows');
+    expect(card).toHaveTextContent('Changes not saved');
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(requests).toEqual([]);
+  });
+
+  it('renders the Why screen for a decision that could not be read, with no requests', async () => {
+    const requests = countRequests();
+    render(<SampleScreen screen="why-not-loaded" />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Could not load this decision' }),
+    ).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong on our side. Try again in a moment.');
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See your saved decisions' })).toHaveAttribute(
+      'href',
+      '/why',
+    );
+    expect(requests).toEqual([]);
+  });
+});
+
 describe('SampleScreen after the AI was unavailable', () => {
   it('renders manual entry that offers Read again, with no requests', async () => {
     const requests = countRequests();
@@ -173,7 +292,7 @@ describe('SampleScreen after Confirm', () => {
       '$62.50, Gold PPO',
     );
     expect(within(w4).getByRole('group', { name: 'Your numbers' })).toHaveTextContent(
-      'A $0.08 refund at tax time',
+      'About even at tax time',
     );
     expect(w4).toHaveTextContent(
       'On your calendar for Oct 31, 2026: Give your employer your updated Form W-4.',
@@ -193,8 +312,11 @@ describe('SampleScreen after Confirm', () => {
       'page',
     );
     expect(screen.getByRole('link', { name: '401(k) match, done' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/setup/spending');
-    expect(screen.getByRole('link', { name: 'Next: 401(k) match' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Spending' })).toHaveAttribute(
+      'href',
+      '/setup/spending',
+    );
+    expect(screen.getByRole('link', { name: 'Next: 401(k)' })).toHaveAttribute(
       'href',
       '/setup/decisions/401k',
     );
@@ -340,6 +462,32 @@ describe('seededClient', () => {
       expect(query.state.dataUpdatedAt, JSON.stringify(query.queryKey)).toBe(
         Date.parse(SAMPLE_NOW),
       );
+    }
+  });
+
+  it.each([
+    'home',
+    'link-documents',
+    'confirm-index',
+    'confirm-index-empty',
+    'spending-load-more-failed',
+    'decisions-401k-refused',
+    'why-not-loaded',
+    'check-in-overdue',
+    'plan-waking',
+    'plan-unanswered',
+    'plan-refresh-failed',
+  ] as const)('seeds %s, failed or waiting reads included, without reading the clock', (name) => {
+    const now = vi.spyOn(Date, 'now');
+    const client = seededClient(name);
+    expect(now).not.toHaveBeenCalled();
+    for (const query of client.getQueryCache().getAll()) {
+      const { state } = query;
+      const key = JSON.stringify(query.queryKey);
+      // A failed read is stamped at the sample time; one still waiting has no stamp yet.
+      if (state.status === 'error') expect(state.errorUpdatedAt, key).toBe(Date.parse(SAMPLE_NOW));
+      else if (state.fetchStatus === 'fetching') expect(state.dataUpdatedAt, key).toBe(0);
+      else expect(state.dataUpdatedAt, key).toBe(Date.parse(SAMPLE_NOW));
     }
   });
 

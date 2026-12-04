@@ -13,17 +13,19 @@ import datetime as dt
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
 from app.decision_review import ReviewContext, ReviewReason, load_context, review
+from app.explanations import current_setup, is_explainable, is_stale
 from app.routers.calendar import CalendarEventOut, event_out
-from app.routers.explain import CitationOut, current_setup, is_explainable, is_stale
+from app.routers.explain import CitationOut
 from app.routers.goals import GoalOut, goal_out
 from app.types import UtcDateTime
 from calc.registry import calculator
 from calc.types import STORED
+from calc.w4 import Standing
 from db.calendar import open_events
 from db.enums import CalculatorKind, PayFrequency
 from db.models import CalendarEvent, Decision, Explanation, Goal
@@ -56,12 +58,21 @@ ExplanationStatus = Literal["verified", "fallback", "none"]
 
 
 class PlanFigure(BaseModel):
+    # ``standing`` defaults to null, so the contract still lists it as required:
+    # every response sends it.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     # Where the value comes from: ``inputs.<field>`` or ``result.<field>``.
     key: str
     label: str
     kind: FigureKind
     # Integer cents, a two-place percentage string, a count, a name, or null.
     value: int | str | None
+    # How a ``refund`` figure reads (spec 014 rule 10b, issue 284), copied from the
+    # stored ``result.projected_standing``, so the Plan page and the PDF say "About
+    # even" where the W-4 card does. Null for every other kind and for a result
+    # stored before the rule, whose words follow the sign.
+    standing: Standing | None = None
 
 
 class PlanExplanation(BaseModel):
@@ -193,7 +204,13 @@ def _w4(data: dict[str, Any]) -> list[PlanFigure]:
             f"Federal income tax for {year}",
             "money",
         ),
-        _figure(data, "result.projected_refund_cents", "At tax time with your new W-4", "refund"),
+        PlanFigure(
+            key="result.projected_refund_cents",
+            label="At tax time with your new W-4",
+            kind="refund",
+            value=_value(data, "result.projected_refund_cents"),
+            standing=data["result"].get("projected_standing"),
+        ),
     ]
     suggestion = data["result"]["suggestion"]
     if suggestion in ("increase_extra_withholding", "decrease_extra_withholding"):

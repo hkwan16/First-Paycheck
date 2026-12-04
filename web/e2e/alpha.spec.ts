@@ -53,7 +53,10 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
   await test.step('sign in through the form and land on the first setup step', async () => {
     await page.goto('/sign-in');
     await submitSignIn(page, user.email, user.password);
-    await expect(page).toHaveURL('/setup/link');
+    // Sign-in lands on `/`, where the home screen reads before it sends a new
+    // person to Link (issue 261); a fresh stack can take longer than the 5 s
+    // default, as `signIn` in support/auth.ts says (issue 380).
+    await expect(page).toHaveURL('/setup/link', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: user.email })).toBeVisible();
     await openLink(page);
     await expect(page.getByText(/No accounts linked yet/)).toBeVisible();
@@ -135,7 +138,7 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
     await expect(page).toHaveURL('/setup/decisions/emergency-fund');
     await waitForHydration(page);
     await expect(page.getByText('0 of 4 saved')).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('link', { name: 'Next: 401(k) match' }).click();
+    await page.getByRole('link', { name: 'Next: 401(k)' }).click();
     await expect(page).toHaveURL('/setup/decisions/401k');
     await waitForHydration(page);
 
@@ -176,11 +179,19 @@ test('a new user goes from sign-in to a verified 401(k) explanation', async ({ p
       page.getByRole('heading', { level: 1, name: 'Why contribute 6% to your 401(k)' }),
     ).toBeVisible();
 
+    // The save queued the explanation (spec 008 rule 20a): the page says it is
+    // being written, or already shows it. The local stack runs LLM_FAKE=true:
+    // the fake drafts from the facts it is given and cites the first passage,
+    // so the verifier accepts it. The button is clicked only when nothing is
+    // writing it.
     const none = page.getByRole('region', { name: 'No explanation yet' });
-    await none.getByRole('button', { name: 'Write the explanation' }).click();
-    // The local stack runs LLM_FAKE=true: the fake drafts from the facts it is
-    // given and cites the first passage, so the verifier accepts it.
-    await expect(page.getByText(/^We checked every number here/)).toBeVisible({ timeout: 90_000 });
+    const verified = page.getByText(/^We checked every number here/);
+    await expect(verified.or(none)).toBeVisible({ timeout: 30_000 });
+    if (await none.isVisible()) {
+      const write = none.getByRole('button', { name: 'Write the explanation' });
+      if (await write.isEnabled()) await write.click();
+    }
+    await expect(verified).toBeVisible({ timeout: 90_000 });
     const sources = page.getByRole('region', { name: 'Sources' });
     await expect(sources.getByRole('link').first()).toHaveAttribute(
       'href',

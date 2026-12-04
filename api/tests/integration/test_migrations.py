@@ -282,6 +282,91 @@ def test_0015_adds_loan_after_credit_and_its_downgrade_maps_loans_to_credit(
     assert "loan" in account_kinds(engine)
 
 
+def job_kinds(engine: Engine) -> list[str]:
+    with engine.connect() as connection:
+        return list(
+            connection.execute(
+                text("SELECT unnest(enum_range(NULL::public.job_kind))::text")
+            ).scalars()
+        )
+
+
+def test_0028_adds_explain_write_and_its_downgrade_drops_those_jobs(
+    scratch_database: tuple[str, Engine],
+) -> None:
+    url, engine = scratch_database
+    upgrade(url, "0026_the_persons_day")
+    assert "explain.write" not in job_kinds(engine)
+
+    upgrade(url, "0028_explain_write_job")
+    assert job_kinds(engine)[-1] == "explain.write"
+    user = "00000000-0000-4000-8000-0000000000c7"
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO auth.users (id) VALUES (:u)"), {"u": user})
+        for kind in ("explain.write", "plan.export"):
+            connection.execute(
+                text(
+                    "INSERT INTO jobs (user_id, kind, payload)"
+                    " VALUES (:u, CAST(:kind AS job_kind), '{}'::jsonb)"
+                ),
+                {"u": user, "kind": kind},
+            )
+        connection.execute(text("INSERT INTO jobs (kind) VALUES ('schedule.tick')"))
+
+    downgrade(url, "0027_remove_documents")
+    assert "explain.write" not in job_kinds(engine)
+    with engine.connect() as connection:
+        kinds = connection.execute(text("SELECT kind::text FROM jobs ORDER BY kind")).scalars()
+        assert list(kinds) == ["plan.export", "schedule.tick"]
+    # The check 0002 wrote is back: a system job has no owner.
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO jobs (user_id, kind) VALUES (:u, 'schedule.tick')"), {"u": user}
+        )
+
+    upgrade(url, "head")
+    assert "explain.write" in job_kinds(engine)
+
+
+def test_0029_remembers_existing_explanation_jobs(
+    scratch_database: tuple[str, Engine],
+) -> None:
+    url, engine = scratch_database
+    upgrade(url, "0028_explain_write_job")
+    user = uuid.uuid4()
+    attempted = uuid.uuid4()
+    untouched = uuid.uuid4()
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO auth.users (id) VALUES (:u)"), {"u": user})
+        for decision in (attempted, untouched):
+            connection.execute(
+                text(
+                    "INSERT INTO decisions (id, user_id, calculator, inputs, result, version)"
+                    " VALUES (:id, :u, :calculator, '{}', '{}', 1)"
+                ),
+                {
+                    "id": decision,
+                    "u": user,
+                    "calculator": "k401_match" if decision == attempted else "w4",
+                },
+            )
+        connection.execute(
+            text(
+                "INSERT INTO jobs (user_id, kind, idempotency_key, status, finished_at)"
+                " VALUES (:u, 'explain.write', :key, 'dead', now())"
+            ),
+            {"u": user, "key": f"explain.write:{attempted}"},
+        )
+
+    upgrade(url, "0029_explanation_job_attempts")
+    with engine.connect() as connection:
+        assert connection.execute(
+            text("SELECT decision_id FROM explanation_job_attempts")
+        ).scalars().all() == [attempted]
+    downgrade(url, "0028_explain_write_job")
+    upgrade(url, "head")
+
+
 def rule_matches(engine: Engine) -> list[str]:
     with engine.connect() as connection:
         return list(

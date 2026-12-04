@@ -54,6 +54,9 @@ const saveButton = () =>
   within(card()).getByRole('button', { name: /^(Save|Save changes|Saved)$/ });
 const badge = () => within(card()).getByText(/^(Not saved|Changes not saved|Saved \w+ \d+)$/);
 const settle = () => act(() => vi.advanceTimersByTimeAsync(CALC_DEBOUNCE_MS));
+/** The API's refusal of a pay stub dated a year it has no tables for (issue 324). */
+const NO_TABLES_FOR_2027 =
+  'This calculator has the federal tax figures for 2026 only; it cannot use a 2027 pay stub until the 2027 figures are added.';
 
 function renderCard() {
   return renderWithProviders(<HealthPlanCard />, { advanceTimers: vi.advanceTimersByTime });
@@ -161,6 +164,7 @@ describe('HealthPlanCard from a confirmed benefits summary', () => {
     expect(result()).toHaveAttribute('aria-busy', 'true');
     await settle();
     await waitFor(() => expect(result()).toHaveTextContent('Gold PPO costs the least at high use'));
+    await waitFor(() => expect(seen.calc).toHaveLength(2));
     expect(seen.calc.map((body) => body.expected_usage)).toEqual(['medium', 'high']);
     expect(seen.calcAt[1]! - stoppedAt).toBeGreaterThanOrEqual(CALC_DEBOUNCE_MS);
   });
@@ -185,6 +189,28 @@ describe('HealthPlanCard from a confirmed benefits summary', () => {
     await settle();
     await waitFor(() => expect(result()).toHaveTextContent('capped at $3,800.00'));
     expect(result()).toHaveTextContent('Bronze HSA costs the least at medium use');
+  });
+
+  it("shows the calculator's refusal as a sentence", async () => {
+    // Issue 324: the API's sentence for a pay stub dated a year it has no tables for.
+    decisionsReady();
+    benefitsConfirmed();
+    server.use(
+      http.post(apiUrl('/calc/health-plans'), () =>
+        HttpResponse.json(
+          { error: { code: 'validation_error', message: NO_TABLES_FOR_2027 } },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderCard();
+    await within(await screen.findByRole('region', { name: 'Health plan' })).findByRole('group', {
+      name: 'Expected healthcare use',
+    });
+    await settle();
+    expect(await within(result()).findByRole('alert')).toHaveTextContent(NO_TABLES_FOR_2027);
+    expect(result()).not.toHaveTextContent('costs the least');
+    expect(saveButton()).toBeDisabled();
   });
 
   it('warns about a plan labeled high-deductible that misses the HSA rules', async () => {
@@ -252,6 +278,7 @@ describe('HealthPlanCard saving', () => {
     await user.click(within(choice()).getByRole('button', { name: 'Bronze HSA' }));
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent(/^Saved$/));
     expect(seen.save[0]).toMatchObject({
@@ -371,6 +398,7 @@ describe('HealthPlanCard saving', () => {
     await user.click(within(choice()).getByRole('button', { name: 'Bronze HSA' }));
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     expect(await within(card()).findByText(/saved in another tab or window/)).toBeInTheDocument();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
@@ -440,6 +468,7 @@ describe('HealthPlanCard save state (spec 012 rules 18 and 18a, issue 206)', () 
     await settle();
     await waitFor(() => expect(saveButton()).toHaveTextContent('Save changes'));
     expect(badge()).toHaveTextContent('Changes not saved');
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toHaveTextContent('Saved'));
     expect(seen.save[0]).toMatchObject({

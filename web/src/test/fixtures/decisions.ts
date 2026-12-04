@@ -10,7 +10,13 @@ import type {
   SalaryReview,
 } from '@/lib/api/types';
 import { deepEqual } from '@/lib/deep-equal';
-import { emptyProfile, payScheduleOf, samplePayStub, stub01PayStub } from './documents';
+import {
+  emptyProfile,
+  payScheduleOf,
+  SAMPLE_RETIREMENT_CONTRIBUTION_PCT,
+  samplePayStub,
+  stub01PayStub,
+} from './documents';
 import cases from './k401-results.json';
 
 /*
@@ -39,7 +45,10 @@ function knownCase(inputs: K401MatchInput): K401Case {
   return { inputs, result };
 }
 
-/** The sample's calculator inputs at a whole contribution percentage (0 to 15). */
+/**
+ * The sample's calculator inputs at a whole contribution percentage (0 to 15),
+ * with the rate the sample stub shows going in now (spec 006 rule 8a).
+ */
 export function sampleK401Inputs(contributionPct = 0): K401MatchInput {
   return {
     salary_cents: 6_500_000,
@@ -49,6 +58,7 @@ export function sampleK401Inputs(contributionPct = 0): K401MatchInput {
     tax_year: 2026,
     filing_status: 'single',
     age: 30,
+    pay_stub_contribution_pct: SAMPLE_RETIREMENT_CONTRIBUTION_PCT,
   };
 }
 
@@ -67,6 +77,7 @@ export const cappedK401: K401Case = knownCase({
   tax_year: 2026,
   filing_status: 'single',
   age: 30,
+  pay_stub_contribution_pct: SAMPLE_RETIREMENT_CONTRIBUTION_PCT,
 });
 
 /**
@@ -85,6 +96,8 @@ export function stub01K401Inputs(contributionPct = 3): K401MatchInput {
     tax_year: 2026,
     filing_status: 'single',
     age: 24,
+    // Stub-01 shows 3% going in (spec 005 rule 24b).
+    pay_stub_contribution_pct: '3.00',
   };
 }
 
@@ -122,20 +135,33 @@ export const sampleProfile: Profile = {
 
 export const DECISION_V1_ID = 'dec00000-0000-4000-8000-000000000001';
 
+/** The sample stub after a raise: $2,916.67 twice a month (spec 005 rule 24c, row 6). */
+export const RAISE_GROSS_CENTS = 291_667;
+/** What the API reports as that stub's yearly salary (rule 24a, 291,667 x 24), copied. */
+export const RAISE_ANNUAL_SALARY_CENTS = 7_000_008;
+/** The same to the dollar, the figure the salary question offers (rule 24c), copied. */
+export const RAISE_SALARY_CENTS = 7_000_000;
+
+/** The sample stub paid at the raise, the newest current stub while the question is open. */
+export const raisedPayStub = () =>
+  samplePayStub({ gross_cents: RAISE_GROSS_CENTS, annual_salary_cents: RAISE_ANNUAL_SALARY_CENTS });
+
 /**
  * Spec 005 rule 24c's question for the sample user, as `GET /profile` words
- * it: the sample stub's $2,708.33 twice a month is $64,999.92 a year, not the
- * saved $65,000.00 (a profile saved before the rule, which names no stub).
+ * it: the newest stub pays $2,916.67 twice a month, $70,000 a year to the
+ * dollar, not the saved $65,000.00 (a profile saved before the rule, which
+ * names no stub). The sample stub's own $2,708.33 comes to $64,999.92, which
+ * is $65,000 to the dollar and asks nothing (issue 270).
  */
 export function sampleSalaryReview(overrides: Partial<SalaryReview> = {}): SalaryReview {
-  const stub = samplePayStub();
+  const stub = raisedPayStub();
   return {
     pay_stub_id: stub.id,
     pay_stub_date: stub.pay_date,
     frequency: 'semimonthly',
     periods_per_year: 24,
     gross_cents: stub.gross_cents,
-    annual_salary_cents: stub.annual_salary_cents!,
+    annual_salary_cents: RAISE_SALARY_CENTS,
     salary_cents: sampleProfile.salary_cents!,
     ...overrides,
   };
@@ -150,7 +176,7 @@ export const SCHEDULE_CHANGED: ReviewReason = {
 export const SALARY_UNCONFIRMED: ReviewReason = {
   kind: 'salary_unconfirmed',
   input: 'salary_cents',
-  text: 'Your newest pay stub comes to $64,999.92 a year, not the $65,000.00 in your plan details. Choose which salary to use.',
+  text: 'Your newest pay stub comes to $70,000.00 a year, not the $65,000.00 in your plan details. Choose which salary to use.',
 };
 
 /** When the sample decision was saved: just before the sample clock. */
@@ -174,6 +200,7 @@ export function sampleDecision(overrides: Partial<Decision> = {}): Decision {
     result: { ...result },
     created_at: SAMPLE_SAVED_AT,
     is_current: true,
+    explain_job_id: null,
     review: [],
     ...overrides,
   };
