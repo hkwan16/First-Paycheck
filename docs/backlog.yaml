@@ -8,7 +8,7 @@
 # `status` is todo (the default), in_progress or done. An issue is done only
 # when its work is on main and tested. A comment under an issue explains a
 # status that is not obvious from its body. Statuses were last reviewed
-# against main at 54b76bb (2026-10-21), reading the code, tests and guides.
+# against main at 2127023 (2026-12-04), matching each issue's state on GitHub.
 #
 # Priorities for M0-M4 come from the plan. The plan gives none for M5-M10, so
 # those default to Medium (Low for the stretch item) and are groomed in M4.
@@ -2014,7 +2014,8 @@ issues:
     labels: ["area:infra", "type:bug"]
     milestone: M10
     priority: Medium
-    status: todo
+    status: done
+    # Fixed November 29: PR 293. The API keeps its own Render instance warm and the keepalive cron is staggered.
   - title: "The pay schedule disagrees between the confirmed stub and the plan details"
     body: >-
       The confirmed Acme stub is paid twice a month (24 paychecks), but the
@@ -2282,8 +2283,8 @@ issues:
     labels: ["area:web", "type:bug"]
     milestone: M10
     priority: Medium
-    status: in_progress
-    # Partly fixed November 10: PR 249. A hung session read now ends in a notice with Reload and Sign in again. What happened on production was not captured, so this stays open.
+    status: done
+    # Partly fixed November 10: PR 249. A hung session read now ends in a notice with Reload and Sign in again. Fixed November 29: PR 276. The Link screen's skeletons end with a way out when the session read never answers.
   - title: "Rocket Money is still categorized as a savings transfer"
     body: >-
       Spending for October 2026 lists "Oct 28 Rocket Money, Our guess, -$21.54"
@@ -2487,8 +2488,8 @@ issues:
     labels: ["area:web", "type:bug"]
     milestone: M10
     priority: Low
-    status: in_progress
-    # Partly fixed November 10: PRs 247, 248 and 249. The Confirm, Link, Spending and account-menu messages are fixed; the other screens are still to check.
+    status: done
+    # Fixed November 10: PRs 247, 248 and 249, each a part (Sign in, Spending, Link). Closed by hand November 29: the PRs said "Part of", so GitHub did not close it when the last part merged.
   - title: "Account roles cannot be cleared, and loan accounts are offered roles and CSV imports"
     body: >-
       Once an account has a role, "Choose a role" is disabled, so the role
@@ -2512,8 +2513,8 @@ issues:
     labels: ["area:web", "type:bug"]
     milestone: M10
     priority: Low
-    status: in_progress
-    # Partly fixed November 10: PRs 247, 248 and 249. Repeated controls on Link and Spending are named, the account menu is a menu button and Delete account a dialog; the other screens are still to check.
+    status: done
+    # Partly fixed November 10: PRs 247, 248 and 249. Repeated controls on Link and Spending are named, the account menu is a menu button and Delete account a dialog. Fixed November 29: PR 277, with issue 265, names each role picker for its account.
   - title: "A confirmed document cannot be told apart or opened again"
     body: >-
       Documents rows say only "Pay stub - Confirmed - 1 page - uploaded 8 days
@@ -2526,8 +2527,8 @@ issues:
     labels: ["area:web", "type:bug"]
     milestone: M10
     priority: Low
-    status: in_progress
-    # Partly fixed November 10: PRs 246 and 247. Confirmed rows name the employer and pay date and open a read-only view; the Why labels share one case. Left open until checked on production.
+    status: done
+    # Fixed November 10: PRs 246 and 247, each a part (the Why labels, the Documents rows and read-only view). Closed by hand November 29: the PRs said "Part of", so GitHub did not close it when the second part merged.
   - title: "Cash withdrawals are counted as transfers, not spending"
     body: >-
       An ATM or cash withdrawal is categorized "Transfer between accounts", so
@@ -2542,3 +2543,1097 @@ issues:
     priority: Medium
     status: done
     # Fixed November 20: PR 253. Cash withdrawals are spending in the Cash category; own-account transfers stay excluded.
+  # Findings from the November 19 production pass (issues 256 to 271) and the
+  # November 26 to December 3 hardening review of the code, CI and docs.
+  - title: "Today's date is the UTC date, so an evening user sees tomorrow"
+    body: >-
+      At 5:57 pm PST on November 19 the plan and net worth said "As of Nov 20,
+      2026" and the check-in covered "November 1 to 20". The spending map also
+      showed a recurring charge "last charged Nov 20", which may share the
+      cause. Find every place that takes "today" from the server's UTC clock
+      and use the person's own calendar date instead, with one source for it.
+      Done when a person west of UTC sees their own date on the plan, net
+      worth, check-in and spending screens in the evening, with a test that
+      fails on today's code.
+    labels: ["area:api", "area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Closed November 20 as a duplicate of issue 232, which PR 254 fixed.
+  - title: "Decision pages say \"4 of 4 saved\" while decisions need review"
+    body: >-
+      The chip beside "Decision 2 of 4" reads "4 of 4 saved" on a page whose
+      card says "Needs review" and whose side navigation shows three decisions
+      as not done. The plan page words it correctly ("4 of 4 decisions saved,
+      2 need review"). Done when the chip, the card and the side navigation
+      agree on every decision page.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 292. Count decisions that need review in the step's saved chip.
+  - title: "A cold API start shows skeletons for a minute with no message"
+    body: >-
+      After the API has slept, the first screen shows grey skeletons for over
+      a minute with no explanation and a disabled Continue button, which reads
+      as a hang. Done when a load that runs longer than a few seconds tells
+      the person that the app is waking up and may take up to a minute, on
+      every screen that loads from the API, and a load that fails offers a
+      retry.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 312. Say the app is waking up on a slow first load, with Try again when the API never answers.
+  - title: "Leaving a decision page drops unsaved edits without warning"
+    body: >-
+      Changing the emergency fund's monthly transfer and clicking "Next:
+      401(k) match" discards the edit silently. Done when leaving any decision
+      page with unsaved edits, by its own buttons, the side navigation or the
+      browser, asks the person to save or discard first.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 314. Ask before leaving a decision step with unsaved edits.
+  - title: "Check-in findings go stale after a decision is saved again, and a done finding still says to do it"
+    body: >-
+      After the W-4 was saved again, the November check-in still listed "Give
+      your employer your updated Form W-4" as overdue from Nov 6 while "Coming
+      up" on the same page said Nov 30; only "Check in now" fixed it. A
+      finding marked done still reads "is not marked done. Mark it done once
+      you have done it." "Coming up" also lists overdue items. Done when a
+      saved decision refreshes the open check-in's deadline findings, a
+      handled finding's text matches its state, and overdue items are not
+      headed "Coming up".
+    labels: ["area:api", "area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 315. Refresh the open check-in's dates when a decision is saved, word a handled date by its state, head overdue dates apart.
+  - title: "The logo sends a returning user to setup step 1"
+    body: >-
+      A person with a finished plan and overdue items who opens the app or
+      clicks the logo lands on "Link your accounts and add your documents".
+      Done when home takes a person with saved decisions to their plan or open
+      check-in, and a person still in setup to their next unfinished step.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 313. Home sends a returning person to their plan or open check-in.
+  - title: "The side navigation scrolls out of view on long pages"
+    body: >-
+      On the spending map, the plan and the check-in the side navigation
+      scrolls away, so the person must scroll back to the top to move on. Done
+      when the side navigation stays in view while the page scrolls, on a
+      desktop window of any usual height.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 275. The side nav stays in view while the page scrolls.
+  - title: "The confirmed pay stub step is a dead end, and an old stub claims the plan uses it"
+    body: >-
+      Once a stub is confirmed, "Confirm pay stub" shows only a banner: it
+      does not say which stub the plan uses or show its amounts, and "the
+      first step" is not a link. Viewing the April stub says "Your plan now
+      uses the amounts you checked" although the plan uses the Oct 15 stub.
+      Done when the step shows the stub the plan uses with its amounts and a
+      link to add a newer one, and an older stub's page says the plan uses a
+      newer one.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 294. Show the stub the plan uses on the Confirm step, and say so on an older stub's page.
+  - title: "The documents list cannot remove failed or replaced rows, and employer names differ in case"
+    body: >-
+      Failed and replaced documents pile up with no way to remove them (eight
+      rows, two identical), and the same employer shows as "Acme Corp" and
+      "ACME CORP" here and across the decision and plan pages. Done when a
+      person can remove a failed or replaced document's row, replaced copies
+      do not crowd the list, and one employer is shown one way everywhere.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 316. Remove failed and replaced document rows, fold earlier copies, one employer spelling.
+  - title: "Account roles: \"No role\" and \"Not used\" read the same, and loans get a picker with nothing to pick"
+    body: >-
+      Each account's role picker offers "No role" and "Not used" side by side
+      with no explanation of the difference, and a loan account's picker
+      offers only those two. The pickers also share one accessible name. Done
+      when the choices are plain about what each does to spending and net
+      worth, an account with no real choice shows no picker, and each picker
+      is named for its account.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 277. Say what "No role" and "Not used" do, and give a loan a checkbox, not a picker.
+  - title: "An explanation is not written when a decision is saved, and an out-of-date one offers no action"
+    body: >-
+      Saving the W-4 left "Explanation not written yet"; the person has to
+      open the Why page and click "Write the explanation", then wait about 20
+      seconds. The Why list marks others "Explanation out of date" with
+      nothing to click. Done when saving a decision starts its explanation in
+      the background, the Why list offers the update for an out-of-date one,
+      and an explanation page links back to the list.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 317. Write a decision's explanation when it is saved, and let the Why list update a stale one.
+  - title: "Sign out and Delete account sit together with equal weight"
+    body: >-
+      The account menu holds only "Sign out" and "Delete account", the same
+      size and one above the other, so a slip of the pointer starts a
+      deletion. Done when deleting an account is set apart from signing out
+      and cannot be started by a single stray click.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 29: PR 291. Put Delete account a step behind an Account item in the account menu.
+  - title: "Spending tiles do not add up to \"Left over\", and the diagram's details disagree with the table"
+    body: >-
+      The tiles show income, essentials, flexible and savings, but "Left over"
+      also subtracts a $454.21 "Other" bucket that has no tile. The diagram's
+      popover says "Our guess" where the table says "Guess, check it", the
+      popover is see-through over the amounts behind it, and "Scale: 1 px is
+      about $17" is jargon. Done when the tiles visibly account for "Left
+      over", the popover and the table use one set of labels, the popover is
+      opaque, and the scale note is plain or gone.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 278. Spending tiles account for Left over, one set of source words, opaque popover, no scale note.
+  - title: "Check-in cash flow calls extra saving \"Over plan\" and measures essentials against the emergency fund input"
+    body: >-
+      Saving $139.83 against a $100.00 plan gets the same "Over plan" label as
+      overspending, and essentials are "Over plan" against $241.38, the
+      emergency fund's essential spending input, which the person never set as
+      a spending target. Done when saving more than planned reads as ahead of
+      plan, and the essentials line either has no target or names where its
+      target came from, with spec 015 updated first.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 295. Say ahead of plan for extra saving and drop the essentials target.
+  - title: "Decision numbers show false precision and uneven labels"
+    body: >-
+      "A $0.09 refund at tax time" is a headline where "about even" is the
+      meaning; the emergency fund is "51.79% of the target"; the salary
+      question offers "$64,999.92" for a $65,000 salary shown two lines later;
+      the 401(k) "extra per paycheck for the full match" reads $0.00 when the
+      pay stub contributes nothing, because it compares against the slider;
+      the footer buttons mix "Back" with "Back to emergency fund" and "Next:
+      401(k) match" with "Next: health plan"; "See your plan" is grey; and
+      "Try a few choices and watch the numbers change" shows on the salary
+      question, where there is nothing to try. Done when each of these reads
+      plainly and consistently, with any rule change made in the calculator's
+      spec first.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 318. Decision numbers read plainly and the step footers match.
+  - title: "The create-account page's tab title is \"Sign in\""
+    body: >-
+      /sign-in?mode=sign-up shows "Create an account" but the browser tab says
+      "Sign in | First Paycheck". Done when the tab title matches the form.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 29: PR 274. The create-account page's tab says Create an account.
+  - title: "The eval baseline test errors instead of skipping without tesseract"
+    body: >-
+      evals/tests/test_run.py::test_free_suites_pass_against_the_committed_baseline
+      runs the free alias, which includes extraction-smoke, and that suite
+      OCRs the pay stubs. On a laptop without the tesseract binary the test
+      raises TesseractNotFoundError instead of skipping the way every other
+      OCR test does (api/tests/conftest.py and
+      evals/tests/test_extraction_suites.py both have a tesseract fixture that
+      skips locally and fails under CI). Reproduce: uv run pytest
+      evals/tests/test_run.py -q on a machine without tesseract: 1 failed, 24
+      passed. Done when the baseline test skips locally with a clear reason,
+      still runs and must pass in CI (which installs tesseract), and the
+      fixture lives in one place.
+    labels: ["area:evals"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 273. The baseline test skips without tesseract, like the other OCR tests.
+  - title: "next dev stops its first start on a Next.js security advisory and draws a dev-tools badge into every screenshot"
+    body: >-
+      Since the Nov 20 main, the first next dev start on a fresh machine
+      prints Next.js's security-upgrade recommendation (next upgrade
+      --agent=security) and exits, so Playwright's web server dies once and
+      the run has to be retried. The same Next build renders a dev-tools "1
+      Insight" badge in the bottom-left corner, which appears in every local
+      full-page smoke screenshot and fails all 30 darwin baselines by about
+      3,505 pixels regardless of code changes (seen on Nov 26 while working on
+      #262, #267, #268 and #265). Done when next dev starts cleanly on the
+      first try (the advisory's upgrade applied, or the advisory acknowledged
+      in the config) and the smoke baselines no longer depend on the badge:
+      either the e2e feature flag hides it as it hides the React Query
+      devtools, or the smoke spec masks that corner.
+    labels: ["area:infra", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 304. Upgrade Next to 16.4.6 per the security advisory; no dev-tools badge under the e2e flag.
+  - title: "make eval without tesseract fails inside extraction-smoke with a raw TesseractNotFoundError"
+    body: >-
+      make eval runs the free suites; extraction-smoke OCRs the stubs, and on
+      a laptop without the tesseract binary the run dies with a
+      TesseractNotFoundError traceback from inside pytesseract after the
+      earlier suites have printed their lines. #272 makes the pytest wrapper
+      skip; the runner itself still has no clear message. Done when the runner
+      checks for the binary before the suite runs and prints one plain line
+      saying what is missing and how to install it, with a decision recorded
+      in evals/CLAUDE.md on whether a free suite that cannot run exits 2 (like
+      an LLM suite without a key) or is reported and skipped.
+    labels: ["area:evals"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 298. Say what is missing when a free suite cannot run.
+  - title: "Screens that say \"Reload to try again\" offer no control to try again"
+    body: >-
+      CheckInIndexScreen, DeadlinesCard and NetWorthCard end their failure
+      sentences with "Reload to try again" and give the person nothing to
+      click. #258 adds a chrome-level Try again for loads the API never
+      answered, but a coded API failure (a 500 internal_error) still leaves
+      those three cards with a sentence only. Done when every card-level
+      failure sentence has a button that refetches that card's read (one small
+      shared notice taking refetch), with a test per card.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 385. Every card that could not load offers Try again.
+  - title: "Links inside a decision card leave the step without the unsaved-edits guard"
+    body: >-
+      #259 guards the step footer's Back and Next and the side navigation.
+      Links inside a card are not guarded: the W-4 card's links to the 401(k)
+      and health plan steps, "Why this decision", the 401(k) card's link to
+      Confirm, and the header's wordmark and account menu. Leaving through any
+      of those still drops an unsaved edit silently. Done when each of those
+      links takes the same guardLeaving click handler, with a test for one
+      card link and one chrome link.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 386. Links inside a decision card ask before leaving unsaved edits.
+  - title: "The Why index says \"not written yet\" while the explanation job is running, and older decisions never get one"
+    body: >-
+      After #266, saving a decision queues an explain.write job and the
+      decision carries explain_job_id. The Why index still says "Explanation
+      not written yet" for the few seconds the job runs, where "Being written"
+      would be true. Decisions saved before #266 have no job and keep the
+      manual "Write the explanation" button. Done when the index reads the
+      job's state for a row whose job is queued or running, and a one-off
+      backfill (a job or a script) queues explain.write once for every
+      current, unexplained decision, within the daily budget.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 389. The Why index shows a running explanation job, and the tick writes the missing ones.
+  - title: "The Plan page, the PDF and the explanation still print an exact W-4 refund where the decision page says \"about even\""
+    body: >-
+      #270 adds projected_standing to the W-4 calculator and the decision page
+      says "About even at tax time" when the figure is within payroll's
+      whole-dollar rounding band (spec 014 rule 10b). The Plan page's "At tax
+      time with your new W-4" figure, the exported PDF and the explanation's
+      W-4 notes (spec 008 rule 7b) still print the exact refund or balance
+      due, so the plan can say "$0.09 refund" under a decision that said
+      "about even". Done when the plan figure, the PDF and the explanation
+      notes use the stored standing, spec 016 and spec 008 updated first.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 3: PR 390. The plan, the PDF and the explanation say about even where the W-4 does.
+  - title: "A goal funded 99.6% reads \"100% of the target\" while \"Still to save\" is not zero"
+    body: >-
+      After #270 the emergency fund's funded share is shown as a whole
+      percent. Half-up rounding turns 99.6% into "100% of the target" on a
+      card whose "Still to save" row is not zero. Done when the funded share
+      rounds down for that one figure, or reads "almost there" once it is
+      99.5% or more and not yet reached, with a test at 99.4%, 99.6% and 100%.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 299. The funded share rounds down, so 99.6% is not "100% of the target".
+  - title: "Sample screens for the states added in hardening have no visual baseline"
+    body: >-
+      Several hardening fixes added states that no /dev/screens sample
+      renders, so the smoke spec takes no screenshot and runs no axe or Tab
+      walk on them: the Confirm step with every stub confirmed (#263), a Link
+      screen with a failed upload and a superseded copy (#264), a check-in
+      with an overdue date (#260), the decision step's unsaved-edits dialog
+      (#259), and the chrome's waking-up and Try again notices (#258). Done
+      when each state has a sample screen or a sample variant, a linux and
+      darwin baseline recorded in their own commit, and the smoke spec's axe
+      and keyboard checks cover it.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 391. Sample screens for the hardening states, with axe and a baseline each.
+  - title: "Mockup B's Spending page still shows four tiles and the scale badge"
+    body: >-
+      docs/mockup/Spending.dc.html is the visual reference the web app is
+      ported from. After #268 the Spending screen has a fifth "Other" tile and
+      no "Scale: 1 px is about $N" badge, so the mockup and the product
+      disagree. Done when the mockup shows the five tiles and no scale badge,
+      or docs/mockup/README.md records that the product is the reference for
+      this card from #268 on.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 29: PR 297. The Spending page shows the Other tile and no scale badge.
+  - title: "Server-side session reads and the sign-in requests have no timeout"
+    body: >-
+      #225 bounded the browser's session reads with a 10 second timeout and a
+      notice with a way out. The server-side reads still have none:
+      getCurrentUser() (getUser(), for the (app) guard and HeaderAccount) and
+      exchangeCodeForSession in /auth/callback, and AuthForm's
+      signInWithPassword and signInWithOtp leave the button busy if Supabase
+      Auth never answers. Never observed in production; a different symptom (a
+      blank main column, a stuck button) from #225. Done when each has a
+      timeout and a stated outcome: the proxy has already verified the JWT, so
+      a timed-out getUser() should render the screen rather than bounce to
+      sign-in; a timed-out sign-in request should end in the form's own error
+      sentence.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 303. Server-side session reads and sign-in requests time out with a stated outcome.
+  - title: "A non-2xx response with an empty body is read as success with no data"
+    body: >-
+      openapi-react-query's queryFn throws only when the parsed error is
+      truthy, so a non-2xx response with an empty body (a proxy's bare 502, a
+      cut-off connection) resolves as success with undefined data, and a
+      screen renders an empty state instead of an error. Render's 502 pages
+      have bodies so this has not been seen, but nothing guards it. Done when
+      the API client's middleware throws an ApiError for any !response.ok
+      response, with a unit test for an empty-body 502.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 29: PR 300. A non-2xx answer with no API body is an error, not empty data.
+  - title: "Sync docs/backlog.yaml and the board with issues 257 to 272"
+    body: >-
+      docs/backlog.yaml is the source of truth that scripts/sync_backlog.py
+      pushes to the GitHub Project. It stops at the issues PR #251 added; the
+      fifteen issues from the Nov 20 production pass (#257 to #271) and #272
+      are on GitHub only, so the board's statuses and priorities for them are
+      not in the repo and the board screenshot for the final report would not
+      match the YAML. Done when PR #251 is rebased or redone, every issue from
+      #257 to #272 is in the YAML with status and priority, the sync has run,
+      and the statuses of the hardening PRs are marked done as they merge.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: in_progress
+    # In progress December 4: this change.
+  - title: "The web keeps its own category-to-bucket table while the spending summary returns one"
+    body: >-
+      web/src/lib/categories.ts carries a TODO from M5: replace the hand-kept
+      BUCKETS membership with the mapping the API would return. The API has
+      returned it since technical spec amendment 16: GET /spending/summary
+      includes category_buckets (api/app/routers/spending.py,
+      CATEGORY_BUCKETS). The web still decides buckets from its own table in
+      lib/categories.ts, components/sankey/layout.ts and
+      screens/spending/TransactionTable.tsx, so a category the API moves to
+      another bucket would show in the wrong tile until the table is edited by
+      hand. Done when the web reads category_buckets from the summary it
+      already fetches, lib/categories.ts keeps only the labels, and a test
+      fails when the two disagree.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 341. Read each category's bucket from the spending summary.
+  - title: "Web unit coverage has no floor in CI; the API fails under 85 percent"
+    body: >-
+      ci.yml's api-test job runs pytest with --cov-fail-under=85. The web-test
+      job runs Vitest without coverage, and web/vitest.config.ts has a
+      coverage block with no thresholds, so the 97.6 percent of statements and
+      93.8 percent of branches that docs/quality.md reports could fall without
+      a signal. Done when vitest.config.ts sets thresholds a little under
+      today's numbers (statements 95, branches 90), the web job in CI runs the
+      tests with coverage, and docs/quality.md names the floor.
+    labels: ["area:infra", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: in_progress
+    # In progress: PR 337 is open. Fail the web tests under 95 percent statements and 90 percent branches.
+  - title: "docs/quality.md counts are behind main after the November 28 merges"
+    body: >-
+      The page states 3,038 Python tests collected and 1,963 web tests in 175
+      files, measured on November 26. After the twenty merges of November 28
+      and 29, pytest --collect-only on main gives 3,063, and the web count has
+      grown too. The coverage figures were measured on the same old head. Done
+      when the counts and coverage are re-measured on main with make coverage
+      after the seven hardening PRs land, and the page's date and numbers say
+      so.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed December 2: PR 383. The quality page is re-measured on main after the November merges.
+  - title: "README status line and the build plan's M10 row still describe October"
+    body: >-
+      README.md line 5 says the production web deploy, the alpha screenshots
+      and parts of M10 are open and the alpha is due November 5, 2026. The M10
+      row of docs/plan.md lists error boundaries, web account deletion and the
+      accessibility audit as in progress; all three are on main.
+      docs/backlog.yaml marks #197 as todo although PR #293 merged. Done when
+      the README status says what is deployed and what the final release is,
+      the M10 row names what is finished and what is left (user test, nightly
+      LLM evals, Sentry, Plaid production), and the backlog statuses match
+      GitHub. Related: #290.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: todo
+  - title: "The final report describes the twenty pull requests as open"
+    body: >-
+      docs/final/report.md merged on November 29 as PR #301 with its process
+      section and PR table written on November 27, when the twenty PRs from
+      the second contributor were open and unreviewed. Since then hkwan16
+      merged three of them on November 28 and the author merged the other
+      seventeen with his agreement; none carries a GitHub review. Done when
+      the process section and the table say what happened, with the dates, the
+      merge style (merge commits) and the review count, and the seven
+      hardening PRs are added as they land.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed December 2: PR 382. The report says what happened to the pull requests, with dates.
+  - title: "Offer letter extraction: the upload accepts the type but extraction returns 422 (stretch)"
+    body: >-
+      Spec 005 says offer letter extraction is accepted on upload and returns
+      422 on extraction and confirm until a later milestone. The upload step
+      offers the type, so a person who picks it gets a file that goes nowhere.
+      Done either when an offer letter is extracted into the salary and start
+      date the plan uses, with its own eval cases, or when the upload step
+      stops offering the type until that exists. Stretch, like #104: name it
+      as future work in the report if it does not land.
+    labels: ["area:api"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 30: PR 344. The upload step offers only the types the app can read.
+  - title: "A confirmed benefits summary cannot be edited or deleted (stretch)"
+    body: >-
+      Spec 013 leaves editing or deleting a confirmed plan (a new summary, or
+      a hand-entered plan) to a later milestone. Today the only way to change
+      the health plan options the calculator shows is to upload another
+      summary, and a wrong confirm stays. Done when a confirmed benefits
+      summary can be replaced or removed the way #264 removes a document, with
+      the health plan step reading the newest. Stretch: name it as future work
+      in the report if it does not land.
+    labels: ["area:api", "area:web"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed December 2: PR 388. A superseded benefits summary can be removed, like a superseded pay stub copy.
+  - title: "docs/ai-log.md has no entries for the work of November 26 to 29"
+    body: >-
+      The log has 37 entries and ends on 2026-11-11, plus one entry for issue
+      197 (#293). None of the other issues fixed since November 26 has one:
+      #271, #262, #225, #265 and #242, #268, #272, #267, #257, #263, #269,
+      #287, #280, #285, #289, #288, #279, nor the seven open PRs #312 to #318.
+      Every one of those was built with Claude Code (a coordinating session
+      and one subagent per issue in its own worktree), with failing tests
+      first, a review by the coordinating session, and CI findings that were
+      fixed the same day (three sets of expected screenshot baselines, a
+      strict-mode locator, a chip rendering change, a cursor-rule mirror test,
+      an unused import). AGENTS.md for the handoff and the course rubric both
+      ask for this record. Done when each merged PR from #273 on has an entry,
+      or shares one with its batch, in the existing Task / Tool / Prompt or
+      skill / What it produced / What was wrong / How it was caught / Fix
+      format, and the seven open PRs are added as they land.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 30: PR 336. The AI log has the November 26 to 29 work, one entry per pull request.
+  - title: "Proposal percents round half-even, so 4.125 reads 4.12"
+    body: >-
+      api/ingest/proposal.py:291 and :339 call
+      Decimal(str(value)).quantize(_HUNDREDTH) on the model's percents (the
+      contribution rate and the match band) with no rounding, so Python's
+      default ROUND_HALF_EVEN applies: 4.125 becomes "4.12" and 4.135 becomes
+      "4.14". The repo rounds half up everywhere money or rates are shown
+      (api/calc/money.py), and a person comparing the proposal with their stub
+      would see the difference. Done when a failing test with 4.125 expects
+      "4.13" and both sites round half up through calc.money (or pass
+      ROUND_HALF_UP), with the spec 005 rule for proposal rounding naming it.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 334. Proposal percents round half up to two decimals.
+  - title: "Job errors store, log and return SQL statements and parameter values"
+    body: >-
+      api/jobs/queue.py:error_text stores f"{type(error).__name__}: {error}"
+      as last_error. For a SQLAlchemy DBAPIError that text includes Postgres
+      DETAIL key values, [SQL: ...] and [parameters: ...], which can hold
+      merchant names, amounts and ciphertext. api/app/db.py creates the
+      engines without hide_parameters=True. The same text reaches the client
+      in GET /jobs/{id} (app/routers/jobs.py), the worker log (jobs/worker.py)
+      and Sentry for a dead job, whose before_send scrubs only the request.
+      Spec 001 rule 28 says last_error must not echo request bodies; the only
+      test of it uses a ValueError. Done when a test makes a handler raise an
+      IntegrityError and asserts that last_error, the log line and GET
+      /jobs/{id} carry the error type and a short message with no SQL text or
+      parameter values.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 342. A database error's message carries no SQL or parameter values.
+  - title: "An expired unconfirmed upload keeps the model's proposal after retention deletes the file"
+    body: >-
+      _EXPIRE in api/ingest/store.py sets failed/expired, sets deleted_at,
+      deletes the blob and clears review_draft, but leaves documents.proposal
+      in place. That proposal holds the extracted pay figures and the redacted
+      source lines of a document the person never confirmed. A Replace clears
+      it (spec 004 rule 25); rule 21, the retention rule, is silent.
+      tests/integration/test_retention.py never checks the proposal. Done when
+      spec 004 rule 21 says the proposal is cleared with the file, the
+      retention test asserts proposal IS NULL after expiry, and the query does
+      it.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 335. Expiry clears the proposal with the file.
+  - title: "A tick that fails five times stops the scheduler until the worker restarts"
+    body: >-
+      The next schedule.tick is queued only at the end of a tick that succeeds
+      (api/jobs/scheduler.py, end of tick()). A failing tick backs off and
+      goes dead after five attempts like any job (queue.py), and ensure_tick
+      runs only at worker startup (jobs/worker.py). After that, stale requeue,
+      retention, rate-limit pruning and the monthly check-ins all stop, with
+      nothing in /health to say so. One exception anywhere in tick() rolls
+      back the whole tick. tests/integration/jobs/test_scheduler.py has no
+      failing or dead tick case. Done when a test kills the tick chain and
+      shows it restarts (for example ensure_tick in the worker's idle loop, or
+      the tick job never going dead), and /health reports the age of the last
+      tick.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 345. The scheduler tick restarts after it dies, and health says when it last ran.
+  - title: "Pay stubs dated 2027 make every tax calculator answer 422"
+    body: >-
+      api/calc/data/ holds only 2026.json and pub15t_2026.json. calc/k401.py,
+      calc/health_plans.py and calc/w4.py turn a missing year into a 422, and
+      the web sends the stub's year as tax_year. Spec 007 example 7 already
+      expects a stub paid 2027-01-08 to flag the decisions for review; their
+      recalculation would then be refused. Citations are seeded for tax_year:
+      2026 only (api/db/seed/irs_citations/*.yaml), so a 2027 explanation
+      would have no sources. Done when 2027.json, pub15t_2027.json and the
+      2027 citations exist, each checked against the IRS source, the spec
+      examples are extended to 2027, and a test recalculates and saves a
+      decision from a 2027 stub. If the 2027 Pub 15-T is not published in
+      time, the calculators should say which year they can compute instead of
+      a bare 422, and the report names the limitation.
+    labels: ["area:api"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 343. Say which years the calculators cover instead of a bare 422.
+  - title: "A failed background refetch blanks the Plan and check-in pages"
+    body: >-
+      PlanScreen.tsx and CheckInScreen.tsx test isError before data, so a
+      refetch that fails after the data loaded replaces the whole page with
+      the error. Refetches happen while these pages are open: TimeZoneSync
+      invalidates everything after hydration and every save calls
+      invalidateAfterDecision. The same order is in the Holdings and
+      NetWorthCard error branches. Done when loaded data stays on screen with
+      a compact "could not refresh" notice and a way to try again, and a
+      screen test fails the second read of each page.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 364. A failed refresh keeps the page and says so.
+  - title: "A failed \"Load more transactions\" replaces the rows already shown with the error"
+    body: >-
+      useTransactions (web/src/lib/api/hooks/transactions.ts) returns isError
+      and fetchNextPage but not isFetchNextPageError. In TanStack Query v5 a
+      failed next page sets isError while keeping the pages already loaded.
+      TransactionsCard.tsx checks list.isError before rendering rows, so the
+      loaded rows are swapped for "Could not load your transactions", and Try
+      again refetches every page. SpendingScreen.test.tsx tests only a
+      successful Load more. Done when a failed next page keeps the loaded
+      rows, shows an inline error by the Load more button with its own Try
+      again, and has a test.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 339. A failed Load more keeps the rows and retries only the next page.
+  - title: "The Why page keeps a skeleton title forever when the decision read fails with anything but 404"
+    body: >-
+      WhyScreen.tsx handles only not_found from useDecision. Every other error
+      (a 500, a NoApiAnswer) falls through: the title stays a Skeleton h1 with
+      no name while current is undefined, and if the explanation read succeeds
+      the body renders with no decision. WhyScreen.test.tsx never makes GET
+      /decisions/{id} fail. Done when a failed decision read shows a titled
+      error with a way on (back to the list, try again), and a screen test
+      covers a 500 and an unanswered read.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 340. The Why page says when the decision could not load.
+  - title: "\"Saved\" dates on Why and Decisions use the browser's zone while Plan uses the person's day"
+    body: >-
+      WhyScreen.tsx, WhyIndexScreen.tsx, lib/decisions.ts (the "Saved Oct 17"
+      badge) and decisions/decision-format.ts format created_at in the
+      browser's zone. plan/DecisionSummary.tsx uses saved_on, which spec 019
+      defines as the day of created_at in the profile's zone. Near midnight,
+      or before TimeZoneSync has run, the same save shows two different dates.
+      Done when every "Saved" date comes from saved_on or is formatted with
+      the profile's time_zone (formatDate already takes one), with a test
+      using a save at 05:30 UTC for a Pacific person.
+    labels: ["area:web", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 365. Every Saved date is the person's day.
+  - title: "Step footer Next and Back leave keyboard focus on the document body after navigating"
+    body: >-
+      StepFooter.tsx navigates with { scroll: false, onNavigate:
+      requestLandAtTop } and lib/land-at-top.ts only calls window.scrollTo(0,
+      0). The link that was pressed unmounts with the old page, so focus falls
+      to body; a keyboard or screen reader user pressing Enter on "Next:
+      401(k)" lands nowhere and must Tab from the top of the document. Done
+      when a footer navigation moves focus to the new page's h1 (or main),
+      with a Playwright check that presses Enter on Next and asserts the
+      focused element.
+    labels: ["accessibility", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 338. A step change moves focus to the new page's title.
+  - title: "A document whose extract job died stays \"extracting\" with nothing to read it again"
+    body: >-
+      In jobs/handlers/ingest_extract.py only LLMError on the last attempt
+      hands the document to manual entry. A crash outside that branch (an OCR
+      or PIL error not mapped to UnreadableDocument), or the stale-heartbeat
+      requeue landing on attempt five, leaves the document extracting with a
+      dead job. GET /docs/{id} then says can_read_again: false; no document
+      test mentions a dead job. Done when an integration test with a handler
+      that raises and a job that dies shows the document as
+      manual_entry_required or extraction_failed (or readable again), and POST
+      /docs/{id}/extract queues a new job.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 367. A document whose reading died can be read again.
+  - title: "Errors no retry can fix are retried five times before the job dies"
+    body: >-
+      A malformed payload (jobs/handlers/sync.py, checkin.py), an unknown job
+      kind (jobs/registry.py) and a missing provider (sync.py) are retried
+      with backoff for about fifteen minutes before dead, and
+      test_sync_handlers.py asserts the malformed job goes back to queued.
+      jobs/errors.py has RetryLater but no permanent failure type, so the
+      queue cannot tell a transient error from a hopeless one. Done when a
+      permanent-failure error type makes queue.fail set dead on the first
+      attempt, the three sites raise it, and a test covers each.
+    labels: ["area:api"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 346. A job that cannot succeed dies on its first attempt.
+  - title: "Four lint suppressions carry no reason"
+    body: >-
+      Rule 6 in CLAUDE.md takes no suppressed lint without a stated reason.
+      Four carry none: api/app/serve.py:97 (# noqa: S603),
+      api/tests/integration/sync/test_recurring_job.py:88 (# noqa: E731), and
+      api/tests/unit/sync/test_plaid_client.py:140 and
+      api/tests/unit/sync/test_plaid_provider.py:86 (# type:
+      ignore[arg-type]). The other sixteen in the repo each say why in the
+      same comment. Done when each of the four is removed by fixing the code,
+      or carries its reason, and a check in scripts/tests rejects a noqa or
+      type: ignore with no comment after it.
+    labels: ["area:api"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 333. Every suppression says why, and a check keeps it so.
+  - title: "CI jobs have no timeout, and the Playwright container jobs have no pnpm store cache"
+    body: >-
+      None of the seven jobs in ci.yml (lint, migrations, api-test,
+      ingest-in-docker, types-drift, evals-free, web-test) sets
+      timeout-minutes, nor do deploy.yml's two jobs, so a hung step runs for
+      GitHub's six-hour default; e2e.yml, web.yml and nightly.yml do set one.
+      On November 29 the api-test job of PR #343 sat 35 minutes on the apt
+      step that installs Tesseract (normally under a minute) until it was
+      cancelled by hand. Separately, the two Playwright container jobs
+      (e2e.yml and web.yml) run pnpm install --frozen-lockfile with no cache:
+      pnpm and no store cache, while the other web jobs cache on
+      web/pnpm-lock.yaml. Done when every job in ci.yml and deploy.yml has a
+      timeout-minutes sized to about twice its normal run, and both container
+      jobs restore the pnpm store keyed on the lockfile.
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 360. Every job has a timeout, and the Playwright jobs cache the pnpm store.
+  - title: "No dependency audit in CI and no Dependabot"
+    body: >-
+      Nothing runs pip-audit or pnpm audit, and there is no
+      .github/dependabot.yml. The Next 16.4.2 advisory was caught by hand
+      (#279, PR #304), and pyproject.toml holds anthropic 1.14 with 2.12
+      current, fastapi 0.143 with 0.165 current. Done when the nightly
+      workflow (or CI) runs uv run pip-audit against uv.lock and pnpm --dir
+      web audit --prod, failing on high severity with a documented way to
+      record an accepted finding, and dependabot.yml covers GitHub Actions, uv
+      and pnpm on a weekly schedule.
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 356. Nightly dependency audit and Dependabot for actions, uv and pnpm.
+  - title: "Deploy is gated on CI alone and never checks that /health reports the new commit"
+    body: >-
+      deploy.yml triggers on workflow_run of CI only, so the API deploys even
+      when e2e.yml (Playwright against the real API) or web.yml fails on the
+      same main commit. Its migrate job calls setup-uv with no pinned uv or
+      Python version and uses uv sync --frozen while every other workflow pins
+      UV_VERSION and PYTHON_VERSION and uses --locked. After the Render hook
+      is called nothing checks the result: /health returns git_sha and
+      alembic_revision, but no step compares them with the deployed commit and
+      the script head. Done when the deploy waits for CI, e2e and web on the
+      same commit (or the workflow header says why it does not), the migrate
+      job uses the same pins and --locked, and a final step polls /health
+      until git_sha is the deployed SHA and alembic_revision is the head,
+      failing after a bounded wait.
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 361. Wait for every check on the commit, pin uv, and verify /health after the deploy.
+  - title: ".env.example lists a worker deploy hook that does not exist and omits four secrets the workflows read"
+    body: >-
+      The CI secrets block in .env.example (around lines 94 to 96) names
+      RENDER_DEPLOY_HOOK_WORKER for a worker service; render.yaml defines one
+      service and nothing references that name. It leaves out secrets the
+      workflows do read: DATABASE_URL_PRIVILEGED (deploy.yml), PLAID_CLIENT_ID
+      and PLAID_SECRET (e2e.yml, required there) and ANTHROPIC_API_KEY
+      (nightly.yml). NEXT_PUBLIC_E2E_USER_EMAIL, read by the web, is missing
+      from the root file's web section though web/.env.example has it. Done
+      when the block lists exactly the secrets.* names the workflows use, the
+      web section matches web/.env.example, and a test in scripts/tests greps
+      the workflows and fails when the two drift (the way the existing
+      settings test holds .env.example to app/config.py).
+    labels: ["area:docs", "area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 358. The CI secrets block lists what the workflows read, held by a test.
+  - title: "CLAUDE.md says commit messages are rejected for an em dash, but nothing checks them"
+    body: >-
+      CLAUDE.md rule 5: never an em dash in code, docs, comments or commit
+      messages; pre-commit and CI reject it. The hook in
+      scripts/git-hooks/pre-commit runs the pre-commit stage only, there is no
+      commit-msg stage in .pre-commit-config.yaml or scripts/git-hooks, and no
+      CI step reads commit messages or the PR title. The claim is untrue
+      today. Done when a commit-msg hook runs scripts/check_no_em_dash.py on
+      the message, make setup installs it beside the existing hook, and CI
+      checks the PR's commit messages and title (or CLAUDE.md and its Cursor
+      mirror stop claiming it).
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: in_progress
+    # In progress: PR 359 is open. The em-dash rule holds for commit messages and PR titles too.
+  - title: "Spec 001 still reads Draft, M0 while 26 migrations implement it"
+    body: >-
+      docs/specs/README.md lists 001 Data model as Draft, M0 and
+      docs/specs/001-data-model.md opens with "Status: Draft for M0 ... Open
+      questions must be settled", while every other spec from 002 to 019 is
+      Implemented and api/alembic/versions runs 0001 through 0026 against it.
+      Its open question 4 (a pruning age for finished jobs) is still open and
+      is now its own issue. Done when 001 carries an Implemented status with
+      its milestone and the amendments it has absorbed, each remaining open
+      question is either answered in place or pointed at its issue, and the
+      index row matches.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed November 30: PR 362. Spec 001 reads Implemented; its open questions are answered or filed.
+  - title: "Eval baselines do not record the prompt version they measured, and a metric missing from the baseline passes unchecked"
+    body: >-
+      evals/baseline.json holds metric values only. The gateway runs
+      categorize/v4 and explain/v5 (api/llm/gateway.py), and evals/CLAUDE.md
+      says neither has been measured live, so nothing detects a baseline that
+      belongs to an older prompt. In evals/run.py, regressions() loops over
+      the baseline's items, so a metric a suite adds later is never compared,
+      and --update-baseline writes whatever the run measured, with the spec
+      targets (spec 003 0.90 and 0.80, spec 005 0.95 and 0.70, spec 008 0.8,
+      0.95 and 1.0, spec 013 0.90, 0.80 and 0.60) never enforced. Done when
+      each LLM suite's baseline entry stores the prompt versions it measured
+      and the runner reports a mismatch with the gateway's prompts as a
+      regression; a reported metric with no baseline fails the run; and a
+      per-metric floor from the spec refuses a run or a baseline update below
+      it, each with a test in evals/tests/test_run.py. The live re-measure
+      itself still waits on #145.
+    labels: ["area:evals"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 366. Baselines name their prompt versions, every metric is checked, and floors hold.
+  - title: "Nothing asserts a single Alembic head, and the migration files are numbered out of order"
+    body: >-
+      ci.yml's migrations job runs upgrade, downgrade, upgrade and alembic
+      check, but nothing asserts that alembic heads returns exactly one
+      revision, so two PRs that each add a head pass on their own and fail
+      only after both merge (today #316 and #317 both carry a 0027 and rely on
+      a by-hand renumbering). The files are also out of order:
+      0011_no_model_reason has down_revision = 0008_goals_and_birth_year,
+      0009_w4_calendar_kind revises 0011, and there is no 0010. Done when a
+      unit test (or a CI step) fails on more than one head and on a file whose
+      number does not follow its parent, api/CLAUDE.md notes the
+      0011-before-0009 ordering, and the migrations guide says how a second
+      0027 is renumbered.
+    labels: ["area:api", "area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 363. One head, numbered after its parent, ids matching file names.
+  - title: "Succeeded and dead jobs are never pruned"
+    body: >-
+      Spec 001 open question 4 says to decide a pruning age before M10; it was
+      never decided. The only pruning is of ticks (jobs/scheduler.py). Every
+      sync.item, ingest.extract, checkin.monthly, recurring.detect and
+      explain.write job stays forever. Constraints on a fix: plan_exports
+      references jobs with ON DELETE CASCADE (migration 0013), the monthly
+      check-in dedupe needs the month's checkin.monthly row kept
+      (scheduler.py), and llm_calls.job_id is SET NULL. Done when the spec
+      states the age and what is kept (for example terminal jobs older than 30
+      days, except the current month's check-in keys and any export still
+      within its 7-day window), a retention step of the tick deletes them, and
+      a test in test_retention.py shows the deletes and the keeps.
+    labels: ["area:api"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 368. The tick prunes finished jobs after 30 days, keeping what is still referenced.
+  - title: "Four Python packages in the lock have published fixes for known vulnerabilities, Pillow among them"
+    body: >-
+      pip-audit over the exported uv lock (run on November 29 while adding the
+      nightly audit, #348) reports 47 known vulnerabilities in four runtime
+      packages, each with a fix already on PyPI: pillow 12.3.0 (44 advisories;
+      fixed in 13.0.0, released October 16, 2026), certifi 2026.7.22 (fixed in
+      2026.10.18), brotli 1.2.0 (1.2.1) and opentelemetry-api 1.45.1 (1.45.2).
+      Pillow reads every uploaded image and PDF page in api/ingest (redaction
+      draws the black boxes), so it is the one that matters. Until the
+      refresh, the ids sit in .github/pip-audit-ignore.txt with a date. Done
+      when uv lock --upgrade-package for the four lands with the full test
+      suite green (the redaction and OCR image tests in particular; Pillow 13
+      drops some deprecated names), .github/pip-audit-ignore.txt is emptied,
+      and the nightly audit passes with zero ignores.
+    labels: ["area:api", "area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed November 30: PR 369. Refresh the lock for pillow 13, certifi, brotli and opentelemetry-api.
+  - title: "docs/ai-log.md has no entries for the pull requests after November 29 morning"
+    body: >-
+      PR #336 (#319) brought the log up to the morning of November 29: the
+      twenty PRs of November 26 and 27, the merges, and the rebased #312 to
+      #318. Since then thirty more PRs were opened and most merged (#333 to
+      #346 on November 29, #356 and #358 to #369 on November 30), every one
+      built with Claude Code the same way, with CI findings worth recording (a
+      timing-fragile test under coverage, a hung apt step, two sets of
+      baselines, a cherry-picked test fix, the first pip-audit run and the
+      lock refresh it led to). Their commits carry no log entry on purpose, to
+      keep the file free of conflicts while #336 was open. Done when each of
+      those PRs has an entry, or shares one with its round, in the file's
+      format, and the November 30 merges have one line in the process entry.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: done
+    # Fixed December 2: PR 384. The AI log has the November 29 evening to November 30 work, one entry per pull request.
+  - title: "The e2e job fails every Dependabot pull request because it cannot read the Plaid secrets"
+    body: >-
+      Dependabot's first seven PRs (#370 to #376, opened November 30 after
+      #356 merged) all fail playwright against the API at the step "Plaid
+      sandbox keys are set": GitHub gives a workflow triggered by Dependabot
+      no repository secrets, so PLAID_CLIENT_ID and PLAID_SECRET are empty and
+      the step exits 1 before any test runs. The job already skips the keys
+      check for a fork PR (github.event.pull_request.head.repo.fork != true),
+      which has the same cause. Done when a Dependabot PR is treated like a
+      fork PR in e2e.yml (the real-API specs skip with a notice naming why,
+      and the required checks still come from CI and web), so a dependency
+      bump is judged on the tests that can run, and the workflow header says
+      so.
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 379. A Dependabot pull request skips the Plaid keys check like a fork's.
+  - title: "Two e2e specs give the sign-in redirect five seconds while the other two give it thirty"
+    body: >-
+      Since #261 (PR #313) a sign-in lands on /, where the home screen reads
+      seven things before it sends the person on. persons-day.spec.ts and
+      schedule-change.spec.ts wait up to 30 seconds for /setup/link after
+      submitSignIn, and the signIn helper does too, with a comment on why.
+      alpha.spec.ts (line 56) and auth.spec.ts (line 76) still use
+      Playwright's 5-second default, so on a freshly started stack the step
+      fails with the URL still /; PR #318's run on November 30 did exactly
+      that, while main's run minutes earlier passed. Done when the two
+      assertions wait the same 30 seconds with the helper's reason beside
+      them, or call signIn and then assert the landing.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: done
+    # Fixed December 2: PR 381. The two sign-in landings wait thirty seconds like the others.
+  - title: "The report and the quality page are a week behind main: 23 merges, the first review, the v6 prompt bump"
+    body: >-
+      docs/final/report.md (PR #382) was revised at 512ff5e on November 30 and
+      lists six pull requests as open at the time of writing; all six and 17
+      more have merged since, hkwan16 left the repository's first GitHub
+      review (an inline finding on #389, fixed in his own commit) and pushed
+      fix commits onto nine branches before merging them, and #390 moved the
+      explanation prompt to explain/v6, so every stored explanation now reads
+      as out of date once. docs/quality.md (PR #383) was measured at the same
+      commit. docs/user-test/results.md is still the blank template. Done when
+      the report's process section and table say what happened through
+      December 3 with the commands that produced each count, the Testing
+      section quotes a quality page re-measured on today's main (make
+      coverage, the collect count, make eval), the user test is stated as
+      measured or as not run, and the four confirm comments are either
+      resolved with evidence or left for the people named.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: todo
+  - title: "Docs drifted during the hardening: plan M10 row, the upload table, spec 001 rule 9, the hook comment, the scripts list"
+    body: >-
+      Five places describe the repo as it was weeks ago. docs/plan.md's M10
+      row lists error boundaries, account deletion and the accessibility audit
+      as in progress; all shipped. docs/technical-spec.md lines 87 and 148 say
+      the upload step takes an offer letter; since #310 it offers a pay stub
+      and a benefits summary and refuses the third type.
+      docs/specs/001-data-model.md rule 9 names alembic/rls.py:enable_rls and
+      auth.uid() where the code has db/rls.py and public.current_user_id().
+      .pre-commit-config.yaml's header says make setup runs pre-commit
+      install; it sets core.hooksPath instead. CLAUDE.md's scripts line omits
+      e2e_stack.py and git-hooks/ (and its Cursor mirror with it). The README
+      status line and the team statement are #308 and stay there. Done when
+      each of the five says what the code does today, the Cursor mirror test
+      still passes, and no rule's meaning changes.
+    labels: ["area:docs"]
+    milestone: M10
+    priority: Low
+    status: in_progress
+    # In progress: PR 400 is open. The plan, the technical spec, spec 001, the hook comment and the scripts list match the code.
+  - title: "Node is pinned in three places with three different values"
+    body: >-
+      web/package.json engines now say ^22.22.2 || ^24.15.0 || >=26.0.0 (#392,
+      because jsdom 31 needs 22.22 and undici fails below it), ci.yml sets
+      NODE_VERSION: "22" and web.yml hard-codes node-version: 22, both of
+      which resolve to whatever 22.x the runner image has; there is no .nvmrc,
+      and Vercel's Node version is recorded nowhere. A runner image behind
+      22.22 would fail the web suite before any test loads, as #392 describes.
+      Done when web/.nvmrc holds the exact version, both workflows use
+      node-version-file, the engines field and web/CLAUDE.md agree with it,
+      and the Vercel setting is written down.
+    labels: ["area:infra"]
+    milestone: M10
+    priority: Medium
+    status: todo
+  - title: "Six fixed waits in the e2e specs, and axe runs only on the sample screens"
+    body: >-
+      grep waitForTimeout web/e2e finds six fixed sleeps (the Sankey popover
+      in capture-screens.spec.ts among them), while smoke.spec.ts already has
+      settled(locator), which waits on getAnimations() for the same popover.
+      AxeBuilder appears only in smoke.spec.ts, so the states only the real
+      API reaches (Link after a sync, Confirm after an upload, the check-in
+      after Check in now) are never audited. Done when settled lives in
+      e2e/support and replaces every fixed wait (grep waitForTimeout e2e finds
+      nothing), and blockingViolations moves to e2e/support and runs once per
+      screen in alpha.spec.ts after each screen settles.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: todo
+  - title: "Two list-join styles on Spending, and date and money formatters outside lib/dates.ts and lib/money.ts"
+    body: >-
+      spending/SummaryCard.tsx and spending/FlowDetails.tsx each build their
+      own Intl.ListFormat with the Oxford comma, while
+      sankey/layout.ts:joinParts joins without it, so the same screen reads
+      "a, b, and c" in one place and "a, b and c" in another. MONTH_YEAR is
+      defined twice (check-in/checkin-format.ts, lib/periods.ts);
+      spending/spending-format.ts and check-in/net-worth-chart.ts define more
+      month formatters, and the chart formats compact money itself (cents /
+      100), outside lib/money.ts. Done when one list helper in lib serves all
+      three sites with a test pinning the chosen style, the month formats are
+      styles of formatDate, compact money is an option of formatMoney, and the
+      existing tests move over.
+    labels: ["area:web"]
+    milestone: M10
+    priority: Medium
+    status: todo
+  - title: "Live regions that mount with their text, and calculator headlines announced on every recalculation"
+    body: >-
+      Three status regions are rendered already holding their text
+      (WhyScreen.tsx's writing status, spending/TransactionsCard.tsx's
+      category-fix "Saved" notice, confirm/ReviewProgress.tsx), which screen
+      readers may not announce; the repo's own pattern is a region that is
+      always rendered and filled later (plan/ExportCard.tsx,
+      check-in/CheckInNow.tsx). The four calculator result headlines
+      (Match401kCard, EmergencyFundCard, HealthPlanResult, W4Result) are
+      aria-live, so dragging a slider can queue an announcement on every 150
+      ms recalculation while the slider already speaks its value. Done when
+      the three regions are always rendered and filled, their tests assert the
+      region exists before the action, and the headline is announced once per
+      settled result, checked with VoiceOver on the 401(k) slider.
+    labels: ["accessibility", "area:web"]
+    milestone: M10
+    priority: Medium
+    status: todo
+  - title: "A monthly check-in whose job died is never queued again that month"
+    body: >-
+      _QUEUE_CHECK_INS in jobs/scheduler.py skips any user who has a
+      checkin.monthly job with the month's key, whatever its status, and spec
+      015 rule 14 says the same. A job that goes dead (five failures, or a
+      PermanentFailure since #331) therefore leaves the person with no
+      check-in until they press Check in now, and the pruning of #355 later
+      removes the dead row, after which a new one is queued only in a later
+      month. test_checkin_job.py has no dead-job case. Done when spec 015 rule
+      14 decides the rule (for example, queue again when the key's job is
+      dead, with a new key suffix so the idempotency holds), the scheduler
+      follows it, and a test covers a dead monthly job.
+    labels: ["area:api", "type:bug"]
+    milestone: M10
+    priority: Medium
+    status: todo
