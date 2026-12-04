@@ -63,6 +63,10 @@ The side nav's "Decisions" item gets a nested list of four sub-items, labeled "E
 
 11-17. *Removed November 1, 2026.* First Paycheck targets the desktop website only, so the side nav is the same list at every width and there is no phone control. Under 780px the nav column still stacks above the page (`Shell`), with the whole list. The numbers are kept, not reused, so older references to them still resolve.
 
+### Results for screen readers
+
+18. **A result is announced once it has settled** (issue 398): a card's visible headline is not a live region; a visually hidden polite region beside the result (`ResultStatus`, always rendered) takes the headline of the result on screen once `useCalc` says it is current and it has stayed so for one `CALC_DEBOUNCE_MS`, so a dragged slider, whose `Range` already speaks each value, is followed by one announcement of the result it stopped at, not one per step.
+
 ## Hand-worked examples
 
 ### Steps (`web/src/lib/decision-steps.test.ts`, `web/src/lib/routes.test.ts`)

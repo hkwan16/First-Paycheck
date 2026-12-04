@@ -624,6 +624,37 @@ describe('SpendingScreen transactions', () => {
     );
   });
 
+  it('keeps a polite region in place for the saved notice, empty until the fix is saved (issue 398)', async () => {
+    const answer = Promise.withResolvers<void>();
+    server.use(
+      http.patch(apiUrl('/transactions/:id'), async ({ params, request }) => {
+        await answer.promise;
+        const { category } = (await request.json()) as { category: 'groceries' };
+        const txn = db.transactions.find((t) => t.id === params.id)!;
+        Object.assign(txn, { category, category_source: 'user', confidence: null });
+        return HttpResponse.json({
+          transaction: txn,
+          rule: { merchant_norm: txn.merchant_norm, category },
+          relabeled: 0,
+        });
+      }),
+    );
+    const { user } = await renderSpending();
+    const transactions = screen.getByRole('region', { name: 'Transactions' });
+    // The region is there before the fix, so the notice is announced when it arrives.
+    const status = within(transactions).getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    await user.selectOptions(categoryOf('Sweetgreen'), ['Groceries']);
+    expect(status).toBeEmptyDOMElement();
+
+    answer.resolve();
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Saved. Sweetgreen will be Groceries from now on.'),
+    );
+    expect(within(transactions).getByRole('status')).toBe(status);
+  });
+
   it("relabels the merchant's other rows too and says how many", async () => {
     const { user } = await renderSpending();
     await showAll(user);

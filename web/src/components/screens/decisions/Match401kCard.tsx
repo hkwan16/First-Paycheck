@@ -46,6 +46,7 @@ import {
 import { K401Notices, K401ResultRows } from './K401Result';
 import { needsPlanDetails } from './plan-details';
 import { PlanDetailsForm } from './PlanDetailsForm';
+import { ResultStatus } from './ResultStatus';
 import { ReviewNotice } from './ReviewNotice';
 import { SalaryQuestion } from './SalaryQuestion';
 
@@ -295,6 +296,15 @@ function Calculator({
   const employer = payStub.employer_name ?? 'Your employer';
   const result = calc.data;
   const stubRate = payStub.retirement_contribution_pct;
+  // The headline of the result on screen, at the rate it was calculated at,
+  // kept with it while the next one loads.
+  const headline =
+    result && inputs !== null
+      ? matchHeadline(result, {
+          chosen: calc.inputs?.contribution_pct ?? inputs.contribution_pct,
+          payStub: stubRate,
+        })
+      : null;
 
   return (
     <>
@@ -335,14 +345,7 @@ function Calculator({
           </Notice>
         ) : result ? (
           <>
-            <div className={cn('text-headline font-bold', toneText.plum)} aria-live="polite">
-              {matchHeadline(result, {
-                // The rate the result on screen was calculated at, kept with it
-                // while the next one loads.
-                chosen: calc.inputs?.contribution_pct ?? inputs.contribution_pct,
-                payStub: stubRate,
-              })}
-            </div>
+            <div className={cn('text-headline font-bold', toneText.plum)}>{headline}</div>
             <KVList rules="all" spacing="panel">
               <K401ResultRows result={result} employer={employer} payStubDate={payStub.pay_date} />
             </KVList>
@@ -356,6 +359,7 @@ function Calculator({
           </div>
         )}
       </Tile>
+      <ResultStatus text={calc.isError ? null : headline} current={calc.isCurrent} />
 
       {result && inputs !== null && !calc.isError && (
         <K401Notices result={result} taxYear={payStub.tax_year} />

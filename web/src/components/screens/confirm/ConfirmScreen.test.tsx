@@ -353,6 +353,25 @@ describe('ConfirmScreen review', () => {
       await waitFor(() => expect(router.push).toHaveBeenCalledWith('/setup/spending'));
     });
 
+    it('has the progress region in place, empty, before a save fails (issue 398)', async () => {
+      server.use(
+        http.put(apiUrl('/docs/:id/review'), () =>
+          HttpResponse.json({ error: { code: 'internal', message: 'x' } }, { status: 500 }),
+        ),
+      );
+      const { user } = await renderLoaded();
+      const status = within(fieldsCard()).getByRole('status');
+      expect(status).toBeEmptyDOMElement();
+
+      await user.click(screen.getByRole('button', { name: 'Confirm all remaining' }));
+      await waitFor(() =>
+        expect(status).toHaveTextContent(
+          'Your progress on this page could not be saved, so a reload would lose it.',
+        ),
+      );
+      expect(within(fieldsCard()).getByRole('status')).toBe(status);
+    });
+
     it('is not sent before the person changes anything', async () => {
       const puts: string[] = [];
       server.events.on('request:start', ({ request }) => {

@@ -19,6 +19,7 @@ import {
   useProfile,
 } from '@/lib/api/hooks';
 import type { Decision, Explanation } from '@/lib/api/types';
+import { cn } from '@/lib/cn';
 import { asK401Inputs, CALCULATOR_LABELS, savedDateText } from '@/lib/decisions';
 import { isExplained } from '@/lib/explanations';
 import { formatRate } from '@/lib/money';
@@ -141,9 +142,12 @@ export function WhyScreen({ decisionId }: { decisionId: string }) {
     </Button>
   );
 
-  const progress = (explain.isPending || writing) && (
-    <p role="status" className="m-0 text-small text-ink-3">
-      Writing the explanation and checking its numbers. This can take up to half a minute.
+  const inProgress = explain.isPending || writing;
+  // Always rendered, so the polite region exists before its text arrives (issue 398).
+  const progress = (
+    <p role="status" className={cn('m-0 text-small', inProgress ? 'text-ink-3' : 'sr-only')}>
+      {inProgress &&
+        'Writing the explanation and checking its numbers. This can take up to half a minute.'}
     </p>
   );
   const explainError = explain.isError && (
