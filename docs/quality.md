@@ -59,7 +59,7 @@ Modules with five or more missed statements, from the `term-missing` report:
 pnpm --dir web test:coverage
 ```
 
-Result: **97.76% of statements** (5,071 of 5,187), 94.22% of branches (4,099 of 4,350), 98.27% of functions (1,593 of 1,621), 98.45% of lines (4,475 of 4,545). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Nothing runs this in CI yet: the CI run and its coverage floor (`coverage.thresholds` in `web/vitest.config.mts`) are on PR #337, not merged at this commit.
+Result: **97.76% of statements** (5,071 of 5,187), 94.22% of branches (4,099 of 4,350), 98.27% of functions (1,593 of 1,621), 98.45% of lines (4,475 of 4,545). The provider is `@vitest/coverage-v8`, configured in `web/vitest.config.mts`: `src/**` is measured, minus the tests, `src/test/` (MSW handlers and setup), `src/app/dev/` (the sample screens the smoke tests photograph) and the generated `src/lib/api/schema.d.ts`. The reporters are `text` and `json-summary` (`web/coverage/coverage-summary.json`, git-ignored). Since issue 306 the config holds a floor of 95% statements, 90% branches, 95% functions and 95% lines, and CI runs `pnpm test:coverage` in both the `web-test` job of `ci.yml` and the `check` job of `web.yml`, so a drop below the floor fails the run the way the API's `--cov-fail-under=85` does; today's numbers clear it by about two and four points.
 
 Files below 90% of statements (the same ten as on November 26, with the same counts):
 
