@@ -259,6 +259,34 @@ def test_tick_keeps_a_check_in_job_whose_month_is_still_current_somewhere(
     assert job_exists(db_connection, october)
 
 
+def test_tick_keeps_the_current_months_later_attempts(
+    db_connection: Connection, user_a: FixtureUser
+) -> None:
+    """Spec 001 rule 30, example 15a: a month's later attempts (spec 015 rule 14,
+    issue 399) are counted by the monthly enqueue, so they outlive the 30 days too."""
+    this_month = finished_job(
+        db_connection,
+        user_a,
+        31 * DAY,
+        kind=JobKind.CHECKIN_MONTHLY,
+        status=JobStatus.DEAD,
+        key=checkin_key(dt.date(2026, 11, 1), 2),
+    )
+    last_month = finished_job(
+        db_connection,
+        user_a,
+        31 * DAY,
+        kind=JobKind.CHECKIN_MONTHLY,
+        status=JobStatus.DEAD,
+        key=checkin_key(dt.date(2026, 10, 1), 2),
+    )
+
+    assert scheduler.tick(bind=db_connection, now=NOW)["pruned_jobs"] == 1
+
+    assert job_exists(db_connection, this_month)
+    assert not job_exists(db_connection, last_month)
+
+
 def test_tick_keeps_jobs_an_export_still_points_at(
     db_connection: Connection, user_a: FixtureUser, user_b: FixtureUser
 ) -> None:

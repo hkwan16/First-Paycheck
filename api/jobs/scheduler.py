@@ -8,8 +8,9 @@ backoff and the 5-attempt limit apply), prunes finished ticks older than an
 hour, expires uploads left unconfirmed for 7 days and deletes day-old
 rate-limit counters (spec 004 rule 21), prunes succeeded and dead jobs
 finished more than 30 days ago (spec 001 rule 30), queues each person's month's
-``checkin.monthly`` job for every user still without one (spec 015 rule 14,
-spec 019 rule 13), queues ``explain.write`` for up to 20 current decisions that
+``checkin.monthly`` job for every user still without the month's check-in, again
+after the job died, up to three attempts a month (spec 015 rule 14, spec 019
+rule 13), queues ``explain.write`` for up to 20 current decisions that
 have no explanation and no job yet (spec 008 rule 20a, issue 283),
 and queues the next tick 60 seconds out. Each step runs in its own savepoint
 and a step that raises is recorded in the result's ``errors`` while the rest
@@ -35,7 +36,7 @@ from sqlalchemy import Connection, and_, delete, not_, text
 
 from app.explain_jobs import EXPLAIN_KEY_PREFIX
 from app.ratelimit import prune_counters
-from checkin.engine import checkin_key, monthly_payload
+from checkin.engine import CHECKIN_ATTEMPTS_PER_MONTH, month_keys, monthly_payload
 from db.enums import JobKind, JobStatus
 from db.models import Job
 from db.person_day import person_day_at, zone_for
@@ -104,26 +105,42 @@ _USER_ZONES = text(
     " LEFT JOIN public.profiles AS p ON p.user_id = u.id"
 )
 
+# ``:keys`` are the month's attempt keys in order (``checkin.engine.month_keys``);
+# the job queued takes the one after the dead attempts, so a user with no job yet
+# gets the bare key and a user whose job died gets ``:2``, then ``:3``.
 _QUEUE_CHECK_INS = text(
     """
     INSERT INTO jobs (user_id, kind, payload, idempotency_key)
-    SELECT u.id, 'checkin.monthly', CAST(:payload AS jsonb), :key
+    SELECT u.id, 'checkin.monthly', CAST(:payload AS jsonb),
+      (CAST(:keys AS text[]))[count(j.id) + 1]
     FROM auth.users AS u
-    WHERE u.id = ANY(:user_ids) AND NOT EXISTS (
-      SELECT 1 FROM jobs AS j WHERE j.user_id = u.id AND j.idempotency_key = :key)
+    LEFT JOIN jobs AS j ON j.user_id = u.id AND j.idempotency_key = ANY(:keys)
+    WHERE u.id = ANY(:user_ids)
+      AND NOT EXISTS (
+        SELECT 1 FROM check_ins AS c WHERE c.user_id = u.id AND c.period = :period)
+    GROUP BY u.id
+    HAVING count(j.id) FILTER (WHERE j.status <> 'dead') = 0
+      AND count(j.id) < :attempts
     ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
     """
 )
 
 
 def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
-    """Spec 015 rule 14: one ``checkin.monthly`` job per user and month, the month
-    being the person's at ``now`` in their own zone (spec 019 rule 13).
+    """Spec 015 rule 14: the month's ``checkin.monthly`` job for every user who
+    still needs the month's check-in, the month being the person's at ``now`` in
+    their own zone (spec 019 rule 13).
 
-    The first tick of a person's month reaches them; a later one only a user
-    still without the month's job (the worker was down on the 1st, or the user
-    signed up since). Users and their zones are read across accounts, so this
-    runs here, on the privileged connection, with one insert per distinct month.
+    A user needs it while they have no check-in for the month, none of the
+    month's keyed jobs is queued, running or succeeded, and fewer than
+    ``CHECKIN_ATTEMPTS_PER_MONTH`` of them are dead. So the first tick of a
+    person's month reaches them; a later one a user still without the month's
+    job (the worker was down on the 1st, or the user signed up since) and a user
+    whose job died (issue 399), under the next attempt's key, until three have
+    died. A check-in the person built with Check in now (rule 23) ends the
+    re-queue. Users, their zones, jobs and check-ins are read across accounts,
+    so this runs here, on the privileged connection, with one insert per
+    distinct month.
     """
     by_month: dict[dt.date, list[uuid.UUID]] = defaultdict(list)
     for user_id, time_zone in connection.execute(_USER_ZONES):
@@ -134,7 +151,13 @@ def _queue_check_ins(connection: Connection, now: dt.datetime) -> int:
         payload = json.dumps(monthly_payload(month, "schedule"), sort_keys=True)
         queued += connection.execute(
             _QUEUE_CHECK_INS,
-            {"payload": payload, "key": checkin_key(month), "user_ids": user_ids},
+            {
+                "payload": payload,
+                "keys": month_keys(month),
+                "period": month,
+                "attempts": CHECKIN_ATTEMPTS_PER_MONTH,
+                "user_ids": user_ids,
+            },
         ).rowcount
     return queued
 
@@ -205,17 +228,20 @@ def prune_finished_jobs(connection: Connection, now: dt.datetime) -> int:
     than 30 days before ``now``; returns how many went.
 
     Kept past that age: a ``checkin.monthly`` job keyed to a month that is still
-    the current month in some zone (``_queue_check_ins`` dedupes on that key, so
-    deleting it would queue the month's check-in again), and a job an export
+    the current month in some zone, under any of the month's attempt keys
+    (``_queue_check_ins`` dedupes on those keys and counts the dead ones, so
+    deleting one would queue the month's check-in again), and a job an export
     still points at (the export row cascades from its job; the job goes on
     the tick after ``export_store.expire_old`` takes the export). ``llm_calls``
     rows keep their counts with ``job_id`` set to null.
     """
-    current_months = sorted({checkin_key((now + offset).date()) for offset in _ZONE_EXTREMES})
+    current_keys = sorted(
+        {key for offset in _ZONE_EXTREMES for key in month_keys((now + offset).date())}
+    )
     current_check_in = and_(
         Job.kind == JobKind.CHECKIN_MONTHLY,
         Job.idempotency_key.is_not(None),
-        Job.idempotency_key.in_(current_months),
+        Job.idempotency_key.in_(current_keys),
     )
     pruned: int = connection.execute(
         delete(Job)

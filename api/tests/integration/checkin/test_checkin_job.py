@@ -9,13 +9,15 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 
 from app.db import user_session_for
+from app.deps import get_now
 from db.enums import CheckinStatus, FindingAction, JobKind
 from jobs import queue, scheduler
-from jobs.context import Services
+from jobs.context import JobContext, Services
 from jobs.registry import default_handlers
 from jobs.worker import Worker
 from tests.conftest import FixtureUser
@@ -147,6 +149,113 @@ def test_the_tick_handler_uses_the_job_clock(empty_queue: Connection, user_a: Fi
         user_bind=empty_queue,
     ).run_once()
     assert checkin_jobs(empty_queue)[0]["idempotency_key"] == "checkin.monthly:2027-01"
+
+
+def kill(connection: Connection, job_id: uuid.UUID) -> None:
+    """Run ``job_id`` through a worker whose handler fails until the queue gives up
+    (spec 002 rule 34: dead after five attempts)."""
+
+    def broken(ctx: JobContext) -> dict[str, Any]:
+        raise RuntimeError("the findings could not be written")
+
+    worker = Worker(
+        handlers={JobKind.CHECKIN_MONTHLY: broken},
+        services=Services(clock=lambda: NOW),
+        queue_bind=connection,
+        user_bind=connection,
+    )
+    for _ in range(queue.MAX_ATTEMPTS):
+        # The backoff is on the database clock; the test does not wait it out.
+        connection.execute(text("UPDATE jobs SET run_after = now() WHERE id = :id"), {"id": job_id})
+        assert worker.run_once()
+    row = job_row(connection, job_id)
+    assert (row["status"], row["attempts"]) == ("dead", queue.MAX_ATTEMPTS), row["last_error"]
+
+
+def keyed_job(connection: Connection, key: str) -> uuid.UUID:
+    return next(j["id"] for j in checkin_jobs(connection) if j["idempotency_key"] == key)
+
+
+KEY = "checkin.monthly:2026-11"
+
+
+def test_tick_queues_the_month_again_after_its_job_died(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    """Spec 015 rule 14, issue 399: one bad run does not cost the person the month."""
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 1
+    kill(empty_queue, keyed_job(empty_queue, KEY))
+
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 1
+
+    jobs = checkin_jobs(empty_queue)
+    assert [(j["idempotency_key"], j["status"]) for j in jobs] == [
+        (KEY, "dead"),
+        (f"{KEY}:2", "queued"),
+    ]
+    assert jobs[1]["payload"] == {"period": "2026-11-01", "trigger": "schedule"}
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 0
+
+    run_all(empty_queue)
+    assert job_row(empty_queue, jobs[1]["id"])["status"] == "succeeded"
+    assert [c["period"] for c in check_ins(empty_queue, user_a)] == [PERIOD]
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 0
+
+
+@pytest.mark.parametrize("status", ["queued", "running", "succeeded"])
+def test_a_months_job_that_is_not_dead_is_not_queued_again(
+    empty_queue: Connection, user_a: FixtureUser, status: str
+) -> None:
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 1
+    empty_queue.execute(
+        text(
+            "UPDATE jobs SET status = CAST(:status AS job_status),"
+            " finished_at = CASE WHEN :status = 'succeeded' THEN now() END"
+            " WHERE id = :id"
+        ),
+        {"status": status, "id": keyed_job(empty_queue, KEY)},
+    )
+
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 0
+    assert [j["idempotency_key"] for j in checkin_jobs(empty_queue)] == [KEY]
+
+
+def test_the_tick_stops_after_three_dead_attempts(
+    empty_queue: Connection, user_a: FixtureUser
+) -> None:
+    for key in (KEY, f"{KEY}:2", f"{KEY}:3"):
+        assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 1
+        kill(empty_queue, keyed_job(empty_queue, key))
+
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 0
+    assert [(j["idempotency_key"], j["status"]) for j in checkin_jobs(empty_queue)] == [
+        (KEY, "dead"),
+        (f"{KEY}:2", "dead"),
+        (f"{KEY}:3", "dead"),
+    ]
+    # The next month starts afresh (00:01 EST on December 1).
+    december = dt.datetime(2026, 12, 1, 5, 1, tzinfo=dt.UTC)
+    assert scheduler.tick(bind=empty_queue, now=december)["checkins_queued"] == 1
+    assert checkin_jobs(empty_queue)[-1]["idempotency_key"] == "checkin.monthly:2026-12"
+
+
+def test_a_check_in_the_person_made_stops_the_requeue(
+    empty_queue: Connection, app: FastAPI, client_as: Client, user_a: FixtureUser
+) -> None:
+    """Rules 14 and 23: Check in now after the keyed job died builds the month's
+    check-in, and the tick then leaves the month alone."""
+    app.dependency_overrides[get_now] = lambda: NOW
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 1
+    kill(empty_queue, keyed_job(empty_queue, KEY))
+
+    response = client_as(user_a).post("/check-ins")
+    assert response.status_code == 202, response.text
+    run_all(empty_queue)
+
+    assert job_row(empty_queue, uuid.UUID(response.json()["job_id"]))["status"] == "succeeded"
+    assert [c["period"] for c in check_ins(empty_queue, user_a)] == [PERIOD]
+    assert scheduler.tick(bind=empty_queue, now=NOW)["checkins_queued"] == 0
+    assert [j["idempotency_key"] for j in checkin_jobs(empty_queue)] == [KEY, None]
 
 
 # ---------------------------------------------------------------- the job

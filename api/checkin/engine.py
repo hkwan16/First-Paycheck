@@ -40,6 +40,7 @@ from db.person_day import person_day
 from jobs import queue
 
 __all__ = [
+    "CHECKIN_ATTEMPTS_PER_MONTH",
     "CONDITIONS",
     "Changes",
     "CheckInRun",
@@ -50,6 +51,7 @@ __all__ = [
     "charge_gone",
     "checkin_key",
     "month_end",
+    "month_keys",
     "monthly_payload",
     "queue_check_in_now",
     "queue_refresh",
@@ -195,9 +197,21 @@ class CheckInRun:
         }
 
 
-def checkin_key(period: dt.date) -> str:
-    """The idempotency key of a user's scheduled check-in job for ``period``'s month."""
-    return f"checkin.monthly:{period:%Y-%m}"
+# Rule 14: how many times a month the tick queues a user's check-in before a
+# job that keeps dying is left alone (Check in now still works).
+CHECKIN_ATTEMPTS_PER_MONTH = 3
+
+
+def checkin_key(period: dt.date, attempt: int = 1) -> str:
+    """The idempotency key of a user's scheduled check-in job for ``period``'s month
+    (rule 14): the bare key for the first attempt, ``:{attempt}`` after a death."""
+    key = f"checkin.monthly:{period:%Y-%m}"
+    return key if attempt == 1 else f"{key}:{attempt}"
+
+
+def month_keys(period: dt.date) -> list[str]:
+    """Every key the month's job can carry, first attempt first (rule 14)."""
+    return [checkin_key(period, attempt) for attempt in range(1, CHECKIN_ATTEMPTS_PER_MONTH + 1)]
 
 
 def monthly_payload(period: dt.date, trigger: Trigger) -> dict[str, str]:
