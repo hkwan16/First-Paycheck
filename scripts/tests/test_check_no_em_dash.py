@@ -1,7 +1,8 @@
-"""The no-em-dash check used by pre-commit, `make lint` and CI."""
+"""The no-em-dash check used by pre-commit, the commit-msg hook, `make lint` and CI."""
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,8 @@ from scripts import check_no_em_dash
 # Built with chr() so this file never contains the character it tests for.
 EM_DASH = chr(0x2014)
 EN_DASH = chr(0x2013)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+COMMIT_MSG_HOOK = REPO_ROOT / "scripts" / "git-hooks" / "commit-msg"
 
 
 def test_reports_each_occurrence_with_its_position(tmp_path: Path) -> None:
@@ -71,3 +74,26 @@ def test_without_arguments_it_checks_tracked_files(monkeypatch: pytest.MonkeyPat
 
 def test_the_repository_is_clean() -> None:
     assert check_no_em_dash.main([]) == 0
+
+
+def test_a_commit_message_file_is_checked_like_any_path(tmp_path: Path) -> None:
+    """Issue #351: the commit-msg hook and CI hand the script a message file."""
+    message = tmp_path / "COMMIT_EDITMSG"
+    message.write_text("fix(api): a plain dash - is fine (#351)\n\nBody text.\n")
+    assert check_no_em_dash.main([str(message)]) == 0
+    message.write_text(f"fix(api): rejected {EM_DASH} an em dash (#351)\n")
+    assert check_no_em_dash.main([str(message)]) == 1
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [("chore: plain dash - only (#351)\n", 0), (f"chore: em dash {EM_DASH} here (#351)\n", 1)],
+)
+def test_commit_msg_hook_exit_codes(tmp_path: Path, message: str, expected: int) -> None:
+    """The hook git runs with the message file as $1 (make setup sets core.hooksPath)."""
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_text(message)
+    result = subprocess.run(
+        [str(COMMIT_MSG_HOOK), str(path)], cwd=REPO_ROOT, capture_output=True, text=True
+    )
+    assert result.returncode == expected, result.stdout + result.stderr

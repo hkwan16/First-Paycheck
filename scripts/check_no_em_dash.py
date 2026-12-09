@@ -4,7 +4,7 @@
 
 With no arguments every git-tracked file is checked. Binary files (any NUL byte
 in the first 8 KiB) and vendored third-party content under .agents/skills are
-skipped. Used by pre-commit, `make lint` and CI.
+skipped. Used by pre-commit, the commit-msg hook, `make lint` and CI.
 """
 
 from __future__ import annotations

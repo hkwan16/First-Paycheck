@@ -30,7 +30,7 @@ user confirms it.
    end, the way a user would hit it, before fixing it. Trivial config edits are
    exempt.
 5. **Never use an em dash** (U+2014) in code, docs, comments or commit messages.
-   Use a plain dash. Pre-commit and CI reject it.
+   Use a plain dash. Pre-commit, the commit-msg hook and CI's lint job reject it.
 6. **Fix root causes.** No suppressed lint, no `type: ignore` without a reason, no
    skipped or retried flaky tests. Prefer quality, simplicity and long-term
    maintainability over speed of delivery; prefer boring, well-supported
