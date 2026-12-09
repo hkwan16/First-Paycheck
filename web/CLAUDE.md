@@ -453,6 +453,17 @@ or checked for a phone.
 - **Money** is formatted only. Transactions keep Plaid's sign (positive is money out):
   `formatTransactionAmount` and `transactionFlow` in `lib/money.ts` turn that into "-$84.12" and
   "+$1,996.04". Counting rows (the source badges) is fine; summing amounts is not.
+  `formatMoney(cents, { compact: true })` is the one compact form ("$450", "$6K", "$1.25M"), for
+  the net worth chart's axis.
+- **Dates, months and lists** have one home each (issue 397). `formatDate(value, style)` in
+  `lib/dates.ts` is the only date formatter; its styles are `medium` "Oct 20, 2026", `short`
+  "Oct 20", `month-year` "Oct 2026", `full` "October 20, 2026", `month-day` "October 20",
+  `long-month-year` "October 2026", `month` "October" and `month-short` "Oct". A screen's own
+  words (`monthName`, `periodText`, `checkInMonth`, the period picker's labels) are built from
+  those styles, never from a local `Intl.DateTimeFormat`. A list of names is `joinList`
+  (`lib/text.ts`): "Chase ··4821 and ··7730", "Taxes, other deductions and other spending",
+  with no comma before "and", as the mockup's sentences read (spec 010 rule 5c); never an
+  `Intl.ListFormat` or a hand-rolled join.
 
 ## Screen tests
 
@@ -1172,7 +1183,8 @@ for the amounts over one SVG of cubic bands. Not d3-sankey and not a chart libra
   before them (`refundsCents`; its popover says what the summary counts after them). Hidden: a $0
   withholding line other than the 401(k) ("401(k), not elected"), and a $0 Other bucket. Nothing
   is added or re-signed here. The legend is `legendFor(layout)`: one item per color, naming only
-  the groups drawn with an amount, so a period with no stub lists no pay stub group. Colors are
+  the groups drawn with an amount (joined by `joinList`, every part after the first lower case),
+  so a period with no stub lists no pay stub group. Colors are
   `FlowColor` token names. `test/fixtures/cashflow-results.json` holds diagrams made by the API's
   own calculator (`make-cashflow-results.py`, run like the 401(k) one), and
   `cashflow-results.test.ts` checks the hand-written fixtures match.

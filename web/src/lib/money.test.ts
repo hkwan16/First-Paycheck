@@ -49,6 +49,22 @@ describe('formatMoney', () => {
   it.each([1.5, Number.NaN, Infinity, 2 ** 53])('rejects %s, which is not integer cents', (bad) => {
     expect(() => formatMoney(bad)).toThrow(RangeError);
   });
+
+  it.each([
+    [0, '$0'],
+    [45_000, '$450'],
+    [600_000, '$6K'],
+    [150_000, '$1.5K'],
+    [125_000_000, '$1.25M'],
+    [-45_000, '-$450'],
+  ])('compact, labels an axis tick of %i cents as %s', (cents, expected) => {
+    expect(formatMoney(cents, { compact: true })).toBe(expected);
+  });
+
+  it('compact and signed, marks a gain and never zero', () => {
+    expect(formatMoney(150_000, { compact: true, signed: true })).toBe('+$1.5K');
+    expect(formatMoney(0, { compact: true, signed: true })).toBe('$0');
+  });
 });
 
 describe('formatRefund', () => {

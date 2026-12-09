@@ -32,7 +32,15 @@ export function parseISODate(value: string): Date {
   throw new RangeError(`Not an ISO 8601 date: ${JSON.stringify(value)}`);
 }
 
-export type DateStyle = 'medium' | 'short' | 'month-year';
+export type DateStyle =
+  | 'medium'
+  | 'short'
+  | 'month-year'
+  | 'full'
+  | 'month-day'
+  | 'long-month-year'
+  | 'month'
+  | 'month-short';
 
 export interface ZoneOptions {
   /** IANA zone for timestamps; calendar dates always use UTC. */
@@ -43,6 +51,11 @@ const STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   medium: { month: 'short', day: 'numeric', year: 'numeric' },
   short: { month: 'short', day: 'numeric' },
   'month-year': { month: 'short', year: 'numeric' },
+  full: { month: 'long', day: 'numeric', year: 'numeric' },
+  'month-day': { month: 'long', day: 'numeric' },
+  'long-month-year': { month: 'long', year: 'numeric' },
+  month: { month: 'long' },
+  'month-short': { month: 'short' },
 };
 
 function zoneFor(value: string, options: ZoneOptions): string | undefined {
@@ -52,7 +65,13 @@ function zoneFor(value: string, options: ZoneOptions): string | undefined {
 /** Intl puts narrow no-break spaces before AM/PM; screens and tests want plain spaces. */
 const plainSpaces = (text: string) => text.replace(/[  ]/g, ' ');
 
-/** `"2026-10-20"` to `"Oct 20, 2026"` (medium), `"Oct 20"` (short), `"Oct 2026"` (month-year). */
+/**
+ * `"2026-10-20"` to `"Oct 20, 2026"` (medium), `"Oct 20"` (short), `"Oct 2026"`
+ * (month-year), `"October 20, 2026"` (full), `"October 20"` (month-day),
+ * `"October 2026"` (long-month-year), `"October"` (month) or `"Oct"`
+ * (month-short). Every date a screen shows comes through here: no screen
+ * builds its own `Intl.DateTimeFormat` (issue 397).
+ */
 export function formatDate(
   value: string,
   style: DateStyle = 'medium',

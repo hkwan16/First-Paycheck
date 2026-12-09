@@ -12,9 +12,27 @@ export interface FormatMoneyOptions {
   decimals?: 0 | 2;
   /** Prefix positive amounts with "+" (zero is never signed). */
   signed?: boolean;
+  /**
+   * Compact dollars for an axis: `"$450"`, `"$6K"`, `"$1.25M"`. Intl keeps up
+   * to two digits of the unit, so `decimals` is not read.
+   */
+  compact?: boolean;
 }
 
 const wholeNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+const COMPACT_DOLLARS: Intl.NumberFormatOptions = {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+};
+const compactDollars = new Intl.NumberFormat('en-US', COMPACT_DOLLARS);
+const compactSignedDollars = new Intl.NumberFormat('en-US', {
+  ...COMPACT_DOLLARS,
+  signDisplay: 'exceptZero',
+});
 
 function assertCents(cents: number): void {
   if (!Number.isSafeInteger(cents)) {
@@ -22,10 +40,17 @@ function assertCents(cents: number): void {
   }
 }
 
-/** `199604` to `"$1,996.04"`; `-1230` to `"-$12.30"`. */
+/** `199604` to `"$1,996.04"`; `-1230` to `"-$12.30"`; compact, `600000` to `"$6K"`. */
 export function formatMoney(cents: number, options: FormatMoneyOptions = {}): string {
-  const { decimals = 2, signed = false } = options;
+  const { decimals = 2, signed = false, compact = false } = options;
   assertCents(cents);
+
+  if (compact) {
+    // Compact notation is Intl's, over the dollars as a Number. It rounds to
+    // two digits of the unit, and a tie there falls on a whole or half dollar,
+    // both exact as doubles, so the division cannot change a displayed digit.
+    return (signed ? compactSignedDollars : compactDollars).format(cents / 100);
+  }
 
   const abs = Math.abs(cents);
   const rest = abs % 100;

@@ -33,6 +33,23 @@ describe('formatDate', () => {
   it('formats Jan 1 as Jan 1 in every time zone', () => {
     expect(formatDate('2027-01-01')).toBe('Jan 1, 2027');
   });
+
+  it('formats the long month styles the screens read a period by', () => {
+    expect(formatDate('2026-10-01', 'month')).toBe('October');
+    expect(formatDate('2026-10-01', 'month-day')).toBe('October 1');
+    expect(formatDate('2026-10-01', 'long-month-year')).toBe('October 2026');
+    expect(formatDate('2026-12-20', 'full')).toBe('December 20, 2026');
+  });
+
+  it('formats a month alone, short, for an axis tick', () => {
+    expect(formatDate('2026-09-01', 'month-short')).toBe('Sep');
+  });
+
+  it('reads a timestamp in the given zone, so a late evening stays in its month', () => {
+    const lateOct31 = '2026-11-01T03:30:00Z';
+    expect(formatDate(lateOct31, 'month', { timeZone: 'America/Los_Angeles' })).toBe('October');
+    expect(formatDate(lateOct31, 'month-short', { timeZone: 'UTC' })).toBe('Nov');
+  });
 });
 
 describe('calendarParts', () => {
