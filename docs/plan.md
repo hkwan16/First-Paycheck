@@ -43,7 +43,7 @@ Status is `main` on October 21; the board has the detail per issue.
 | M7 | Nov 20-26 | W-4 | Done |
 | M8 | Nov 27-Dec 3 | Check-ins, calendar, cash flow, net worth, holdings | Done except the web's check-in-now button and plan line status |
 | M9 | Dec 4-7 | Plan export | Done |
-| M10 | Dec 8-11 | Hardening: deletion paths, eval sets at target, nightly evals, accessibility, user test | In progress: live eval baselines, accessibility audit, error boundaries, web account deletion, user test |
+| M10 | Dec 8-11 | Hardening: deletion paths, eval sets at target, nightly evals, accessibility, user test | Error boundaries, web account deletion and the accessibility audit are done. Left: the user test (#103), the LLM suites in the nightly run (#145), Sentry in production (#49) and Plaid production access (#104) |
 
 Definitions of done, per milestone:
 
