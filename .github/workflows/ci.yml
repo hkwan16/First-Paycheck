@@ -15,7 +15,6 @@ permissions:
 env:
   UV_VERSION: "0.12.3"
   PYTHON_VERSION: "3.12"
-  NODE_VERSION: "22"
   PYTEST_MARKS: "not plaid_sandbox and not llm_live"
 
 # Steps that need web/ are guarded with hashFiles('web/package.json') so the
@@ -52,7 +51,7 @@ jobs:
       - if: hashFiles('web/package.json') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: web/.nvmrc
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - if: hashFiles('web/package.json') != ''
@@ -196,7 +195,7 @@ jobs:
       - if: hashFiles('web/package.json') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: web/.nvmrc
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - if: hashFiles('web/package.json') != ''
@@ -240,7 +239,7 @@ jobs:
       - if: hashFiles('web/package.json') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: web/.nvmrc
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - if: hashFiles('web/package.json') != ''

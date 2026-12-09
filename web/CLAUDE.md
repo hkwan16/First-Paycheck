@@ -33,8 +33,12 @@ over a generated OpenAPI client, and Supabase Auth. The visual target is Mockup 
 ## Commands
 
 pnpm comes from Corepack (`"packageManager"` in `package.json`). If `pnpm` is not on your PATH,
-run `corepack enable` once, or prefix commands with `corepack pnpm`. Node 22.22.2+
-(or 24.15.0+ or 26+) is required by jsdom 31.
+run `corepack enable` once, or prefix commands with `corepack pnpm`. The Node version is
+pinned once, in `web/.nvmrc` (`nvm use` reads it); every workflow's `setup-node` step reads it
+through `node-version-file`, and `engines` in `package.json` holds the range jsdom 31 requires
+(22.22.2+, 24.15.0+ or 26+), which the pin must satisfy. Vercel's project setting for Node
+(the Vercel dashboard, the project's Node.js version) is not in the repo and must match the
+pin's major; hkwan16 has that dashboard.
 
 | Command                                 | What it does                                                             |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -1512,9 +1516,12 @@ schedule-change) still lands on `/setup/link`.
   `globals.css`, the text color) and hands it back to the platform only in forced colors.
 - `cn()` uses a tailwind-merge config that knows the token names; without it `text-small` and
   `text-ink-3` would collide.
-- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; keep `web/package.json`'s
-  engine floor aligned when updating it. Older Node 22 releases fail the web
-  tests while loading undici's compression interceptor.
+- jsdom 31 requires Node 22.22.2+, 24.15.0+ or 26+; `web/package.json`'s `engines`
+  holds that range and `web/.nvmrc` the exact version CI runs (the workflows read it
+  with `node-version-file`). Move both together when updating jsdom, and keep the
+  Vercel project's Node.js version (dashboard setting, hkwan16) on the same major.
+  Older Node 22 releases fail the web tests while loading undici's compression
+  interceptor.
 - `next dev` writes `AGENTS.md` here; it is gitignored and this file is the agent guide.
 - `devIndicators: false` hides the dev indicator, not the dev-tools badge Next draws when it has
   something to show: a build error, or the security "Insight" it adds when the installed Next has
