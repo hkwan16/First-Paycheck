@@ -10,6 +10,7 @@ import { apiErrorMessage } from '@/lib/api/errors';
 import { useAccounts, useFixCategory, useTransactions } from '@/lib/api/hooks';
 import type { TransactionFilters } from '@/lib/api/keys';
 import type { Category, Transaction } from '@/lib/api/types';
+import { cn } from '@/lib/cn';
 import { CATEGORY_LABELS, type CategoryBuckets } from '@/lib/categories';
 import { formatNumber } from '@/lib/money';
 import { periodText } from './spending-format';
@@ -19,25 +20,36 @@ type FixResult =
   | { kind: 'saved'; merchant: string; category: string; relabeled: number }
   | { kind: 'failed'; merchant: string; previous: string; message: string };
 
-function FixNotice({ result }: { result: FixResult }) {
-  if (result.kind === 'failed') {
-    return (
-      <Notice tone="warning" compact role="alert">
-        Could not save the category for {result.merchant}. It is back to {result.previous}.{' '}
-        {result.message}
-      </Notice>
-    );
-  }
+function FixFailed({ result }: { result: Extract<FixResult, { kind: 'failed' }> }) {
+  return (
+    <Notice tone="warning" compact role="alert">
+      Could not save the category for {result.merchant}. It is back to {result.previous}.{' '}
+      {result.message}
+    </Notice>
+  );
+}
+
+/**
+ * The polite region for a saved fix: always rendered, so it exists before the
+ * notice arrives and the notice is announced (issue 398); out of the layout
+ * while empty.
+ */
+function FixSaved({ result }: { result: FixResult | null }) {
+  const saved = result?.kind === 'saved' ? result : null;
   const earlier =
-    result.relabeled === 0
+    !saved || saved.relabeled === 0
       ? ''
-      : `, and ${formatNumber(result.relabeled)} earlier ${
-          result.relabeled === 1 ? 'transaction' : 'transactions'
+      : `, and ${formatNumber(saved.relabeled)} earlier ${
+          saved.relabeled === 1 ? 'transaction' : 'transactions'
         } changed too`;
   return (
-    <Notice tone="confirmed" compact role="status">
-      Saved. {result.merchant} will be {result.category} from now on{earlier}.
-    </Notice>
+    <div role="status" className={cn(!saved && 'sr-only')}>
+      {saved && (
+        <Notice tone="confirmed" compact>
+          Saved. {saved.merchant} will be {saved.category} from now on{earlier}.
+        </Notice>
+      )}
+    </div>
   );
 }
 
@@ -218,7 +230,8 @@ export function TransactionsCard({ filters, categoryBuckets }: TransactionsCardP
       <h2 id="txn-title" className="m-0">
         Transactions
       </h2>
-      {result && <FixNotice result={result} />}
+      <FixSaved result={result} />
+      {result?.kind === 'failed' && <FixFailed result={result} />}
       {body}
     </Card>
   );

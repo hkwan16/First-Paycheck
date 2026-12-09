@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/dates';
 import { toneText } from '@/lib/design/tone';
 import { formatRefund } from '@/lib/money';
+import { ResultStatus } from './ResultStatus';
 import { methodText, refundHeadline, refundTone, WITHHOLDING_TABLES_SOURCE } from './w4-format';
 
 export const W4_CALC_PATH = '/calc/w4';
@@ -32,6 +33,10 @@ export interface W4ResultProps {
  */
 export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
   const result = calc.data;
+  const projected =
+    result && inputs !== null && !calc.isError
+      ? refundHeadline(result.projected_refund_cents, result.projected_standing)
+      : null;
   let content: ReactNode;
   if (inputs === null) {
     content = (
@@ -81,9 +86,7 @@ export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
           <div className="text-small font-semibold text-ink-2">
             If you give your employer this W-4
           </div>
-          <div className={cn('text-headline font-bold', toneText[tone])} aria-live="polite">
-            {refundHeadline(result.projected_refund_cents, result.projected_standing)}
-          </div>
+          <div className={cn('text-headline font-bold', toneText[tone])}>{projected}</div>
         </div>
         <KVList rules="all" spacing="panel">
           <KV
@@ -143,13 +146,16 @@ export function W4Result({ inputs, missing, calc, payStub }: W4ResultProps) {
     );
   }
   return (
-    <Tile
-      tone="blue"
-      role="group"
-      aria-label="Your numbers"
-      aria-busy={(inputs !== null && calc.isBusy) || undefined}
-    >
-      {content}
-    </Tile>
+    <>
+      <Tile
+        tone="blue"
+        role="group"
+        aria-label="Your numbers"
+        aria-busy={(inputs !== null && calc.isBusy) || undefined}
+      >
+        {content}
+      </Tile>
+      <ResultStatus text={projected} current={calc.isCurrent} />
+    </>
   );
 }

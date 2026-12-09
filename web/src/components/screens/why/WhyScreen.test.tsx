@@ -166,6 +166,32 @@ describe('WhyScreen, when no explanation could be written', () => {
     );
   });
 
+  it('has the progress region in place, empty, before Try again, and fills it while it runs (issue 398)', async () => {
+    db.explainOutcomes = ['verified'];
+    let finish = () => {};
+    const running = new Promise<void>((resolve) => (finish = resolve));
+    server.use(
+      http.post(apiUrl('/explain'), async () => {
+        await running;
+        return undefined;
+      }),
+    );
+    const { user } = renderWhy();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    // The polite region is on the page before anything happens, with nothing in it.
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    await user.click(retry);
+    expect(status).toHaveTextContent(
+      'Writing the explanation and checking its numbers. This can take up to half a minute.',
+    );
+
+    finish();
+    expect(await screen.findByText(new RegExp(CHECKED))).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
   it('tries again with force, waits for the run, and shows the checked explanation', async () => {
     db.explainOutcomes = ['verified'];
     const bodies = explainBodies();

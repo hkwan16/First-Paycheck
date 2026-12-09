@@ -672,6 +672,11 @@ What the audit found and fixed:
   issue 184), on the editor's `<form>` and given the function Cancel calls, so focus returns the
   same way. It leaves Escape to a control that called `preventDefault()` on it first and to an
   input method that is composing; an editor with no Cancel (the first plan details) gets none.
+- Live regions (issue 398): a polite region (`role="status"`) is rendered before it has anything
+  to say and filled when the state arrives, `sr-only` while empty so it moves no pixels
+  (`ExportCard`, `CheckInNow`, the Why screen's writing progress, the Transactions card's saved
+  fix, Confirm's `ProgressNotSaved`), because a region that mounts already holding its text may
+  never be announced.
 - Motion: every `animate-` and `transition` was checked (`Bar`, `Button`, `Seg`, `Skeleton`,
   `DropZone`, `FieldRow`, `UserMenu`, the Sankey's popover and bands; Recharts runs with no
   animation). Durations are tokens that reduced motion sets to zero; the indeterminate bar and the
@@ -872,6 +877,9 @@ Cards share `DecisionCard`, `SaveButton`, `AmountField` and `saveErrorText`
   match"). The rate is `calc.inputs.contribution_pct`, the result's own, so the previous result
   shown while the next loads keeps naming its own rate. Percent inputs are sent as the API stores them, two-place strings
   (`percentInput`), so a saved decision compares equal to the inputs on screen.
+- Each card's result headline is announced once per settled result (spec 018 rule 18, issue 398):
+  the visible headline is not a live region, and `ResultStatus` beside the result tile speaks it
+  once `calc.isCurrent` has held for one `CALC_DEBOUNCE_MS`.
 - Save is enabled only when `useCalc` says the result is current. A 422 `result_mismatch`
   refetches the result and asks to save again; a 409 reloads the decisions and says another save
   came first.
