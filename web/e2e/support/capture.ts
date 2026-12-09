@@ -163,6 +163,16 @@ export interface ConfirmPace {
 }
 
 /**
+ * Hold the screen for a viewer of the demo recording (capture-demo.spec.ts).
+ * The one fixed wait in e2e: nothing on the page says when a person has
+ * finished reading, so no condition can stand in for it. Every other wait
+ * follows what the screen does. Zero, the screenshot pace, returns at once.
+ */
+export async function viewerPause(page: Page, ms: number) {
+  if (ms > 0) await page.waitForTimeout(ms);
+}
+
+/**
  * On the Confirm screen, check every proposed value against what the Acme
  * stub prints (or `stub`, another paycheck typed over its reading), as a
  * careful person would: confirm the values that match all
@@ -191,7 +201,10 @@ export async function confirmAcmeFields(
       if (await edit.isVisible()) await typeField(page, card, field, stub[field.key], pace);
     }
     await confirmAll.click();
-    await page.waitForTimeout(pace.pause);
+    // The confirmations are the screen's own state (no request): every row
+    // that was open to confirm is confirmed before the pause.
+    await expect(card.getByRole('button', { name: /^Confirm (?!all)/ })).toHaveCount(0);
+    await viewerPause(page, pace.pause);
   }
   // What is left open: fields the stub does not print, or every field in manual entry.
   for (const field of fields) {
@@ -227,7 +240,8 @@ async function typeField(
     await control.fill('');
     await control.pressSequentially(expected.typed, { delay: pace.typingDelay });
   }
-  await page.waitForTimeout(pace.pause / 2);
+  // The typed value is on screen (pressSequentially returned); the viewer reads it before Enter.
+  await viewerPause(page, pace.pause / 2);
   await control.press('Enter');
   await expect(
     card.getByRole('button', { name: `Confirmed ${field.label}`, exact: true }),

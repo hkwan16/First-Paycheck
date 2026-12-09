@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { e2eUser, NO_E2E_USER } from './support/auth';
 import { CAPTURE_DIR, NO_CAPTURE_DIR, settled, shot } from './support/capture';
+import { settled as animationsSettled } from './support/settled';
 
 /*
  * Spending, Decisions, Why, Plan and the check-in screens, over the data the
@@ -31,8 +32,10 @@ test('04, 05, 07 and 08 the Spending screen', async ({ page }) => {
   const card = page.getByRole('region', { name: /^Where each dollar of (\w+ )?pay went$/ });
   if ((await card.getByRole('button').count()) > 0) {
     await card.getByRole('button').first().hover();
-    await expect(card.getByRole('group')).toHaveCount(1);
-    await page.waitForTimeout(400);
+    const popover = card.getByRole('group');
+    await expect(popover).toHaveCount(1);
+    // The popover enters with animate-pop-in; mid-fade it is translucent.
+    await animationsSettled(popover);
     await shot(card, '08-spending-sankey');
     await page.keyboard.press('Escape');
   } else {

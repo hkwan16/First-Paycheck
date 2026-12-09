@@ -1,5 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { blockingViolations } from './support/a11y';
+import { settled } from './support/settled';
 
 /** When the sample data was synced plus four minutes ("Synced 4 minutes ago"). */
 const SAMPLE_NOW = new Date('2026-10-17T16:00:00Z');
@@ -315,20 +316,6 @@ test('the root sends visitors to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-/**
- * Axe violations on the page as it is now, at every impact. The plan's gate
- * is serious and critical; the M10 audit left none of any impact, so minor
- * and moderate ones fail too and stay fixed.
- */
-async function blockingViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return violations.map(
-    (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
-  );
-}
-
 const screenAt = (path: string) => SCREENS.find((s) => s.path === path)!;
 
 /**
@@ -339,13 +326,6 @@ const screenAt = (path: string) => SCREENS.find((s) => s.path === path)!;
 async function tallWindow(page: Page) {
   const width = page.viewportSize()?.width ?? 1280;
   await page.setViewportSize({ width, height: 2400 });
-}
-
-/** Wait for an element's CSS animations (a popover's entrance) to finish. */
-async function settled(locator: Locator) {
-  await locator.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-  );
 }
 
 for (const screen of SCREENS) {
