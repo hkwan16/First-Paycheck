@@ -943,7 +943,11 @@ finding by its day, folding a reminder a newer decision version repeated
   person's own month (their zone from `profiles`, read on the privileged
   connection; one INSERT per distinct month) with key
   `checkin.monthly:YYYY-MM` (result `checkins_queued`), so near midnight UTC
-  one person's November and another's October are both right; `recurring.detect`
+  one person's November and another's October are both right; a user whose
+  month's job died is queued again by the next tick under `checkin.monthly:YYYY-MM:2`,
+  then `:3`, and no more (`CHECKIN_ATTEMPTS_PER_MONTH`, `month_keys`; a check-in
+  the person built with Check in now ends it; pruning keeps every attempt key of a
+  current month; issue 399); `recurring.detect`
   queues a `sync` refresh after writing when the month's check-in is open.
   A `sync` job never creates a check-in, and a completed one is not refreshed.
 - **Routes.** `GET /check-ins`, `GET /check-ins/{id}` (findings by severity,

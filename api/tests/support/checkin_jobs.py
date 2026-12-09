@@ -61,7 +61,7 @@ def findings(connection: Connection, user: FixtureUser) -> list[Row]:
 def checkin_jobs(connection: Connection) -> list[Row]:
     rows = connection.execute(
         text(
-            "SELECT user_id, idempotency_key, payload, status::text FROM jobs"
+            "SELECT id, user_id, idempotency_key, payload, status::text FROM jobs"
             " WHERE kind = 'checkin.monthly' ORDER BY user_id, created_at"
         )
     ).all()

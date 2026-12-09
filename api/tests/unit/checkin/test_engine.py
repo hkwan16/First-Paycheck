@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
-from checkin.engine import Existing, Subjects, reconcile, subject_gone
+from checkin.engine import (
+    CHECKIN_ATTEMPTS_PER_MONTH,
+    Existing,
+    Subjects,
+    checkin_key,
+    month_keys,
+    reconcile,
+    subject_gone,
+)
 from checkin.findings import Finding, all_findings
 from db.enums import FindingKind, RecurringStatus
 from tests.unit.checkin.scenarios import K401, S1, S2, S2A, charge, facts, goal, stub
@@ -125,3 +134,17 @@ def test_subject_gone_reads_both_stubs_of_a_paycheck_change() -> None:
     assert subject_gone(kind, payload, Subjects(frozenset(), {newest, previous})) is False
     assert subject_gone(kind, payload, Subjects(frozenset(), {newest})) is True
     assert subject_gone(kind, payload, Subjects(frozenset(), {previous})) is True
+
+
+def test_a_months_job_keys_name_each_attempt() -> None:
+    """Spec 015 rule 14: the first attempt keeps the bare key; later ones carry their number."""
+    november = dt.date(2026, 11, 1)
+    assert checkin_key(november) == "checkin.monthly:2026-11"
+    assert checkin_key(november, 1) == "checkin.monthly:2026-11"
+    assert checkin_key(november, 2) == "checkin.monthly:2026-11:2"
+    assert CHECKIN_ATTEMPTS_PER_MONTH == 3
+    assert month_keys(november) == [
+        "checkin.monthly:2026-11",
+        "checkin.monthly:2026-11:2",
+        "checkin.monthly:2026-11:3",
+    ]
