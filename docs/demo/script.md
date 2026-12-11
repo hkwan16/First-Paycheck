@@ -33,7 +33,7 @@ Slides 1 to 3.
 
 We are First Paycheck. It helps a person through the money decisions of their first month at a salaried job.
 
-Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. Where people actually learn is finance influencers, and much of that is sponsored product placement or simply wrong; almost none of it teaches the fundamentals in the person's own numbers. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
+Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. Many new earners get their money advice from social media creators, and much of that is sponsored or wrong; little of it teaches the basics. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
 
 Our user is in their first 30 days at a first salaried job with benefits. They have a pay stub, a benefits deadline and a bank account with a few months of history.
 
@@ -126,7 +126,7 @@ Pull requests without a review. The spec promised a review on every PR; 132 of 1
 
 How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
 
-What is next: fix the two screens ten people showed us and run the test again with tasks that reach every decision, teach the two topics the participants asked for next (retirement plan choices and family tax planning, cited and still not advice), apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
+What is next: connect the rest of the picture, 401(k) and IRA providers, brokerage and trading accounts and the spending apps people already use, so the check-in sees every account; teach what the ten asked for next, choosing a retirement plan, investing basics and where the money goes month to month, cited and still not advice; the savings priority ladder and the employer version; Plaid production access and a phone layout. The two screens the test showed are first on the fix list.
 
 Thank you. We are happy to take questions.
 

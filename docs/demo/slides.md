@@ -26,11 +26,13 @@ Visual: the product name large, the pitch under it, the two names and the URL sm
 
 On-slide text:
 
-- Week one: a W-4, a health plan deadline, a 401(k) form, a first pay stub. No training.
-- Budgeting apps ignore taxes and benefits. An advisor costs too much. Articles are not about your numbers.
-- Where people actually learn is finance influencers: much of it is sponsored product placement or plain wrong, and almost none of it teaches the fundamentals in your own numbers.
-- After setup, nothing checks: an election that never reached payroll looks the same as one that did.
-- Our user: first 30 days at a first salaried job with benefits, a pay stub in hand, a bank account with a few months of history.
+- Week one brings a W-4, a health plan deadline, a 401(k) form and a first pay stub. Nobody explains them.
+- Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about your numbers.
+- Many new earners get their money advice from social media creators. Much of it is sponsored or wrong, and little of it teaches the basics.
+- After setup, nothing checks whether a decision took effect. A 401(k) election that never reached payroll looks the same as one that did.
+- Our user: first 30 days at a first salaried job with benefits, a pay stub in hand, a few months of bank history.
+
+Each point has a Feather icon in a tinted circle; the mission card sits under them.
 
 Speaker note: the problem paragraph and the user sentence from script part 1. End with "nine features, all in production, nine metrics, seven measured in CI".
 
@@ -83,7 +85,7 @@ Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 test
 
 ## Slide 6. The scorecard
 
-**Title:** Nine metrics. Nine met. Two of them measured by people.
+**Title:** Nine success metrics set in October. Nine met.
 
 On-slide text (as a table):
 
@@ -113,7 +115,7 @@ On-slide text:
 
 - A clustered column chart, quiz score out of 5 before and after setup for P01 to P10 (5 to 5, 0 to 5, 1 to 4, 1 to 5, 1 to 3, 4 to 5, 2 to 5, 3 to 4, 2 to 4, 4 to 5).
 - 2.3 to 4.5 average, a gain of +2.2 against a +2.0 target, met. On the two questions the tasks teach, 3 of 10 right before and 9 and 10 of 10 after. Ten of ten finished setup in one sitting; synthetic data.
-- Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P03 felt informed; would like help choosing a retirement plan, linked together in one place.
+- Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P07: seeing the annual employer match next to their own contribution made the choice concrete; went from 2 to 5 on the quiz and could use the explanation to talk the choice through with someone else.
 - The proposal's promise, October 2026: users leave with a setup plan and the understanding to make the next decision themselves.
 
 Speaker note: twenty seconds. Point at the chart: every bar that had room went up. Say why the margin is thin: three of the five questions cover steps the tasks never reach and rose anyway, and three people started near the top. One line of what they said. Then the promise: education, not advice, and all ten left with a plan.
@@ -122,7 +124,9 @@ Visual: the chart on the left in two theme colors with a legend, the three quote
 
 ## Slide 8. What went wrong and what we changed
 
-**Title:** Four failures a person had to notice
+**Title:** Four times the AI looked right and was wrong
+
+Subtitle line: each one passed CI and looked healthy; a person caught it; the right column is the rule added so it cannot happen again. Rows: misspelled model key; checker fooled by wording; test that tested nothing; no code review.
 
 On-slide text:
 
@@ -141,8 +145,8 @@ Visual: four short rows, each with a one-word label on the left (Key, Verifier, 
 
 On-slide text:
 
-- Fix what ten people showed: a visible next step from the confirmed pay stub into the decisions, a line explaining account roles, a "what to have ready" line; then test again with tasks that reach every decision (kit in `docs/user-test/`).
-- Teach what the participants asked for next: retirement plan choices and family tax planning. Cited, not advice.
+- Connect the rest of the picture: 401(k) and IRA providers, brokerage accounts and the spending apps people already use, so the check-in sees every account.
+- Teach what the ten asked for next: choosing a retirement plan, investing basics, where the money goes each month. Cited, in your own numbers, not advice.
 - Plaid production access, and a phone layout; the product is desktop only since November 1.
 - The savings priority ladder, then an employer version as a financial-wellness benefit.
 - github.com/hkwan16/First-Paycheck
