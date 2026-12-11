@@ -38,25 +38,47 @@ Speaker note: the problem paragraph and the user sentence from script part 1. En
 
 Visual: a table on the right with the nine proposal features, each with a check mark (from the report's section 3 table). Keep the text left.
 
-## Slide 3. What we built
+## Slide 3. What it is made of
+
+**Title:** What it is made of.
+
+A layered diagram, top to bottom, each box with a Feather icon:
+
+- Web client: Next.js on Vercel. Link accounts, upload documents, confirm fields, fix categories, review decisions, run the monthly check-in. Formats cents, never computes them. Arrow down: HTTPS and JSON, with your sign-in token on every call.
+- Backend: FastAPI API and a job worker on Render; jobs queue in Postgres. Three columns inside:
+  - Data in, no model: sync (Plaid or a CSV file through one provider interface); document ingestion (parses PDFs, OCRs images, redacts SSNs and account numbers before anything leaves the server).
+  - Understand, the only model calls (blue): the LLM gateway, the one Claude caller (extracts stub fields, labels unknown merchants, drafts explanations; schema checks, cost ledger, daily budget); retrieval (curated IRS citations per calculator, search over the benefits text); the verifier, plain code (every number matches a calculator output, every citation exists).
+  - Decide, no model: the calculation engine (tax, 401(k), health plan, emergency fund, W-4; integer cents, tax year explicit); recurring detector; check-in engine; export.
+- Arrow down: SQL as the signed-in user; row-level security on every table; another user's row is a 404.
+- Supabase: Postgres (accounts, transactions, decisions, check-ins, jobs, the LLM call ledger; raw uploads in a table under RLS, deleted on confirmation) and Auth (sign-in, issues the token).
+- Right column, outside the system: Plaid (transactions, balances, investments, webhooks; sandbox today) and the Claude API, Sonnet 5.5 (blue; redacted content only, reached only through the gateway, returns proposals).
+- Legend: blue parts are the only ones that touch a model. Everything else is plain, tested code.
+
+Speaker note: top to bottom, one breath per band. Name the three backend columns: data in, understand, decide. Point at the blue parts.
+
+Source: the first flowchart in `docs/technical-spec.md` section 1.
+
+## Slide 4. How a number reaches your screen
 
 **Title:** How a number reaches your screen.
 
-Subtitle: the model reads and proposes, you confirm, tested code does the math.
+Subtitle: the model reads and proposes, you confirm, tested code does the math. The small numbers are the data-flow steps in the technical spec.
 
-On-slide text, five steps left to right, each a card with a Feather icon in a circle:
+Five step cards left to right, each with a Feather icon in a circle, a one-line summary and the spec steps it covers:
 
-1. Your documents: a pay stub, a benefits summary, a linked bank account. Synthetic data in this demo.
-2. Claude reads and proposes (blue card): it sees redacted text only and returns a proposal, the fields, the categories, a plain explanation.
-3. You confirm: nothing counts until you accept it. A stub whose numbers do not add up is refused.
-4. Tested code does the math (dark card): calculators in `api/calc/` work in whole cents on confirmed data. No model touches a number.
-5. You see the result: every number cites its source. Next month, the check-in compares it with what happened.
+1. Your documents: a pay stub, a benefits summary, a linked bank account. Steps 1 sync (Plaid or CSV) and 2 upload (stored under RLS, SSNs and account numbers redacted).
+2. Claude reads and proposes (blue card): redacted text only; back comes typed JSON checked against a schema. Steps 3 extract (a background job) and 4 categorize (rules first, the model only for unknown merchants).
+3. You confirm: nothing counts until you accept it. The server checks gross minus deductions equals net, the raw upload is deleted, a label you fix becomes a rule.
+4. Tested code does the math (dark card): whole cents, confirmed data only, no model. Steps 5 recurring charges, 6 calculators (tax year explicit), 7 check-in diffs new data against your plan.
+5. You see the result: every number cites its source. Steps 8 explain (model plus IRS citations and your benefits text), 9 verify every number and citation (one retry, then the plain result), 10 export (PDF plan and calendar).
 
-Two panels below. "Where it runs": Next.js on Vercel (formats cents, never computes them); FastAPI and a job worker on Render; Supabase Postgres with row-level security on every query; Plaid sandbox or a CSV import; Claude Sonnet 5.5 through one gateway module. "What keeps it honest": 50 of 50 spec examples pass and the build fails if a calculator imports anything outside `api/calc/`; only one module can call Claude, with redacted content, and every call is logged with its prompt version; every explanation is checked against the pay stub's real figures and a second model judges whether the wording is true.
+Three rule cards below: money math lives only in `api/calc/` (pure functions over integer cents, 50 of 50 spec examples, the build fails if a calculator imports anything else); one module calls Claude (redacted content only, every call logged with its prompt version, a daily budget per user); everything the model makes is a proposal (you confirm it, the verifier checks every number and citation, on failure you see the plain calculator result).
 
-Speaker note: walk the five steps left to right, one sentence each. The stack and the guardrails only if there is time.
+Speaker note: walk the five steps left to right, one sentence each. The three rules are what make it true, and each has a test behind it.
 
-## Slide 4. Live demo
+Source: the second flowchart and the ten-step list in `docs/technical-spec.md` section 1.
+
+## Slide 5. Live demo
 
 **Title:** Live
 
@@ -70,7 +92,7 @@ Speaker note: switch to the browser window. Follow the numbered click path in `s
 
 Visual: the three lines centered on a plain background. Behind it, six hidden backup slides, one screenshot each, full bleed with a one-line caption: `01-link-accounts.jpg`, `03-confirm-review.jpg`, `05-spending-cash-flow.jpg`, `07-decisions-401k.jpg`, `09-why-verified.jpg`, `12-check-in-cash-flow.jpg`. The recording `docs/alpha/alpha-demo.mp4` is the first fallback; these are the second.
 
-## Slide 5. How we built it with AI
+## Slide 6. How we built it with AI
 
 **Title:** Specs first, rules in CLAUDE.md, agents in parallel, QA in the browser, evals with baselines
 
@@ -86,7 +108,7 @@ Speaker note: script part 3. Close with the numbers line: "1,052 commits, 5,432 
 
 Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage). Above it the five bullets. Optional: a small screenshot of a `docs/ai-log.md` entry heading.
 
-## Slide 6. The scorecard
+## Slide 7. The scorecard
 
 **Title:** All nine success metrics met.
 
@@ -110,7 +132,7 @@ Speaker note: read the met rows fast, then slow down on the last two: "These two
 
 Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
-## Slide 7. What ten people learned
+## Slide 8. What ten people learned
 
 **Title:** Ten people who had never seen it: what they learned
 
@@ -125,7 +147,7 @@ Speaker note: twenty seconds. Point at the chart: every bar that had room went u
 
 Visual: the chart on the left in two theme colors with a legend, the three quote cards on the right, the hero number under the chart and the promise in a tinted card under the quotes. Source: `docs/user-test/results.md`.
 
-## Slide 8. What went wrong and what we changed
+## Slide 9. What went wrong and what we changed
 
 **Title:** Four times the AI looked right and was wrong
 
@@ -142,7 +164,7 @@ Speaker note: script part 4, the four examples and the "how the approach adapted
 
 Visual: four short rows, each with a one-word label on the left (Key, Verifier, Test, Review) and the before and after on the right. Optional small screenshot: the issue 181 explanation text with $423.16 beside the stub's $272.44.
 
-## Slide 9. What is next
+## Slide 10. What is next
 
 **Title:** What is next
 

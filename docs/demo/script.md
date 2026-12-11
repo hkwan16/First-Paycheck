@@ -29,7 +29,7 @@ If a grader says they have five minutes, use the cut marked **Rushed** in each p
 
 ## Part 1. Context and requirements (1:00)
 
-Slides 1 to 3.
+Slides 1 to 4.
 
 We are First Paycheck. It helps a person through the money decisions of their first month at a salaried job.
 
@@ -41,13 +41,15 @@ We proposed nine features: bank sync and a spending map, a paycheck decoder, an 
 
 We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and ten people measured them. We will come back to the scorecard.
 
+What it is made of: a Next.js web client, a FastAPI backend with a job worker, Supabase Postgres with row-level security on every table, Plaid for bank data, and the Claude API behind one gateway module. Inside the backend, three groups: data in, with no model; understand, the only model calls; decide, with no model.
+
 Here is how a number reaches your screen. Your documents go in. Claude reads redacted text and proposes the fields, the categories and a plain explanation. You confirm, and nothing counts until you do. Tested code does the math in whole cents, and no model touches a number. You see the result with its source, and next month the check-in compares it with what happened.
 
-**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the five steps.
+**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the five steps; say the architecture slide in one sentence.
 
 ## Part 2. Working demo (3:30)
 
-Slide 4 says "live" and stays up while the browser window is in front. Production: <https://first-paycheck-silk.vercel.app>, signed in as the synthetic test user. Say the sentence in *italics* while each page loads. The data is synthetic; say so once at the start.
+Slide 5 says "live" and stays up while the browser window is in front. Production: <https://first-paycheck-silk.vercel.app>, signed in as the synthetic test user. Say the sentence in *italics* while each page loads. The data is synthetic; say so once at the start.
 
 1. **Link.** We are on the Link page. *"Everything you see is synthetic data from the Plaid sandbox."* Point at the seven linked accounts, each with a role word: Spending, Emergency fund, Retirement, or Not used. Notice that the roles are plain words, and that the calculators downstream read them. Scroll to the documents list. Point at the pay stub row and its redaction badge. Say: "Social Security and account numbers were blacked out before the model saw a page."
 2. **Confirm.** Click the pay stub row. *"Claude read the stub in a background job while we were talking; the screen shows what it proposed."* Notice the redacted stub on one side and the proposed fields on the other, each with a confidence. Click Gross pay; its line on the stub is outlined. Say: "Every field is a proposal. Nothing counts until we confirm it." Confirm one field (Gross pay) and point at the arithmetic gate under the card: gross minus deductions must equal net. Say: "If the numbers do not add up, the screen says so and the API refuses the save with a 422. Both sides check." Finish confirming the fields, wait for "The math checks out." and click Confirm and continue.
@@ -86,7 +88,7 @@ Also open on November 27: PR #277 (issue 265) gives a loan a checkbox instead of
 
 ## Part 3. LLM and AI integration (1:15)
 
-Slide 5.
+Slide 6.
 
 We built this with Claude Code, and the way we built it is the second half of the story.
 
@@ -106,11 +108,11 @@ The numbers: 1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs f
 
 ## Part 4. Reflection and learnings (1:15)
 
-Slides 6 to 9.
+Slides 7 to 10.
 
 The scorecard. Nine metrics, nine met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. The last two need people, not CI. Ten people who had never seen the app went through setup, seven last night and three this afternoon. All ten finished in one sitting, so that one is met. The quiz went from 2.3 to 4.5 out of 5, a gain of 2.2 against a target of 2, so that one is met too, by a thin margin, and the next slide says why we call it thin.
 
-What they learned (slide 7). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine and ten of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and they rose too, which the session cannot take credit for; three people also started at four or five of five with no room to gain. So the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are first on the fix list. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; all ten left with one.
+What they learned (slide 8). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine and ten of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and they rose too, which the session cannot take credit for; three people also started at four or five of five with no room to gain. So the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are first on the fix list. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; all ten left with one.
 
 Where the AI tools were most effective: volume with discipline. A five-week plan landed in a day, every merge gated, and testing production like a person found bugs that unit tests passed over.
 
