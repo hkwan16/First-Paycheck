@@ -42,16 +42,16 @@ Visual: a table on the right with the nine proposal features, each with a check 
 
 **Title:** The system: four parts and two outside services.
 
-Six boxes with Feather icons, the server in the middle, horizontal arrows with small labels:
+Six boxes with Feather icons, the server in the middle, short labelled arrows:
 
-- The website (Next.js on Vercel): what you see and click; link a bank, upload a pay stub, confirm fields, pick a decision, read the check-in. It shows numbers and never calculates them. Arrow to the server: sends your token.
-- Sign-in (Supabase Auth): logs you in and gives the website a signed token; the website sends it with every request and the server checks it before doing anything. Arrow to the server: token checked.
-- The server (FastAPI on Render, plus a background worker): does the work, and everything runs as you, so it can only touch your rows. Reads your documents (the worker does it); runs the calculators (tax, 401(k) match, health plan, W-4, emergency fund; plain tested code, whole cents); finds recurring charges and builds the monthly check-in; drafts an explanation of each decision and checks it number by number; talks to the AI through one module, the gateway, and nothing else may (in blue).
-- The database (Postgres on Supabase): accounts, transactions, pay stubs, decisions, check-ins, and a log of every AI call (cost, never text). The database itself ensures each person reads only their own rows. Arrow from the server: as you, never admin.
-- Plaid: bank data, sandbox in the demo. Arrow: bank data.
-- Claude, Sonnet 5.5 (blue): the AI, redacted text only. Arrow: 3 jobs, next slide.
+- The website (Next.js on Vercel): what the user sees and clicks; link a bank, upload a pay stub, confirm fields, pick a decision, read the check-in. It shows numbers; it never calculates them. Arrow to the server: sends your token.
+- Sign-in (Supabase Auth): logs the user in and gives the website a token. Every request carries it, and the server checks it first. Arrow to the server: token checked.
+- The server (FastAPI on Render, plus a background worker): does the work, always as the signed-in user. Reads uploaded documents (the worker does this in the background); runs the calculators (tax, 401(k) match, health plan, W-4, emergency fund); builds the monthly check-in; writes and checks the explanations; only one module here may talk to the AI (in blue).
+- The database (Postgres on Supabase): stores the user's accounts, transactions, pay stubs, decisions and check-ins. Each user can read only their own rows; the database enforces it. Arrow from the server: as you, never admin.
+- Plaid: bank data (sandbox in the demo). Arrow: bank data.
+- Claude, Sonnet 5.5 (blue): the AI; sees redacted text only. Arrow: 3 jobs, next slide.
 
-Dark strip at the bottom, "One request, start to finish": you click; the website calls the server and sends your token; the server checks the token, reads the database as you, runs plain code and answers; the website shows the result. The AI is involved only in the three jobs on the next slide, and every answer is a proposal until you confirm it.
+Dark strip at the bottom, "One request, start to finish": the user clicks; the website calls the server with the user's token; the server checks it, reads the database as that user, runs plain code and answers; the website shows the result. The AI appears only in the three jobs on the next slide, and every answer is a proposal until the user confirms it.
 
 Speaker note: four parts, one breath each, then the two outside services. Point at the blue line in the server box.
 
@@ -61,15 +61,15 @@ Speaker note: four parts, one breath each, then the two outside services. Point 
 
 Three cards, each walking one example from the demo account through "what goes in", "what comes back" and "how it is checked":
 
-1. Read your documents (example: the demo pay stub). In: the page of J. Rivera's Acme stub, Social Security number blacked out. Back: gross $2,708.33; federal tax $297.76, Social Security $167.92, Medicare $39.27, CA tax $98.14, CA SDI $32.50, medical $62.50, dental $14.20, 401(k) printed as a dash so $0; net $1,996.04. Checked: the server adds it up ($2,708.33 minus $712.29 is $1,996.04) and accepts it; you review each field and confirm; only then is it saved.
-2. Label merchants (example: the demo bank file). In: rules first; "TRADER JOE'S #123" becomes "trader joes" and a seed rule says groceries, "ACME CORP PAYROLL" is income, no model call; a merchant with no rule, say a neighborhood bakery, goes to the model with its name, direction and one amount. Back: one category from the fixed list, say dining, with a confidence. Checked: you can change it, and your fix becomes a rule so that merchant never goes back to the model; measured 1.0 over 547 labeled rows.
-3. Explain a decision (example: the 401(k) match). In: only these facts: salary $65,000, Acme matches 100% of the first 4%, you chose 4%, the match is $2,600 a year, your latest stub shows no 401(k) deduction yet; plus the IRS passages it may cite. Back: a short draft such as "at 4% you put in $2,600 a year and Acme adds another $2,600; your latest stub shows nothing yet, so this starts once payroll applies it." Checked: code checks each number against the facts ($65,000, 4%, $2,600 all pass); had it written $2,700 the draft fails, one retry, then text written by code.
+1. Read your documents (example: the demo pay stub). In: the page of the user's Acme stub, Social Security number blacked out. Back: gross $2,708.33; federal tax $297.76, Social Security $167.92, Medicare $39.27, CA tax $98.14, CA SDI $32.50, medical $62.50, dental $14.20, 401(k) printed as a dash so $0; net $1,996.04. Checked: the server adds it up ($2,708.33 minus $712.29 is $1,996.04) and accepts it; the user reviews each field and confirms; only then is it saved.
+2. Label merchants (example: the demo bank file). In: only merchants that no rule recognizes. Most never reach the AI: in the demo file, "TRADER JOE'S #123" matches a rule for groceries and "ACME CORP PAYROLL" a rule for income. A new merchant, say a neighborhood bakery, is sent to the AI with its name, whether money went in or out, and one amount. Back: one category from a fixed list, say dining, with a confidence. Checked: the user can change any label; the fix becomes a rule, so that merchant is never sent to the AI again; measured 1.0 over 547 labeled rows.
+3. Explain a decision (example: the 401(k) match). In: only these facts: salary $65,000, Acme matches 100% of the first 4%, the user chose 4%, the match is $2,600 a year, the latest stub shows no 401(k) deduction yet; plus the IRS passages it may cite. Back: a short draft addressed to the user, such as "at 4% you put in $2,600 a year and Acme adds another $2,600; your latest stub shows nothing yet, so this starts once payroll applies it." Checked: code checks each number against the facts ($65,000, 4%, $2,600 all pass); had it written $2,700 the draft fails, one retry, then text written by code.
 
-Dark strip at the bottom, what the AI never does: never does the math (calculators are tested code over whole cents, 50 of 50 spec examples); never decides (you pick; the server recomputes and saves your pick as a version that cannot be edited); never saves on its own (every reply is a proposal until you confirm; one gateway, a daily budget per person, every call logged).
+Dark strip at the bottom, what the AI never does: never does the math (calculators are tested code over whole cents, 50 of 50 spec examples); never decides (the user picks; the server recomputes and saves the pick as a version that cannot be edited); never saves on its own (every reply is a proposal until the user confirms; one gateway, a daily budget per user, every call logged).
 
 Speaker note: three jobs, one sentence each, then the three nevers. The two judge prompts in the repo run only in the eval suite and are not on the slide.
 
-Sources: `api/llm/gateway.py` (six public methods, three used by the app), `api/llm/prompts/`, `api/verify/flow.py`, `api/ingest/redact.py`, `docs/quality.md`.
+Sources: `api/llm/gateway.py` (six public methods, three used by the app), `api/llm/prompts/`, `api/verify/flow.py`, `api/ingest/redact.py`, `api/tests/fixtures/llm/extract_pay_stub.json`, `docs/quality.md`.
 
 ## Slide 5. Live demo
 
