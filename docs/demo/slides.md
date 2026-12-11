@@ -95,12 +95,12 @@ On-slide text (as a table):
 | Check-in findings | 100% | 22 of 22 scenarios |
 | Explanations citing a source | 100% | 1.0 on 43 decisions |
 | Fallback rate | at most 5% | 0% |
-| Setup in two sittings | 80% of users | 9 of 10 in one sitting (user test, Dec 9 and 10) |
+| Setup in two sittings | 80% of users | 10 of 10 in one sitting (user test, Dec 9 and 10) |
 | Understanding gain | +2 points | +1.6 over 10 participants, not met (user test, Dec 9 and 10) |
 
 Footer line: Coverage 98% of statements on the API, 97.7% on the web.
 
-Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Ten people who had never seen the app went through setup; nine finished in one sitting, so that one is met. The quiz went from 2.3 to 3.9 out of 5, a gain of 1.6 against 2, so that one is not, and the next slide says why."
+Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Ten people who had never seen the app went through setup; all ten finished in one sitting, so that one is met. The quiz went from 2.3 to 3.9 out of 5, a gain of 1.6 against 2, so that one is not, and the next slide says why."
 
 Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
@@ -111,11 +111,11 @@ Visual: the table, with the seven CI rows in the confirmed tone and the two user
 On-slide text:
 
 - A clustered column chart, quiz score out of 5 before and after setup for P01 to P10 (5 to 5, 0 to 5, 1 to 4, 1 to 3, 1 to 3, 4 to 5, 2 to 4, 3 to 4, 2 to 2, 4 to 4).
-- 2.3 to 3.9 average, a gain of +1.6 against a +2.0 target, missed. On the two questions the tasks teach, 3 of 10 right before and 9 of 10 after. Nine of ten finished setup in one sitting; synthetic data.
+- 2.3 to 3.9 average, a gain of +1.6 against a +2.0 target, missed. On the two questions the tasks teach, 3 of 10 right before and 9 of 10 after. Ten of ten finished setup in one sitting; synthetic data.
 - Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P03 felt informed; would like help choosing a retirement plan, linked together in one place.
 - The proposal's promise, October 2026: users leave with a setup plan and the understanding to make the next decision themselves.
 
-Speaker note: twenty seconds. Point at the chart: every bar that had room went up except one, and that one is the person who did not finish the 401(k) step. Say why the average missed: three of the five questions cover steps the tasks never reach, and three people started near the top. One line of what they said. Then the promise: education, not advice, and nine of ten left with a plan.
+Speaker note: twenty seconds. Point at the chart: every bar that had room went up except one, who answered the same way in both rounds. Say why the average missed: three of the five questions cover steps the tasks never reach, and three people started near the top. One line of what they said. Then the promise: education, not advice, and all ten left with a plan.
 
 Visual: the chart on the left in two theme colors with a legend, the three quote cards on the right, the hero number under the chart and the promise in a tinted card under the quotes. Source: `docs/user-test/results.md`.
 

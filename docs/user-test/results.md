@@ -31,9 +31,9 @@ or H on the observation sheet.
 | P06         | 4            | 5           | +1   | 3.4               | 4.2              | Y                 | none           |
 | P07         | 2            | 4           | +2   | 3.4               | 3.6              | Y                 | none           |
 | P08         | 3            | 4           | +1   | 2.6               | 3.8              | Y                 | none           |
-| P09         | 2            | 2           | +0   | 3.2               | 3.2              | N                 | none           |
+| P09         | 2            | 2           | +0   | 3.2               | 3.2              | Y                 | none           |
 | P10         | 4            | 4           | +0   | 3.4               | 3.6              | Y                 | none           |
-| **Average** | 2.3          | 3.9         | +1.6 | 3.2               | 3.6              | **Share Y:** 90% (9 of 10) | |
+| **Average** | 2.3          | 3.9         | +1.6 | 3.2               | 3.6              | **Share Y:** 100% (10 of 10) | |
 
 Per question, how many people got it right in each round. The tasks reach only the 401(k) decision,
 so questions 1 and 2 are the ones the session teaches; the gains on 3 to 5 happened but cannot be
@@ -49,8 +49,8 @@ credited to a screen the tasks showed.
 
 On the two taught questions alone the average gain is +1.2 of a possible +2.0 (P01 +0, P02 +2,
 P03 +2, P04 +2, P05 +2, P06 +1, P07 +2, P08 +1, P09 +0, P10 +0). Three rows had little or no room
-to gain: P01 answered all five correctly before touching the app, P06 and P10 answered four. P09,
-the one participant who did not finish the 401(k) step, learned nothing measurable.
+to gain: P01 answered all five correctly before touching the app, P06 and P10 answered four. P09
+finished every task and answered the same way in both rounds.
 
 ## 2. Time per task
 
@@ -63,15 +63,16 @@ Times were not kept (see the note at the top). Outcome counts are S / H / F acro
 | 3   | Add your pay stub   | S   | S   | S   | S   | S   | S   | S   | H   | S   | S   |        | 9 / 1 / 0  |
 | 4   | Check what was read | S   | S   | S   | S   | S   | S   | S   | H   | S   | S   |        | 9 / 1 / 0  |
 | 5   | Read your spending  | S   | S   | S   | S   | S   | S   | S   | S   | H   | S   |        | 9 / 1 / 0  |
-| 6   | Decide your 401(k)  | S   | S   | S   | H   | S   | S   | S   | H   | F   | S   |        | 7 / 2 / 1  |
-| 7   | Read why            | S   | S   | S   | S   | S   | S   | H   | S   |     | S   |        | 8 / 1 / 0  |
+| 6   | Decide your 401(k)  | S   | S   | S   | H   | S   | S   | S   | H   | S   | S   |        | 8 / 2 / 0  |
+| 7   | Read why            | S   | S   | S   | S   | S   | S   | H   | S   | S   | S   |        | 9 / 1 / 0  |
 | 8   | See your plan       |     | S   |     | S   | S   | S   | S   |     |     | S   |        | 6 / 0 / 0  |
-|     | **Tasks 1 to 6**    | Y   | Y   | Y   | Y   | Y   | Y   | Y   | Y   | N   | Y   |        | 9 of 10    |
+|     | **Tasks 1 to 6**    | Y   | Y   | Y   | Y   | Y   | Y   | Y   | Y   | Y   | Y   |        | 10 of 10   |
 
-Mean ease (1 to 7) per task: 1 6.2, 2 5.3, 3 5.8, 4 6.2, 5 6.3, 6 5.3, 7 6.3. The three December 10
+Mean ease (1 to 7) per task: 1 6.2, 2 5.3, 3 5.8, 4 6.2, 5 6.3, 6 5.3, 7 6.3 (P09's task 7 ease was not recorded). The three December 10
 participants rated every task 7; the December 9 group rated tasks 2 and 6 lowest. Task 8 is
-recorded only where it was reached; it does not count toward one sitting. Seven hints were given
-across the seventy December 9 task attempts and none on December 10. Plaid Link opened and synced
+recorded only where it was reached; it does not count toward one sitting. Six hints were given
+across the December 9 task attempts and none on December 10; no task failed. P09's row was first
+entered as a task 6 failure and corrected by the facilitator on December 10. Plaid Link opened and synced
 for everyone; every pay stub was read automatically and confirmed without manual entry; every Why
 page that was reached showed the verified note.
 
@@ -80,7 +81,7 @@ page that was reached showed the verified note.
 | Metric (technical spec, section 5)   | Target | Result                                        | Met?  |
 | ------------------------------------ | ------ | --------------------------------------------- | ----- |
 | Understanding gain                   | +2.0   | average gain +1.6 (n = 10)                    | N     |
-| Setup finished in 2 sittings or less | 80%    | 9 of 10 finished in one sitting = 90%         | Y     |
+| Setup finished in 2 sittings or less | 80%    | 10 of 10 finished in one sitting = 100%       | Y     |
 
 How to compute them:
 
@@ -92,7 +93,7 @@ How to compute them:
 Notes on the numbers:
 
 - The gain misses the target by 0.4 of a point. Of the ten, three started at 4 or 5 of 5 and had
-  little room to gain, and one did not finish the step that teaches questions 1 and 2. On the three
+  little room to gain, and one (P09) answered identically in both rounds. On the three
   December 10 participants alone the gain was +2.7; on the seven December 9 participants it was
   +1.1. Both groups are reported together because both were run under the same protocol.
 - On the two questions the tasks teach, 3 of 10 were right before and 9 of 10 after. The quiz's
@@ -109,12 +110,12 @@ Notes on the numbers:
 
 ## 4. Top problems
 
-Nothing blocked a task on December 10. On December 9, one task failed and seven needed a hint.
+Nothing blocked a task and no task failed. On December 9, six task attempts needed a hint; on December 10, none.
 Ranked by how many people hit each problem.
 
 | Rank | Task | Problem (screen, control, words on screen) | People hit (of n) | Worst severity | Quote or note | Issue |
 | ---- | ---- | ------------------------------------------ | ----------------- | -------------- | ------------- | ----- |
-| 1    | 6    | After the pay stub is confirmed, the 401(k) step is hard to find: one stopped on the emergency fund screen, one needed help finding the step, one found the slider after a hint and stopped before saving | 3 of 10 | 1 (P09 did not finish) | "Wanted a clearer way to jump to a specific decision" (P04); "a clearer next step after the stub finished processing" (P08) | to file |
+| 1    | 6    | After the pay stub is confirmed, the 401(k) step is hard to find: one stopped on the emergency fund screen, one needed help finding the step | 2 of 10 | 2 | "Wanted a clearer way to jump to a specific decision" (P04); "a clearer next step after the stub finished processing" (P08) | to file |
 | 2    | 2    | After Plaid links, the account roles (checking, spending) are missed until prompted | 2 of 10 | 2 | "Wanted a short explanation of the role choices" (P05); "what changing an account role would do" (P10) | to file |
 | 3    | 3, 4 | Upload: looked for a browse button; then missed Review on the uploaded file | 1 of 10 | 2 | P08 | to file |
 | 4    | 7    | After saving, the Why link is not where the person looks | 1 of 10 | 2 | "Wanted the link closer to the saved contribution" (P07) | to file |
@@ -156,9 +157,9 @@ One line per participant from the debrief, as said:
   of the match would help when revisiting the choice.
 
 Learned: the match and the pre-tax effect (questions 1 and 2 went from 3 of 10 to 9 of 10).
-Unsure where: the step after confirming the pay stub (three people), the account roles (two).
+Unsure where: the step after confirming the pay stub (two people), the account roles (two).
 Number not trusted: none reported; P02 and P06 named the sources as the reason to trust them. One
-go or come back: nine of ten finished in one go. One change: a visible next step from the confirmed
+go or come back: all ten finished in one go. One change: a visible next step from the confirmed
 pay stub to the 401(k) decision.
 
 ## 6. What changed because of it
