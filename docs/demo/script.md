@@ -88,48 +88,32 @@ Also open on November 27: PR #277 (issue 265) gives a loan a checkbox instead of
 
 ## Part 3. LLM and AI integration (1:15)
 
-Slide 6.
+Slides 6 and 7.
 
-We built this with Claude Code, and the way we built it is the second half of the story.
+Which tools (slide 6). Five of them. Claude Code in the main session, Opus 5.5 in October and Fable 5.1 from November 26, wrote the specs, the briefs and the plan files, started the subagents, re-ran the gate and read every diff before merging it. Claude Code subagents did the building: on October 21, sixteen Opus 5.5 agents, two to four at a time, each in its own worktree with its own test database, built milestones M3 to M10 in one day, and the API tests went from 733 to 1,922; from November 26, one Fable 5.1 agent per issue produced 75 hardening pull requests, each from a plan file with a failing test first. Claude in Chrome clicked through production four times as the test user and found 79 issues with CI green each time. Factory Droid, which Hayden drove in December, gave pull request #389 the first GitHub review on the project and found a defect the tests had missed, then wrote the about-even verifier rule, migration 0029 and a scheduler fix. And Claude Sonnet 5.5 runs inside the product, behind one gateway module, for the three jobs on slide 4. Every piece of this work is in `docs/ai-log.md`: 87 entries, one per task, with the tool, the prompt, what it produced and what was wrong with it.
 
-Specs first. Every feature started as a short spec with inputs, outputs, numbered rules and hand-worked examples. Agents wrote tests from those examples. Nineteen specs exist.
-
-Context files. The root `CLAUDE.md` holds eight rules: money math only in `api/calc/`, one module may import `anthropic`, every query under row-level security, a failing test before every fix, no em dash, fix root causes, synthetic data only, and a generated API contract. The rules are enforced by tests and lint, not by the prompt. A boundary test fails if the calculators import anything but the standard library and Pydantic.
-
-Parallel agents. On October 21, sixteen Opus subagents, two to four at a time, each in its own worktree with its own test database and a gated command, built milestones M3 to M10 in one day. Test counts went from 733 to 1,922 on the API and 605 to 1,332 on the web. The cost was orchestration: a third of the main session went to merges.
-
-QA with Claude in Chrome. Four passes clicked through production as the test user and found 79 issues with CI green each time. Among them: a misspelled key that let production start healthy with no model, and a paused goal that still said it was on pace.
-
-Evals with baselines. Eleven suites, six free and five with the live model, each with a measured baseline and a tolerance per case. A released prompt is never edited; a new version gets its own baseline.
+How they were kept honest (slide 7). Specs first: every feature started as a short spec with inputs, outputs, numbered rules and hand-worked examples, and agents wrote the tests from those examples; nineteen specs exist. Rules in `CLAUDE.md`: eight of them, enforced by tests and lint rather than by the prompt; a boundary test fails if the calculators import anything but the standard library and Pydantic. One brief per agent, naming the files, the migration head, a private test database and the definition of done; each time an agent broke something it had not been told, the brief grew a line. A gate no agent can skip: lint, 5,432 tests and the free evals on every pull request. Prompts versioned, never edited, each version with its own measured baseline across eleven eval suites. And a person reads every diff before it merges.
 
 The numbers: 1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes, coverage 98% on the API and 97.7% on the web.
 
-**Rushed (0:50):** say the three rules in one sentence, then parallel agents and the Chrome QA, then the numbers line.
+**Rushed (0:50):** name the five tools in one sentence each on slide 6, then on slide 7 say the first three habits in one sentence and the numbers line.
 
 ## Part 4. Reflection and learnings (1:15)
 
-Slides 7 to 10.
+Slides 8 to 11.
 
 The scorecard. Nine metrics, nine met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. The last two need people, not CI. Ten people who had never seen the app went through setup, seven last night and three this afternoon. All ten finished in one sitting, so that one is met. The quiz went from 2.3 to 4.5 out of 5, a gain of 2.2 against a target of 2, so that one is met too, by a thin margin, and the next slide says why we call it thin.
 
-What they learned (slide 8). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine and ten of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and they rose too, which the session cannot take credit for; three people also started at four or five of five with no room to gain. So the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are first on the fix list. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; all ten left with one.
+What they learned (slide 9). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine and ten of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and they rose too, which the session cannot take credit for; three people also started at four or five of five with no room to gain. So the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are first on the fix list. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; all ten left with one.
 
-Where the AI tools were most effective: volume with discipline. A five-week plan landed in a day, every merge gated, and testing production like a person found bugs that unit tests passed over.
+Where the AI was most and least effective (slide 10). Most effective, three things. Volume with discipline: a plan scheduled for five weeks landed in one day, sixteen agents, every merge gated on lint, two test suites and the free evals. Tests from examples: about 5,400 tests written by agents from the specs' worked examples, and one property test found a W-4 case the spec itself had wrong. Testing production like a person: four Claude in Chrome passes found 79 bugs that green CI had passed over.
 
-Where they were least effective: they failed in ways a person had to notice. Four examples.
+Least effective, three things, and each one looked like success until a person checked. The misspelled key: `ABTHROPIC_API_KEY` on Render, so production started without a model, fell back to rules and manual entry as designed, and looked fine for a day. Right numbers, wrong sentence: a W-4 explanation said $423.16 was withheld per paycheck now, while the stub withheld $272.44; every number matched the context, because the context had labeled the planned figure as the current one. Context nobody wrote down: ATM withdrawals labeled as transfers for three prompt versions, and two agents revising the same migration parent because no brief named the head.
 
-The misspelled key. `ABTHROPIC_API_KEY` on Render. Production started without a model, fell back to rules and manual entry as designed, and looked fine for a day. The fix was a refusal to start without the key, not a prompt.
-
-The verifier that accepted a misleading explanation. The W-4 explanation said $423.16 was withheld per paycheck now, while the stub withheld $272.44. Every number matched, because the context had labeled the planned figure as the current one. The fix was in what the model was shown, plus an LLM judge that reads framing.
-
-The test that tested nothing. A regression test for a scroll bug passed at desktop width with the fix removed. A scan of window heights found the bug only between 625 and 675 pixels tall. The test now runs there and checks its own precondition.
-
-Pull requests without a review. The spec promised a review on every PR; 132 of 133 merged carry no GitHub review. Cross-review by reading started on November 26, and the first reviews caught three things the gates had passed.
-
-How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
+What we changed. The server refuses to start without a valid key. The model is shown the stub's real figure, and prompts are versioned, never edited, each with a live baseline. Every bug is reproduced the way a user hits it and kept as a regression test that must fail first with the fix off. Briefs name the migration head and a private database, and someone other than the author reads every branch; the first cross-reviews caught three things the gates had passed.
 
 What is next: connect the rest of the picture, 401(k) and IRA providers, brokerage and trading accounts and the spending apps people already use, so the check-in sees every account; teach what our ten testers asked for next, choosing a retirement plan, investing basics and where the money goes month to month, cited and still not advice; the savings priority ladder and the employer version; Plaid production access and a phone layout. The two screens the test showed are first on the fix list.
 
 Thank you. We are happy to take questions.
 
-**Rushed (0:55):** scorecard in two sentences (nine of nine met; ten people tested, all finished in one sitting, the quiz gain cleared the target by a thin margin and we say why it is thin), two failures (the key and the verifier), then the review gap and what is next in one sentence each.
+**Rushed (0:55):** scorecard in two sentences (nine of nine met; ten people tested, all finished in one sitting, the quiz gain cleared the target by a thin margin and we say why it is thin), then on slide 10 the key and the verifier with the change each one left behind, then what is next in one sentence.

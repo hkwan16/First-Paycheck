@@ -85,23 +85,41 @@ Speaker note: switch to the browser window. Follow the numbered click path in `s
 
 Visual: the three lines centered on a plain background. Behind it, six hidden backup slides, one screenshot each, full bleed with a one-line caption: `01-link-accounts.jpg`, `03-confirm-review.jpg`, `05-spending-cash-flow.jpg`, `07-decisions-401k.jpg`, `09-why-verified.jpg`, `12-check-in-cash-flow.jpg`. The recording `docs/alpha/alpha-demo.mp4` is the first fallback; these are the second.
 
-## Slide 6. How we built it with AI
+## Slide 6. The AI tools we used
 
-**Title:** Specs first, rules in CLAUDE.md, agents in parallel, QA in the browser, evals with baselines
+**Title:** The AI tools we used, and what each one did
 
-On-slide text:
+On-slide text (five rows: tool and dates, what it did, evidence):
 
-- 19 feature specs with hand-worked examples; tests are written from the examples.
-- `CLAUDE.md`: eight rules, enforced by tests and lint, not by the prompt.
-- October 21: 16 Opus subagents built M3 to M10 in one day. API tests 733 to 1,922; web 605 to 1,332.
-- Claude in Chrome clicked through production four times: 79 issues found with CI green.
-- 11 eval suites with measured baselines; a released prompt is never edited.
+- Claude Code, the main session (Opus 5.5 in October; Fable 5.1 from November 26): wrote the specs, the briefs and the plan files; started the subagents, re-ran the gate and read every diff before merging. Evidence: 1,052 commits; 87 entries in the AI log.
+- Claude Code subagents (October 21: sixteen Opus 5.5 agents; November 26 to December 9: one Fable 5.1 agent per issue): each in its own worktree with its own test database; built M3 to M10 in one day, then 75 hardening pull requests, each from a plan file with a failing test first. Evidence: API tests 733 to 1,922 in that one day.
+- Claude in Chrome (October 29 to November 20): clicked through the deployed app four times as the synthetic test user. Evidence: 79 issues found while CI was green.
+- Factory Droid (December 1 to 4, driven by Hayden): reviewed PR #389 and found a defect the tests had missed; wrote the about-even verifier rule, migration 0029 and a scheduler fix. Evidence: the first GitHub review on any PR.
+- Claude Sonnet 5.5, inside the product (since October 29, through one gateway module): the three jobs on slide 4; every call logged with its token counts and cost. Evidence: eleven eval suites, each with a measured baseline.
+- Bottom strip: every piece of AI work is written down in `docs/ai-log.md`, 87 entries, one per task: the tool and model, the prompt or skill, what it produced, what was wrong with it and how it was fixed.
 
-Speaker note: script part 3. Close with the numbers line: "1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes."
+Speaker note: script part 3, first half. One line per tool, then the strip: the AI log is the evidence.
 
-Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage). Above it the five bullets. Optional: a small screenshot of a `docs/ai-log.md` entry heading.
+Visual: five icon rows with the evidence in a tinted card on the right of each; a dark strip across the bottom for the AI log.
 
-## Slide 7. The scorecard
+## Slide 7. How the agents were kept honest
+
+**Title:** How the agents were kept honest
+
+On-slide text (six numbered habits):
+
+1. Specs before code: 19 feature specs with hand-worked examples; agents write the tests from the examples, so their output is checkable by arithmetic.
+2. Rules in `CLAUDE.md`, enforced by code: eight rules; tests and lint enforce them, not the prompt. A boundary test fails if a calculator imports anything beyond the standard library and Pydantic; pre-commit rejects an em dash.
+3. One brief per agent: names the issue, the files, the migration head, a private test database and the definition of done. Each time an agent broke something it had not been told, the brief grew a line.
+4. A gate no agent can skip: lint, 5,432 tests and the free eval suites on every pull request and before every merge. The test is written first and must fail before the fix.
+5. Prompts versioned, never edited: a change is a new version with its own measured baseline; eleven eval suites, five against the live model.
+6. A person reads every diff: the main session read each agent's branch before merging; cross-review from November 26 caught three things the gates had passed.
+
+Speaker note: script part 3, second half. Close with the numbers line: "1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes."
+
+Visual: the six numbered rows, then a row of five large numbers across the bottom (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage).
+
+## Slide 8. The scorecard
 
 **Title:** All nine success metrics met.
 
@@ -125,7 +143,7 @@ Speaker note: read the met rows fast, then slow down on the last two: "These two
 
 Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
-## Slide 8. What ten people learned
+## Slide 9. What ten people learned
 
 **Title:** Ten people who had never seen it: what they learned
 
@@ -140,24 +158,21 @@ Speaker note: twenty seconds. Point at the chart: every bar that had room went u
 
 Visual: the chart on the left in two theme colors with a legend, the three quote cards on the right, the hero number under the chart and the promise in a tinted card under the quotes. Source: `docs/user-test/results.md`.
 
-## Slide 9. What went wrong and what we changed
+## Slide 10. Where the AI was most and least effective
 
-**Title:** Four times the AI looked right and was wrong
+**Title:** Where the AI was most and least effective, and what we changed
 
-Subtitle line: each one passed CI and looked healthy; a person caught it; the right column is the rule added so it cannot happen again. Rows: misspelled model key; checker fooled by wording; test that tested nothing; no code review.
+On-slide text (three columns):
 
-On-slide text:
+- Most effective. Volume with discipline: a plan scheduled for five weeks landed in one day, sixteen agents, every merge gated on lint, two test suites and the free evals. Tests from examples: about 5,400 tests written by agents from the specs' worked examples; one property test found a W-4 case the spec itself had wrong. Testing production like a person: four Claude in Chrome passes found 79 bugs that green CI had passed over.
+- Least effective. Failures that looked like success: a misspelled key left production a day with no model, and every fallback worked, so nothing looked wrong until a person checked. Right numbers, wrong sentence: a verified W-4 explanation called a planned withholding the current one; every number passed the check. Context it was never given: ATM withdrawals labeled as transfers for three prompt versions; two agents revised the same migration parent because no brief named the head.
+- What we changed. Fail loudly: the server refuses to start without a valid model key. Show the model the truth: the stub's real figure goes into the explain context; prompts are versioned, never edited, each with a live baseline. Reproduce every bug end to end, the way a user hits it, kept as a regression test that must fail first with the fix off. Write the context down: briefs name the migration head and a private database; someone other than the author reads every branch.
 
-- `ABTHROPIC_API_KEY`: production ran a day with no model and looked healthy. Now it refuses to start without the key.
-- A verified explanation misled: every number matched, but a planned withholding was called the one in effect. Fix: the stub's figure in the context, plus a judge that reads framing.
-- A regression test passed with the fix removed. Fix: make it fail first, then check its own precondition.
-- 132 of 133 merged PRs carry no GitHub review, against our own spec. Fix: cross-review by reading from November 26; the first reviews caught three things the gates passed. Branch protection next time.
+Speaker note: script part 4, the three columns in order. The right column is how the approach adapted.
 
-Speaker note: script part 4, the four examples and the "how the approach adapted" sentence: briefs name the migration head and a private database; prompts are versioned; every bug is reproduced end to end; someone other than the author reads every branch.
+Visual: three columns with colored headers (green, amber, blue), each a card with three or four short paragraphs led by a bold phrase. Source: report section 7.
 
-Visual: four short rows, each with a one-word label on the left (Key, Verifier, Test, Review) and the before and after on the right. Optional small screenshot: the issue 181 explanation text with $423.16 beside the stub's $272.44.
-
-## Slide 10. What is next
+## Slide 11. What is next
 
 **Title:** What is next
 
