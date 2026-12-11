@@ -6,7 +6,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { viewerPause } from './capture';
 
 /*
- * The alpha demo's recording helpers (capture-demo.spec.ts): a caption that
+ * The demo's recording helpers (capture-demo.spec.ts): a caption that
  * names each scene, an animated pointer that travels to each action, smooth
  * scrolling, and the conversion of Playwright's WebM to a small H.264 MP4.
  * The caption and the pointer are Playwright's screencast overlays: drawn
@@ -16,10 +16,10 @@ import { viewerPause } from './capture';
 /** The recording's frame and window: 720p, the desktop width the product targets. */
 export const DEMO_SIZE = { width: 1280, height: 720 };
 
-/** Where the MP4 goes: the alpha document's folder, or E2E_DEMO_MP4 (a local run's scratch file). */
+/** Where the MP4 goes: the final report's folder, or E2E_DEMO_MP4 (a local run's scratch file). */
 export const DEMO_MP4 = path.resolve(
   process.env.E2E_DEMO_MP4?.trim() ||
-    path.join(__dirname, '..', '..', '..', 'docs', 'alpha', 'alpha-demo.mp4'),
+    path.join(__dirname, '..', '..', '..', 'docs', 'final', 'final-demo.mp4'),
 );
 
 /** Homebrew's ffmpeg by default; FFMPEG overrides it. */
