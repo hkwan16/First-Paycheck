@@ -80,12 +80,12 @@ Sources: `api/llm/gateway.py` (six public methods, three used by the app), `api/
 On-slide text:
 
 - first-paycheck-silk.vercel.app
-- Link, Confirm, Spending, Decisions, Why, Plan and Check-in
-- Synthetic data. Plaid sandbox.
+- Six screens: Link, Confirm, Spending, Decisions, Why, Check-in. Synthetic data from the Plaid sandbox; every number from tested code.
+- Four numbered chips, one per stop on the click path, each with a one-line caption: 1 Confirm the pay stub (proposed fields beside the redacted stub; the math must add up); 2 Decide the 401(k) (slide the contribution; every figure recomputed by tested code); 3 Read Why (written from the numbers; each number and citation checked); 4 Open the check-in (did the decisions take effect? what changed this month).
 
-Speaker note: switch to the browser window. Follow the numbered click path in `script.md` part 2. This slide stays behind the browser; if production fails, advance to the backup screenshots behind it (slides 4a to 4f, hidden in the deck's navigation, shown only on failure).
+Speaker note: switch to the browser window. Follow the numbered click path in `script.md` part 2; the four chips are the four stops. This slide stays behind the browser; if production fails, play `docs/final/final-demo.mp4` first, then advance to the backup screenshots behind this slide (slides 12 to 17, hidden in the deck's navigation, shown only on failure).
 
-Visual: the three lines centered on a plain background. Behind it, six hidden backup slides, one screenshot each, full bleed with a one-line caption: `01-link-accounts.jpg`, `03-confirm-review.jpg`, `05-spending-cash-flow.jpg`, `07-decisions-401k.jpg`, `09-why-verified.jpg`, `12-check-in-cash-flow.jpg`. The recording `docs/alpha/alpha-demo.mp4` is the first fallback; these are the second.
+Visual: the address and the six-screens line, then the four chips in a row with arrows between them and the captions beneath, on a plain dark background. Behind it, six hidden backup slides, one screenshot each, full bleed with a one-line caption: `01-link-accounts.jpg`, `03-confirm-review.jpg`, `05-spending-cash-flow.jpg`, `07-decisions-401k.jpg`, `09-why-verified.jpg`, `12-check-in-cash-flow.jpg`. The recording `docs/final/final-demo.mp4` is the first fallback; these are the second.
 
 ## Slide 6. Which AI tools we used
 
@@ -127,6 +127,8 @@ Visual: a six-chip pipeline with icons above the chips, captions below, a return
 
 **Title:** All nine success metrics met.
 
+Subtitle under the title: nine targets set in the October proposal and technical spec. Seven are measured by eval suites in CI on every run; two needed people and were measured by a ten-person user test on December 9 and 10.
+
 On-slide text (as a table):
 
 | Metric | Target | Measured |
@@ -145,7 +147,7 @@ Footer line: Coverage 98% of statements on the API, 97.7% on the web.
 
 Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Ten people who had never seen the app went through setup; all ten finished in one sitting, so that one is met. The quiz went from 2.3 to 4.5 out of 5, a gain of 2.2 against 2, so that one is met too, and the next slide says why we call the margin thin."
 
-Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
+Visual: the subtitle, then the table with the seven CI rows in the confirmed tone and the two user-test rows in a second tone; three stat tiles on the right (7 of 9 met by the eval suites in CI; 10 of 10 finished setup in one sitting; +2.2 quiz gain against +2.0); a one-line source note under the table.
 
 ## Slide 9. What ten people learned
 
