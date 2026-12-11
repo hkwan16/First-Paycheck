@@ -10,7 +10,7 @@ Logistics checklist, in order:
 - [ ] Laptop, charger, phone hotspot turned on and tested once as a second network.
 - [ ] 6:45. Warm the API: `curl https://first-paycheck-api.onrender.com/health`. The Render free instance sleeps after 15 idle minutes, so run it again every few minutes while waiting, and once more right before we are graded. The answer names the commit, the migration and a live worker.
 - [ ] Sign in as the synthetic test user in advance. Open <https://first-paycheck-silk.vercel.app/setup/link> and check that the seven sandbox accounts and the documents list are on screen.
-- [ ] Have `docs/alpha/alpha-demo.mp4` (111 seconds, recorded from production November 1) downloaded to the desktop and opened once in a player, paused at the first frame. The screenshots in `docs/alpha/screenshots/` are the second fallback and sit behind the demo slide in the deck.
+- [ ] Have `docs/final/final-demo.mp4` (109 seconds, recorded from production December 6, all seven screens with captions) downloaded to the desktop and opened once in a player, paused at the first frame. The screenshots in `docs/final/screenshots/` are the second fallback and sit behind the demo slide in the deck.
 - [ ] One browser window, Chrome, 1280 wide or wider, zoom at 125% so the back row can read the tiles. The deck in a second window, not a tab. No other tabs, bookmarks bar hidden, notifications off.
 - [ ] Check that the test user has an unconfirmed Acme pay stub waiting on the Link page. If not, upload it (`web/e2e/support/capture.ts` holds the fixture) before 6:50 so the worker has read it by the time we present.
 - [ ] Check what the 401(k) slider is saved at. We move it to 4% (or to 5% if 4% is saved) so there is a version to save.
@@ -39,7 +39,7 @@ Our user is in their first 30 days at a first salaried job with benefits. They h
 
 We proposed nine features: bank sync and a spending map, a paycheck decoder, an emergency fund goal, a 401(k) match optimizer, a health plan comparison, a W-4 walkthrough, verified explanations, a saved plan with a calendar, and a monthly check-in. All nine are in production.
 
-We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need a user test. We will come back to the scorecard.
+We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and three people measured them this afternoon. We will come back to the scorecard.
 
 Three rules hold the system together. All money math lives in tested Python over integer cents, with no model in it. One module may call Claude, and it sends redacted content only. Everything the model produces is a proposal until the person confirms it.
 
@@ -77,7 +77,7 @@ Also open on November 27: PR #277 (issue 265) gives a loan a checkbox instead of
 
 | What happens | What to do |
 |---|---|
-| The API is asleep (skeletons for a minute, or `/health` times out) | Say: "The API runs on a free instance that sleeps when idle; here is the same path recorded from production on November 1." Switch to `alpha-demo.mp4` and narrate steps 1 to 6 over it. Keep the curl running in a terminal; if it answers before the Why step, go back to the live app for Why onward. |
+| The API is asleep (skeletons for a minute, or `/health` times out) | Say: "The API runs on a free instance that sleeps when idle; here is the same path recorded from production on December 6." Switch to `final-demo.mp4` and narrate steps 1 to 6 over it. Keep the curl running in a terminal; if it answers before the Why step, go back to the live app for Why onward. |
 | The explanation is not written ("No explanation yet") | Click Write the explanation. While it runs, about 20 seconds, talk through the verifier: the model writes from the calculator's numbers and the retrieved IRS passages; plain code checks every number against a calculator output and every citation against the retrieval set; one retry, then a flagged fallback showing the calculator's own result. If it falls back, say so: "That is the fallback working as designed," and click Try again. |
 | Plaid Link's iframe is slow or does not open | We never open Plaid Link on stage. If someone asks to see it, say the sandbox link runs through a non-production route and the accounts on the Link page came through it. Skip to the already-linked accounts. |
 | Wi-Fi drops | Switch to the phone hotspot (checked at 6:30). If the app does not come back in 30 seconds, go to the recording. |
@@ -124,8 +124,8 @@ Fifty pull requests without a review. The spec promised a review on every PR. Th
 
 How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
 
-What is next: run the user test for the two unmeasured metrics, apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
+What is next: run the user test again with more people and act on it, apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
 
 Thank you. We are happy to take questions.
 
-**Rushed (0:55):** scorecard in two sentences (seven of nine met, two need a user test), two failures (the key and the verifier), then the review gap and what is next in one sentence each.
+**Rushed (0:55):** scorecard in two sentences (nine of nine met, two of them by three people this afternoon), two failures (the key and the verifier), then the review gap and what is next in one sentence each.

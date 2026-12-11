@@ -82,9 +82,7 @@ Visual: a row of five large numbers across the bottom (781 commits, about 5,000 
 
 ## Slide 6. The scorecard
 
-<!-- USER TEST: if the moderated test runs before December 10, replace the two "Not measured" rows with the results from docs/user-test/results.md and change "seven met, two unmeasured" to the new count here and in script.md part 4. -->
-
-**Title:** Nine metrics. Seven met. Two need people.
+**Title:** Nine metrics. Nine met. Two of them by people.
 
 On-slide text (as a table):
 
@@ -97,14 +95,14 @@ On-slide text (as a table):
 | Check-in findings | 100% | 22 of 22 scenarios |
 | Explanations citing a source | 100% | 1.0 on 43 decisions |
 | Fallback rate | at most 5% | 0% |
-| Setup in two sittings | 80% of users | Not measured |
-| Understanding gain | +2 points | Not measured |
+| Setup in two sittings | 80% of users | 3 of 3 in one sitting (user test, Dec 10) |
+| Understanding gain | +2 points | +2.7 over 3 participants (user test, Dec 10) |
 
 Footer line: Coverage 98% of statements on the API, 97.6% on the web.
 
-Speaker note: read the met rows fast, then slow down on the two unmeasured rows: "They need people, not CI. The test kit is written and has not run. We say so rather than claim it."
+Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Three people who had never seen the app went through setup this afternoon; all three finished in one sitting without a hint, and the quiz went from 2.0 right to 4.7 out of 5. Three is a small sample and we say so."
 
-Visual: the table, with the seven met rows in the confirmed tone and the two unmeasured rows in a neutral grey. Nothing else on the slide.
+Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
 ## Slide 7. What went wrong and what we changed
 
@@ -127,7 +125,7 @@ Visual: four short rows, each with a one-word label on the left (Key, Verifier, 
 
 On-slide text:
 
-- Run the moderated user test for the two unmeasured metrics (5 to 8 people, kit in `docs/user-test/`).
+- Run the user test again with 5 to 8 people and act on it: a "what to have ready" line before setup (kit in `docs/user-test/`).
 - Apply for Plaid production access; the pipeline does not change.
 - Design and test for phones; the product is desktop only since November 1.
 - The savings priority ladder, then an employer version as a financial-wellness benefit.

@@ -1847,3 +1847,21 @@ when it describes another fact such as pay-stub withholding.
 **Fix:** The eight PRs above, each with hkwan16 requested as reviewer, none merged by the session.
 
 **Time saved or lost:** Not measured.
+
+## 2026-12-10: the user test, run paperless, and its results in every deliverable
+
+**Task:** Run the moderated user test from `docs/user-test/` on the submission day with three participants and no printer, score it, and put the two measured metrics into the results page, the final report, the deck, the demo script and the presenter briefing.
+
+**Tool:** Claude Code (Fable 5.1), one session, no subagents; `score.py` from the course folder's kit for the numbers.
+
+**Prompt or skill:** "Let's start the test user, give me instructions"; then the answers and task outcomes typed into the chat as each session finished; then "Are there any additional things we need for our final report?"
+
+**What it produced:** Per-participant PDF folders (persona card with its own test account, two consent copies, Before and After quizzes, observation sheet, each pre-filled with the participant number and date); a `sessions.csv` filled row by row from the chat; the scoring sheet (gain +2.7, 3 of 3 in one sitting); `docs/user-test/results.md` written from the template; the two scorecard rows and a paragraph in the report, slide 6, the script's part 4 and nine passages of the briefing; the three test accounts deleted through `DELETE /me` afterwards.
+
+**What was wrong:** The agent assumed task 8 was done because a participant mentioned the plan PDF, and marked it before asking; it also first wrote the accounts as deleted when they had been kept. One participant went past the scripted tasks into the health plan step and signed in to a real insurer account, outside the consent's synthetic-data rule; the kit has no benefits document for the persona, so the step invites that.
+
+**How it was caught:** Both assumptions were put to the facilitator as questions and corrected before the results page was written; the account deletion was then done through the app's own route and confirmed by the sign-in check. The protocol slip was reported by the facilitator in the debrief.
+
+**Fix:** The results page records the day as it ran (verbal consent, no times, no recordings, three participants under the kit's five to eight) and the slip as a finding: add a "what to have ready" line before setup, and a benefits summary fixture to the kit so the health plan step can be scripted next time.
+
+**Time saved or lost:** Not measured. The scoring, the results page and the five rebuilt deliverables took about an hour of session time after the last participant.
