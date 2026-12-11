@@ -1,6 +1,6 @@
 # First Paycheck: slide outline
 
-Eight slides for the December 10 demo. Each has a title, the on-slide text (three to five lines, large type), the speaker note (what to say, matching `script.md`) and the visual. Build the deck from this file in Google Slides or Keynote and export to PDF. Screenshots are in `docs/alpha/screenshots/`; the architecture diagram is the first Mermaid block in `docs/technical-spec.md` section 1, rendered to an image.
+Nine slides for the December 10 demo. Each has a title, the on-slide text (three to five lines, large type), the speaker note (what to say, matching `script.md`) and the visual. Build the deck from this file in Google Slides or Keynote and export to PDF. Screenshots are in `docs/alpha/screenshots/`; the architecture diagram is the first Mermaid block in `docs/technical-spec.md` section 1, rendered to an image.
 
 ## Slide 1. Title
 
@@ -76,9 +76,9 @@ On-slide text:
 - Claude in Chrome clicked through production four times: 79 issues found with CI green.
 - 11 eval suites with measured baselines; a released prompt is never edited.
 
-Speaker note: script part 3. Close with the numbers line: "781 commits, about 5,000 tests, 36 AI log entries, 79 production bugs found by AI-driven passes."
+Speaker note: script part 3. Close with the numbers line: "1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes."
 
-Visual: a row of five large numbers across the bottom (781 commits, about 5,000 tests, 36 AI log entries, 79 production bugs, 98% and 97.6% coverage). Above it the five bullets. Optional: a small screenshot of a `docs/ai-log.md` entry heading.
+Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage). Above it the five bullets. Optional: a small screenshot of a `docs/ai-log.md` entry heading.
 
 ## Slide 6. The scorecard
 
@@ -91,20 +91,35 @@ On-slide text (as a table):
 | Extraction accuracy | 95% | 1.0 over 39 documents, 442 fields |
 | Categorization accuracy | 90% | 1.0 over 547 rows |
 | Recurring detection | 90% precision and recall | 1.0 precision, 0.95 recall |
-| Calculator correctness | 100% | 46 of 46 spec examples |
+| Calculator correctness | 100% | 50 of 50 spec examples |
 | Check-in findings | 100% | 22 of 22 scenarios |
 | Explanations citing a source | 100% | 1.0 on 43 decisions |
 | Fallback rate | at most 5% | 0% |
 | Setup in two sittings | 80% of users | 3 of 3 in one sitting (user test, Dec 10) |
 | Understanding gain | +2 points | +2.7 over 3 participants (user test, Dec 10) |
 
-Footer line: Coverage 98% of statements on the API, 97.6% on the web.
+Footer line: Coverage 98% of statements on the API, 97.7% on the web.
 
 Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Three people who had never seen the app went through setup this afternoon; all three finished in one sitting without a hint, and the quiz went from 2.0 right to 4.7 out of 5. Three is a small sample and we say so."
 
 Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
-## Slide 7. What went wrong and what we changed
+## Slide 7. What three people learned
+
+**Title:** Three people who had never seen it: what they learned
+
+On-slide text:
+
+- A clustered column chart, quiz score out of 5 before and after setup: P01 5 to 5, P02 0 to 5, P03 1 to 4.
+- 2.0 to 4.7 average, a gain of +2.7 against a +2.0 target; three of three finished setup in one sitting, no hints, synthetic data.
+- Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P03 felt informed; would like help choosing a retirement plan, linked together in one place.
+- The proposal's promise, October 2026: users leave with a setup plan and the understanding to make the next decision themselves.
+
+Speaker note: twenty seconds. Point at the chart: two started near zero and finished at five and four; the third already knew the material. One line of what they said; the one problem raised is the missing "what to have ready" line. n is 3, below the kit's 5 to 8, and we say so. Then the promise: education, not advice.
+
+Visual: the chart on the left in two theme colors with a legend, the three quote cards on the right, the hero number under the chart and the promise in a tinted card under the quotes. Source: `docs/user-test/results.md`.
+
+## Slide 8. What went wrong and what we changed
 
 **Title:** Four failures a person had to notice
 
@@ -113,24 +128,24 @@ On-slide text:
 - `ABTHROPIC_API_KEY`: production ran a day with no model and looked healthy. Now it refuses to start without the key.
 - A verified explanation misled: every number matched, but a planned withholding was called the one in effect. Fix: the stub's figure in the context, plus a judge that reads framing.
 - A regression test passed with the fix removed. Fix: make it fail first, then check its own precondition.
-- Fifty PRs merged without a review, against our own spec. Fix: cross-review from November 26; the first reviews caught three things the gates passed.
+- 132 of 133 merged PRs carry no GitHub review, against our own spec. Fix: cross-review by reading from November 26; the first reviews caught three things the gates passed. Branch protection next time.
 
 Speaker note: script part 4, the four examples and the "how the approach adapted" sentence: briefs name the migration head and a private database; prompts are versioned; every bug is reproduced end to end; someone other than the author reads every branch.
 
 Visual: four short rows, each with a one-word label on the left (Key, Verifier, Test, Review) and the before and after on the right. Optional small screenshot: the issue 181 explanation text with $423.16 beside the stub's $272.44.
 
-## Slide 8. What is next
+## Slide 9. What is next
 
 **Title:** What is next
 
 On-slide text:
 
-- Run the user test again with 5 to 8 people and act on it: a "what to have ready" line before setup (kit in `docs/user-test/`).
-- Apply for Plaid production access; the pipeline does not change.
-- Design and test for phones; the product is desktop only since November 1.
+- Run the user test again with 5 to 8 people; add the "what to have ready" line before setup (kit in `docs/user-test/`).
+- Teach what the participants asked for next: retirement plan choices and family tax planning. Cited, not advice.
+- Plaid production access, and a phone layout; the product is desktop only since November 1.
 - The savings priority ladder, then an employer version as a financial-wellness benefit.
 - github.com/hkwan16/First-Paycheck
 
 Speaker note: one sentence each, then "Thank you. We are happy to take questions."
 
-Visual: the five lines, the repo URL and the app URL large at the bottom. Optional: `10-plan.jpg` faded behind as a backdrop.
+Visual: the four lines, the repo URL and the app URL large at the bottom. Optional: `10-plan.jpg` faded behind as a backdrop.

@@ -100,15 +100,17 @@ QA with Claude in Chrome. Four passes clicked through production as the test use
 
 Evals with baselines. Eleven suites, six free and five with the live model, each with a measured baseline and a tolerance per case. A released prompt is never edited; a new version gets its own baseline.
 
-The numbers: 781 commits, about 5,000 tests, 36 AI log entries, 79 production bugs found by AI-driven passes, coverage 98% on the API and 97.6% on the web.
+The numbers: 1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes, coverage 98% on the API and 97.7% on the web.
 
 **Rushed (0:50):** say the three rules in one sentence, then parallel agents and the Chrome QA, then the numbers line.
 
 ## Part 4. Reflection and learnings (1:15)
 
-Slides 6 to 8.
+Slides 6 to 9.
 
-The scorecard. Nine metrics, seven met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 46 of 46 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. Two are unmeasured: setup in two sittings and an understanding gain. They need people, and the moderated test kit is written but has not run. We say so rather than claim it.
+The scorecard. Nine metrics, nine met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. The last two need people, not CI: three people who had never seen the app went through setup this afternoon, all three finished in one sitting without a hint, and the quiz went from 2.0 right to 4.7 out of 5 against a +2.0 target.
+
+What they learned (slide 7). Two of the three started at zero and one right out of five and finished at five and four; the third knew the material already and stayed at five. What gave them confidence, in their words, was the explanations and the cited documents; one kept the PDF plan for their records. The one problem raised: the setup page does not say which documents to have ready. Three is a small sample, below the kit's five to eight, and we say so. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; this is the first evidence for it.
 
 Where the AI tools were most effective: volume with discipline. A five-week plan landed in a day, every merge gated, and testing production like a person found bugs that unit tests passed over.
 
@@ -120,11 +122,11 @@ The verifier that accepted a misleading explanation. The W-4 explanation said $4
 
 The test that tested nothing. A regression test for a scroll bug passed at desktop width with the fix removed. A scan of window heights found the bug only between 625 and 675 pixels tall. The test now runs there and checks its own precondition.
 
-Fifty pull requests without a review. The spec promised a review on every PR. The first fifty were merged by their author with none. Cross-review started on November 26, and the first reviews caught three things the gates had passed.
+Pull requests without a review. The spec promised a review on every PR; 132 of 133 merged carry no GitHub review. Cross-review by reading started on November 26, and the first reviews caught three things the gates had passed.
 
 How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
 
-What is next: run the user test again with more people and act on it, apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
+What is next: run the user test again with more people and act on it, teach the two topics the participants asked for next (retirement plan choices and family tax planning, cited and still not advice), apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
 
 Thank you. We are happy to take questions.
 

@@ -84,8 +84,9 @@ Notes on the numbers:
 - No fallback was used and nothing broke.
 - P01 continued past the scripted tasks into the health plan step on their own and signed in to a
   real insurer account to find plan figures. That is outside the protocol (the consent asks for
-  synthetic data only). The test accounts were kept after the sessions and are deleted on the evening of December 10, before
-  submission; nothing from them was copied anywhere.
+  synthetic data only). The test accounts were kept until the sessions were written up and were deleted through the
+  app's own account-deletion route on the evening of December 10, before submission; nothing from
+  them was copied anywhere.
 
 ## 4. Top problems
 
