@@ -111,17 +111,15 @@ On-slide text: six steps left to right, each a colored chip with a caption, with
 1. Spec (person): inputs, outputs, numbered rules and hand-worked examples; 19 of them.
 2. Brief (person): one per issue; the files, the migration to build on, a private test database, the definition of done.
 3. Agent builds (AI): a Claude Code subagent in its own copy of the repo writes the failing test from the spec's example, then the code.
-4. Gate (automated): lint, 5,432 tests and the free eval suites on every pull request; no agent can skip it.
+4. Gate (automated): lint, 5,432 tests and the free evals on every pull request; the `CLAUDE.md` rules are enforced here, not by the prompt.
 5. Review, merge (person): someone other than the author reads the diff, then merges; merging to main deploys.
 6. AI tests production (AI): Claude in Chrome clicks through the live site as a user; each finding becomes an issue, and the loop runs again.
 
-Two standing rules under the loop: the eight `CLAUDE.md` rules are enforced by tests and lint rather than by the prompt (a boundary test fails if a calculator imports anything beyond the standard library; pre-commit rejects an em dash); prompts are versioned, never edited, each version with its own measured baseline across eleven eval suites.
-
 Bottom: the five large numbers (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage).
 
-Speaker note: script part 3, second half. Walk the loop left to right, point out the colors, then the two rules, then the numbers line.
+Speaker note: script part 3, second half. Walk the loop left to right, point out the colors, say that prompts are versioned and never edited, then the numbers line.
 
-Visual: a six-chip pipeline with icons above the chips, captions below, a return line underneath labeled "what the tester finds goes back into a spec or an issue", two tinted rule cards, and the stats row.
+Visual: a six-chip pipeline with icons above the chips, captions below, a return line underneath labeled "and the finding goes back into a spec or an issue", a one-line color legend, and the stats row.
 
 ## Slide 8. The scorecard
 
@@ -168,16 +166,16 @@ Visual: the chart on the left in two theme colors with a legend, the three quote
 
 On-slide text:
 
-- Most effective, three green tiles. Building fast, with checks: sixteen agents built eight milestones in one day; every merge still had to pass lint and the full test suite first. Writing the tests: the agents wrote about 5,400 tests from the worked examples in our specs; one of those tests found a mistake in our own spec. Testing the live app like a user: Claude in Chrome clicked through the real site four times and found 79 bugs that the automated tests had missed.
+- Most effective, three green tiles, each led by a number. 1 day, building fast with checks: sixteen agents built eight milestones on October 21; API tests went from 733 to 1,922 that day, and every merge still passed lint and the full suite first. 5,432, writing the tests: all written by agents from the worked examples in our specs; one property test found a mistake in our own spec before any user could. 79, testing the live app like a user: bugs found by Claude in Chrome clicking through the real site four times, each time with every automated check green.
 - Least effective: three times it failed quietly, and what we changed each time. A table with columns "What went wrong", "Why it looked fine", "What we changed":
   1. The model's API key was misspelled on the server; the app ran for a day with no AI at all. Every fallback worked as designed, so the app looked healthy. The server now refuses to start without a valid key.
   2. A verified explanation said a planned tax withholding was already in effect. Every number in it was correct; only the sentence was wrong, and the checker checks numbers. The model now sees the real figure from the pay stub; in the eval suite, a second model judges the wording.
-  3. Agents did exactly what they were told and still broke things: two edited the same database migration; the categorizer called ATM cash a transfer for three prompt versions. Nothing in the brief or the prompt said otherwise. Every brief now names the files, the migration to build on and a private test database; a prompt is never edited, it gets a new version and a fresh measurement.
-- Closing line: the habit all three left behind is to reproduce every bug the way a user hits it, with a test that fails before the fix and passes after.
+  3. An agent's regression test for a scrolling bug still passed with the fix switched off; the bug only showed in windows 625 to 675 pixels tall. The test was green, so the fix looked proven. Every fix must fail its test first with the fix off, and the test checks its own setup; reproduce every bug the way a user hits it.
+- Closing line: when an agent broke something it had never been told, the brief or the prompt grew a line; briefs now name the files and the migration to build on, and a prompt gets a new version and a fresh measurement, never an edit.
 
 Speaker note: script part 4. Top row in one breath, then each table row left to right: what went wrong, why nobody noticed, what changed.
 
-Visual: three light-green tiles with icons across the top; below, a three-column table with an amber icon per row and the "what we changed" cells in tinted cards; one italic closing line. Source: report section 7.
+Visual: three light-green tiles with a large number each across the top; below, a three-column table with an amber icon per row and the "what we changed" cells in tinted cards; one italic closing line. Source: report section 7.
 
 ## Slide 11. What is next
 
