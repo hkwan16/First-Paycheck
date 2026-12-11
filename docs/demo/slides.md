@@ -44,11 +44,11 @@ Visual: a table on the right with the nine proposal features, each with a check 
 
 Six boxes with Feather icons, the server in the middle, horizontal arrows with small labels:
 
-- The website (Next.js on Vercel): what you see and click; link a bank, upload a pay stub, confirm fields, pick a decision, read the check-in. It shows numbers and never calculates them. Arrow to the server: your token on each call.
-- Sign-in (Supabase Auth): logs you in and gives the website a signed token; the website sends it with every request and the server checks it before doing anything. Arrow to the server: token checked each call.
+- The website (Next.js on Vercel): what you see and click; link a bank, upload a pay stub, confirm fields, pick a decision, read the check-in. It shows numbers and never calculates them. Arrow to the server: sends your token.
+- Sign-in (Supabase Auth): logs you in and gives the website a signed token; the website sends it with every request and the server checks it before doing anything. Arrow to the server: token checked.
 - The server (FastAPI on Render, plus a background worker): does the work, and everything runs as you, so it can only touch your rows. Reads your documents (the worker does it); runs the calculators (tax, 401(k) match, health plan, W-4, emergency fund; plain tested code, whole cents); finds recurring charges and builds the monthly check-in; drafts an explanation of each decision and checks it number by number; talks to the AI through one module, the gateway, and nothing else may (in blue).
-- The database (Postgres on Supabase): accounts, transactions, pay stubs, decisions, check-ins, and a log of every AI call (cost, never text). The database itself ensures each person reads only their own rows. Arrow from the server: as you, never as admin.
-- Plaid: bank data, sandbox in the demo. Arrow: bank transactions.
+- The database (Postgres on Supabase): accounts, transactions, pay stubs, decisions, check-ins, and a log of every AI call (cost, never text). The database itself ensures each person reads only their own rows. Arrow from the server: as you, never admin.
+- Plaid: bank data, sandbox in the demo. Arrow: bank data.
 - Claude, Sonnet 5.5 (blue): the AI, redacted text only. Arrow: 3 jobs, next slide.
 
 Dark strip at the bottom, "One request, start to finish": you click; the website calls the server and sends your token; the server checks the token, reads the database as you, runs plain code and answers; the website shows the result. The AI is involved only in the three jobs on the next slide, and every answer is a proposal until you confirm it.
