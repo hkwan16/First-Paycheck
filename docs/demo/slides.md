@@ -1,5 +1,7 @@
 # First Paycheck: slide outline
 
+Note, December 10: the built deck carries shortened wording of the text below (one line per point where this file has a sentence or two), and its speaker notes are short cues per slide; `script.md` holds the full talk.
+
 Nine slides for the December 10 demo. Each has a title, the on-slide text (three to five lines, large type), the speaker note (what to say, matching `script.md`) and the visual. Build the deck from this file in Google Slides or Keynote and export to PDF. Screenshots are in `docs/alpha/screenshots/`; the architecture diagram is the first Mermaid block in `docs/technical-spec.md` section 1, rendered to an image.
 
 ## Slide 1. Title
