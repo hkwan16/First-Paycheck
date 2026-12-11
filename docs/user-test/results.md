@@ -13,7 +13,10 @@ How the sessions differed from the kit: there was no printer, so the consent was
 agreed verbally; the quizzes were answered privately on the device and read back to the note taker;
 task times were not kept; no screen was recorded. The December 9 rows were entered into the CSV
 from the facilitator's notes on December 10, and the test accounts those seven used were not
-recorded. The scoring is unaffected. The time column is empty below rather than estimated.
+recorded; on the evening of December 10 the facilitator re-read the notes and corrected P09's task
+outcomes and six after-round answers (P04, P07, P09, P10). The numbers below are from the corrected
+rows. The format changes do not affect the scoring. The time column is empty below rather than
+estimated.
 
 ## 1. Scoring sheet
 
@@ -26,14 +29,14 @@ or H on the observation sheet.
 | P01         | 5            | 5           | +0   | 4.8               | 5.0              | Y                 | none           |
 | P02         | 0            | 5           | +5   | 2.2               | 3.0              | Y                 | none           |
 | P03         | 1            | 4           | +3   | 3.6               | 3.0              | Y                 | none           |
-| P04         | 1            | 3           | +2   | 3.6               | 3.2              | Y                 | none           |
+| P04         | 1            | 5           | +4   | 3.6               | 5.0              | Y                 | none           |
 | P05         | 1            | 3           | +2   | 2.2               | 3.6              | Y                 | none           |
 | P06         | 4            | 5           | +1   | 3.4               | 4.2              | Y                 | none           |
-| P07         | 2            | 4           | +2   | 3.4               | 3.6              | Y                 | none           |
+| P07         | 2            | 5           | +3   | 3.4               | 3.6              | Y                 | none           |
 | P08         | 3            | 4           | +1   | 2.6               | 3.8              | Y                 | none           |
-| P09         | 2            | 2           | +0   | 3.2               | 3.2              | Y                 | none           |
-| P10         | 4            | 4           | +0   | 3.4               | 3.6              | Y                 | none           |
-| **Average** | 2.3          | 3.9         | +1.6 | 3.2               | 3.6              | **Share Y:** 100% (10 of 10) | |
+| P09         | 2            | 4           | +2   | 3.2               | 3.2              | Y                 | none           |
+| P10         | 4            | 5           | +1   | 3.4               | 3.6              | Y                 | none           |
+| **Average** | 2.3          | 4.5         | +2.2 | 3.2               | 3.8              | **Share Y:** 100% (10 of 10) | |
 
 Per question, how many people got it right in each round. The tasks reach only the 401(k) decision,
 so questions 1 and 2 are the ones the session teaches; the gains on 3 to 5 happened but cannot be
@@ -42,15 +45,16 @@ credited to a screen the tasks showed.
 | Question          | Right before (of 10) | Right after (of 10) | Taught by                |
 | ----------------- | -------------------- | ------------------- | ------------------------ |
 | 1. 401(k) match   | 3                    | 9                   | 401(k) step and Why page |
-| 2. Pre-tax        | 3                    | 9                   | 401(k) result rows       |
-| 3. W-4 Step 4(c)  | 6                    | 7                   | not reached              |
+| 2. Pre-tax        | 3                    | 10                  | 401(k) result rows       |
+| 3. W-4 Step 4(c)  | 6                    | 8                   | not reached              |
 | 4. Emergency fund | 7                    | 8                   | not reached              |
-| 5. HDHP           | 4                    | 6                   | not reached              |
+| 5. HDHP           | 4                    | 10                  | not reached              |
 
-On the two taught questions alone the average gain is +1.2 of a possible +2.0 (P01 +0, P02 +2,
-P03 +2, P04 +2, P05 +2, P06 +1, P07 +2, P08 +1, P09 +0, P10 +0). Three rows had little or no room
-to gain: P01 answered all five correctly before touching the app, P06 and P10 answered four. P09
-finished every task and answered the same way in both rounds.
+On the two taught questions alone the average gain is +1.3 of a possible +2.0 (P01 +0, P02 +2,
+P03 +2, P04 +2, P05 +2, P06 +1, P07 +2, P08 +1, P09 +1, P10 +0). Three rows had little room to
+gain: P01 answered all five correctly before touching the app, P06 and P10 answered four and
+finished at five. Questions 3 to 5 rose as well (6 to 8, 7 to 8, 4 to 10) although no task reaches
+those steps; the session cannot take credit for that part of the gain.
 
 ## 2. Time per task
 
@@ -80,7 +84,7 @@ page that was reached showed the verified note.
 
 | Metric (technical spec, section 5)   | Target | Result                                        | Met?  |
 | ------------------------------------ | ------ | --------------------------------------------- | ----- |
-| Understanding gain                   | +2.0   | average gain +1.6 (n = 10)                    | N     |
+| Understanding gain                   | +2.0   | average gain +2.2 (n = 10)                    | Y     |
 | Setup finished in 2 sittings or less | 80%    | 10 of 10 finished in one sitting = 100%       | Y     |
 
 How to compute them:
@@ -92,14 +96,18 @@ How to compute them:
 
 Notes on the numbers:
 
-- The gain misses the target by 0.4 of a point. Of the ten, three started at 4 or 5 of 5 and had
-  little room to gain, and one (P09) answered identically in both rounds. On the three
-  December 10 participants alone the gain was +2.7; on the seven December 9 participants it was
-  +1.1. Both groups are reported together because both were run under the same protocol.
-- On the two questions the tasks teach, 3 of 10 were right before and 9 of 10 after. The quiz's
-  other three questions cover steps (W-4, emergency fund, health plan) the tasks do not reach, and a
-  +2.0 average on a five-question quiz is hard to reach through two of its questions. The next run
-  should either extend the tasks to those steps or score the taught questions separately.
+- The gain clears the target by 0.2 of a point. Of the ten, three started at 4 or 5 of 5 and had
+  little room to gain; everyone else gained at least 1. On the three December 10 participants alone
+  the gain was +2.7; on the seven December 9 participants it was +2.0. Both groups are reported
+  together because both were run under the same protocol.
+- On the two questions the tasks teach, 3 of 10 were right before and 9 and 10 of 10 after. The
+  quiz's other three questions cover steps (W-4, emergency fund, health plan) the tasks do not
+  reach, and they rose too; the session cannot take credit for that part, so the margin over the
+  target is thinner than +0.2 suggests. The next run should either extend the tasks to those steps
+  or score the taught questions separately.
+- Six of the December 9 after-round answers (P04 two, P07 one, P09 two, P10 one) were corrected on
+  the evening of December 10 when the facilitator re-read the notes; the first entry had them
+  wrong. The before-round answers were unchanged, as were the task outcomes other than P09's.
 - The API was awake for every session except P07's, who waited through a cold start at sign in.
 - No fallback was used and nothing broke.
 - P01 continued past the scripted tasks into the health plan step on their own and signed in to a
@@ -125,8 +133,8 @@ Ranked by how many people hit each problem.
 
 Smaller things worth a line each:
 
-- Question 4 (emergency fund target) and question 5 (HDHP) stayed under 10 of 10 afterwards; those
-  steps are not in the tasks.
+- Question 3 (W-4 Step 4(c)) and question 4 (emergency fund target) stayed at 8 of 10 afterwards;
+  those steps are not in the tasks.
 - P06 wanted a short list of the remaining decisions on the downloaded plan; P09 wanted the
   employer-match fields prefilled from the benefits summary.
 
@@ -156,7 +164,7 @@ One line per participant from the debrief, as said:
 - P10: liked leaving with a one-page PDF to file with the benefits paperwork; the short explanation
   of the match would help when revisiting the choice.
 
-Learned: the match and the pre-tax effect (questions 1 and 2 went from 3 of 10 to 9 of 10).
+Learned: the match and the pre-tax effect (questions 1 and 2 went from 3 of 10 to 9 and 10 of 10).
 Unsure where: the step after confirming the pay stub (two people), the account roles (two).
 Number not trusted: none reported; P02 and P06 named the sources as the reason to trust them. One
 go or come back: all ten finished in one go. One change: a visible next step from the confirmed
