@@ -2,9 +2,9 @@
 
 Sessions run: seven on the evening of December 9, 2026 and three on the afternoon of December 10,
 2026. Facilitator and note taker: Rosman Cariño (one person ran each session). App tested:
-<https://first-paycheck-silk.vercel.app>; the December 10 sessions ran at commit `4848b59` (from
-<https://first-paycheck-api.onrender.com/health>, worker ok, Plaid sandbox complete), the December 9
-sessions the evening after the December 9 merges. Participants: 10 (target 5 to 8).
+<https://first-paycheck-silk.vercel.app>; every session ran at commit `4848b59` (from
+<https://first-paycheck-api.onrender.com/health>, worker ok, Plaid sandbox complete; the last merge
+to `main` landed the night before the first session). Participants: 10 (target 5 to 8).
 
 Participant numbers only. Raw rows are in the facilitator's `sessions.csv` (kept outside the
 repository with the account list); this page is `score.py`'s output plus the notes.
@@ -13,7 +13,7 @@ How the sessions differed from the kit: there was no printer, so the consent was
 agreed verbally; the quizzes were answered privately on the device and read back to the note taker;
 task times were not kept; no screen was recorded. The December 9 rows were entered into the CSV
 from the facilitator's notes on December 10, and the test accounts those seven used were not
-recorded; on the evening of December 10 the facilitator re-read the notes and corrected P09's task
+recorded (their rows record the accounts as deleted the same evening); on the evening of December 10 the facilitator re-read the notes and corrected P09's task
 outcomes and six after-round answers (P04, P07, P09, P10). The numbers below are from the corrected
 rows. The format changes do not affect the scoring. The time column is empty below rather than
 estimated.
@@ -74,8 +74,8 @@ Times were not kept (see the note at the top). Outcome counts are S / H / F acro
 
 Mean ease (1 to 7) per task: 1 6.2, 2 5.3, 3 5.8, 4 6.2, 5 6.3, 6 5.3, 7 6.3 (P09's task 7 ease was not recorded). The three December 10
 participants rated every task 7; the December 9 group rated tasks 2 and 6 lowest. Task 8 is
-recorded only where it was reached; it does not count toward one sitting. Six hints were given
-across the December 9 task attempts and none on December 10; no task failed. P09's row was first
+recorded only where it was reached; it does not count toward one sitting. Eight hints were given
+across the December 9 task attempts (three of them to P08) and none on December 10; no task failed. P09's row was first
 entered as a task 6 failure and corrected by the facilitator on December 10. Plaid Link opened and synced
 for everyone; every pay stub was read automatically and confirmed without manual entry; every Why
 page that was reached showed the verified note.
@@ -118,7 +118,7 @@ Notes on the numbers:
 
 ## 4. Top problems
 
-Nothing blocked a task and no task failed. On December 9, six task attempts needed a hint; on December 10, none.
+Nothing blocked a task and no task failed. On December 9, eight task attempts needed a hint (three of them P08's); on December 10, none.
 Ranked by how many people hit each problem.
 
 | Rank | Task | Problem (screen, control, words on screen) | People hit (of n) | Worst severity | Quote or note | Issue |
