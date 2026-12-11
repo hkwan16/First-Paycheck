@@ -1847,3 +1847,31 @@ when it describes another fact such as pay-stub withholding.
 **Fix:** The eight PRs above, each with hkwan16 requested as reviewer, none merged by the session.
 
 **Time saved or lost:** Not measured.
+
+## 2026-12-10: the user test, run paperless, and its results in every deliverable
+
+**Task:** Run the moderated user test from `docs/user-test/` on the submission day with three participants and no printer, score it, and put the two measured metrics into the results page, the final report, the deck, the demo script and the presenter briefing.
+
+**Tool:** Claude Code (Fable 5.1), one session, no subagents; `score.py` from the course folder's kit for the numbers.
+
+**Prompt or skill:** "Let's start the test user, give me instructions"; then the answers and task outcomes typed into the chat as each session finished; then "Are there any additional things we need for our final report?"
+
+**What it produced:** Per-participant PDF folders (persona card with its own test account, two consent copies, Before and After quizzes, observation sheet, each pre-filled with the participant number and date); a `sessions.csv` filled row by row from the chat; the scoring sheet (gain +2.7, 3 of 3 in one sitting); `docs/user-test/results.md` written from the template; the two scorecard rows and a paragraph in the report, slide 6, the script's part 4 and nine passages of the briefing; the three test accounts deleted through `DELETE /me` afterwards.
+
+**What was wrong:** The agent assumed task 8 was done because a participant mentioned the plan PDF, and marked it before asking; it also first wrote the accounts as deleted when they had been kept. One participant went past the scripted tasks into the health plan step and signed in to a real insurer account, outside the consent's synthetic-data rule; the kit has no benefits document for the persona, so the step invites that.
+
+**How it was caught:** Both assumptions were put to the facilitator as questions and corrected before the results page was written; the account deletion was then done through the app's own route and confirmed by the sign-in check. The protocol slip was reported by the facilitator in the debrief.
+
+**Fix:** The results page records the day as it ran (verbal consent, no times, no recordings, three participants under the kit's five to eight) and the slip as a finding: add a "what to have ready" line before setup, and a benefits summary fixture to the kit so the health plan step can be scripted next time.
+
+**Time saved or lost:** Not measured. The scoring, the results page and the five rebuilt deliverables took about an hour of session time after the last participant.
+
+**Follow-up, evening of December 10 (Claude Code):** the deck gained a slide between the scorecard and the four failures, "Three people who had never seen it: what they learned": a native before-and-after chart of the three quiz scores, one card per participant number with what they said, and the proposal's promise that users leave with the understanding to make the next decision themselves. The same pass found three stale figures in `docs/demo/script.md` and `slides.md` that the user-test commit had missed (781 commits, about 5,000 tests, 36 log entries; "seven met"; "fifty PRs without a review") and replaced them with the figures the report uses (1,052; 5,432; 87; nine met; 132 of 133). The results page now says the test accounts were deleted through the app's own route rather than that they would be.
+
+**Correction, later on December 10 (Claude Code):** seven more sessions had been run on the evening of December 9 and were entered into the facilitator's CSV on December 10, first as rows marked "practice only" with another participant's notes pasted into each, then confirmed by the facilitator as real. The agent refused to count them until the pasted notes were removed and the rows' own observations restored, then rescored all ten with `score.py`: setup in one sitting 9 of 10 (met), understanding gain +1.6 against +2.0 (not met), with the two taught questions going from 3 of 10 to 9 of 10. The results page, both report copies, the slides, the script and the briefing were rewritten from "nine of nine met" to "eight of nine met" with the reason. The lesson for the kit is in the results page: the quiz covers three steps the tasks never reach, and the December 9 accounts were not recorded.
+
+**Second correction, the same evening:** the facilitator reported that P09 had completed tasks 6 and 7 and that the failure in the first entry was a data-entry mistake; the row, the results page and every deliverable now read ten of ten in one sitting. The understanding-gain figure is unchanged at +1.6.
+
+**Third correction, the same evening:** asked to double-check the scores, the agent rescored every participant from the raw quiz answers against the key instead of the recorded totals and found the facilitator had since corrected six December 9 after-round answers in the CSV (P04 two, P07 one, P09 two, P10 one). The gain is +2.2 (before 2.3, after 4.5) against +2.0, so the understanding-gain criterion is met and the scorecard reads nine of nine. The results page records the corrections and the caveat that questions the tasks do not reach rose too; the report, deck, script, slides and briefing were updated and rebuilt.
+
+**Cross-check, the same evening:** asked to double-check the task outcomes and the report, the agent recounted from the raw rows and the repository: the hint count was eight, not six (P08 took three); the final screenshots folder holds 13 screens, not 14; Rosman's non-merge commit count at `4848b59` is 100, not 86; the kit has eight tasks, the eighth run when time allowed. Every other figure checked (quiz scores, ease means, confidence means, one-sitting count, test counts per layer, Playwright counts, PR counts and dates, ai-log entries, spec and amendment counts, recording length) matched its source.

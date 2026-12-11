@@ -10,7 +10,7 @@ Logistics checklist, in order:
 - [ ] Laptop, charger, phone hotspot turned on and tested once as a second network.
 - [ ] 6:45. Warm the API: `curl https://first-paycheck-api.onrender.com/health`. The Render free instance sleeps after 15 idle minutes, so run it again every few minutes while waiting, and once more right before we are graded. The answer names the commit, the migration and a live worker.
 - [ ] Sign in as the synthetic test user in advance. Open <https://first-paycheck-silk.vercel.app/setup/link> and check that the seven sandbox accounts and the documents list are on screen.
-- [ ] Have `docs/alpha/alpha-demo.mp4` (111 seconds, recorded from production November 1) downloaded to the desktop and opened once in a player, paused at the first frame. The screenshots in `docs/alpha/screenshots/` are the second fallback and sit behind the demo slide in the deck.
+- [ ] Have `docs/final/final-demo.mp4` (109 seconds, recorded from production December 6, all seven screens with captions) downloaded to the desktop and opened once in a player, paused at the first frame. The screenshots in `docs/final/screenshots/` are the second fallback and sit behind the demo slide in the deck.
 - [ ] One browser window, Chrome, 1280 wide or wider, zoom at 125% so the back row can read the tiles. The deck in a second window, not a tab. No other tabs, bookmarks bar hidden, notifications off.
 - [ ] Check that the test user has an unconfirmed Acme pay stub waiting on the Link page. If not, upload it (`web/e2e/support/capture.ts` holds the fixture) before 6:50 so the worker has read it by the time we present.
 - [ ] Check what the 401(k) slider is saved at. We move it to 4% (or to 5% if 4% is saved) so there is a version to save.
@@ -29,25 +29,27 @@ If a grader says they have five minutes, use the cut marked **Rushed** in each p
 
 ## Part 1. Context and requirements (1:00)
 
-Slides 1 to 3.
+Slides 1 to 4.
 
 We are First Paycheck. It helps a person through the money decisions of their first month at a salaried job.
 
-Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
+Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. Many new earners get their money advice from social media creators, and much of that is sponsored or wrong; little of it teaches the basics. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
 
 Our user is in their first 30 days at a first salaried job with benefits. They have a pay stub, a benefits deadline and a bank account with a few months of history.
 
 We proposed nine features: bank sync and a spending map, a paycheck decoder, an emergency fund goal, a 401(k) match optimizer, a health plan comparison, a W-4 walkthrough, verified explanations, a saved plan with a calendar, and a monthly check-in. All nine are in production.
 
-We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need a user test. We will come back to the scorecard.
+We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and ten people measured them. We will come back to the scorecard.
 
-Three rules hold the system together. All money math lives in tested Python over integer cents, with no model in it. One module may call Claude, and it sends redacted content only. Everything the model produces is a proposal until the person confirms it.
+The system has four parts: the website you click, the server that does the work, the database that stores your rows, and sign-in. Two outside services: Plaid for bank data and Claude for the AI. Every request carries your token, and the server reads the database as you, so you can only ever touch your own rows.
 
-**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the three rules.
+The AI is used in exactly three places. It reads your pay stub and benefits summary into fields, after the Social Security and account numbers are blacked out, and you confirm every field before anything is saved. It labels the merchants no rule matched, and any fix you make becomes a rule. And it drafts the plain-language explanation of each decision from the calculator's own numbers, which plain code then checks number by number and citation by citation, with one retry and then a fallback written by code. It never does the math, never decides and never saves anything on its own. The slide walks the demo's own pay stub, bank file and 401(k) match through each job.
+
+**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user, and one sentence each for slides 3 and 4.
 
 ## Part 2. Working demo (3:30)
 
-Slide 4 says "live" and stays up while the browser window is in front. Production: <https://first-paycheck-silk.vercel.app>, signed in as the synthetic test user. Say the sentence in *italics* while each page loads. The data is synthetic; say so once at the start.
+Slide 5 says "live" and stays up while the browser window is in front. Production: <https://first-paycheck-silk.vercel.app>, signed in as the synthetic test user. Say the sentence in *italics* while each page loads. The data is synthetic; say so once at the start.
 
 1. **Link.** We are on the Link page. *"Everything you see is synthetic data from the Plaid sandbox."* Point at the seven linked accounts, each with a role word: Spending, Emergency fund, Retirement, or Not used. Notice that the roles are plain words, and that the calculators downstream read them. Scroll to the documents list. Point at the pay stub row and its redaction badge. Say: "Social Security and account numbers were blacked out before the model saw a page."
 2. **Confirm.** Click the pay stub row. *"Claude read the stub in a background job while we were talking; the screen shows what it proposed."* Notice the redacted stub on one side and the proposed fields on the other, each with a confidence. Click Gross pay; its line on the stub is outlined. Say: "Every field is a proposal. Nothing counts until we confirm it." Confirm one field (Gross pay) and point at the arithmetic gate under the card: gross minus deductions must equal net. Say: "If the numbers do not add up, the screen says so and the API refuses the save with a 422. Both sides check." Finish confirming the fields, wait for "The math checks out." and click Confirm and continue.
@@ -77,7 +79,7 @@ Also open on November 27: PR #277 (issue 265) gives a loan a checkbox instead of
 
 | What happens | What to do |
 |---|---|
-| The API is asleep (skeletons for a minute, or `/health` times out) | Say: "The API runs on a free instance that sleeps when idle; here is the same path recorded from production on November 1." Switch to `alpha-demo.mp4` and narrate steps 1 to 6 over it. Keep the curl running in a terminal; if it answers before the Why step, go back to the live app for Why onward. |
+| The API is asleep (skeletons for a minute, or `/health` times out) | Say: "The API runs on a free instance that sleeps when idle; here is the same path recorded from production on December 6." Switch to `final-demo.mp4` and narrate steps 1 to 6 over it. Keep the curl running in a terminal; if it answers before the Why step, go back to the live app for Why onward. |
 | The explanation is not written ("No explanation yet") | Click Write the explanation. While it runs, about 20 seconds, talk through the verifier: the model writes from the calculator's numbers and the retrieved IRS passages; plain code checks every number against a calculator output and every citation against the retrieval set; one retry, then a flagged fallback showing the calculator's own result. If it falls back, say so: "That is the fallback working as designed," and click Try again. |
 | Plaid Link's iframe is slow or does not open | We never open Plaid Link on stage. If someone asks to see it, say the sandbox link runs through a non-production route and the accounts on the Link page came through it. Skip to the already-linked accounts. |
 | Wi-Fi drops | Switch to the phone hotspot (checked at 6:30). If the app does not come back in 30 seconds, go to the recording. |
@@ -86,46 +88,32 @@ Also open on November 27: PR #277 (issue 265) gives a loan a checkbox instead of
 
 ## Part 3. LLM and AI integration (1:15)
 
-Slide 5.
+Slides 6 and 7.
 
-We built this with Claude Code, and the way we built it is the second half of the story.
+Which tools (slide 6). Five of them. Claude Code in the main session, Opus 5.5 in October and Fable 5.1 from November 26, wrote the specs, the briefs and the plan files, started the subagents, re-ran the gate and read every diff before merging it. Claude Code subagents did the building: on October 21, sixteen Opus 5.5 agents, two to four at a time, each in its own worktree with its own test database, built milestones M3 to M10 in one day, and the API tests went from 733 to 1,922; from November 26, one Fable 5.1 agent per issue produced 75 hardening pull requests, each from a plan file with a failing test first. Claude in Chrome clicked through production four times as the test user and found 79 issues with CI green each time. Factory Droid, which Hayden drove in December, gave pull request #389 the first GitHub review on the project and found a defect the tests had missed, then wrote the about-even verifier rule, migration 0029 and a scheduler fix. And Claude Sonnet 5.5 runs inside the product, behind one gateway module, for the three jobs on slide 4. Every piece of this work is in `docs/ai-log.md`: 87 entries, one per task, with the tool, the prompt, what it produced and what was wrong with it.
 
-Specs first. Every feature started as a short spec with inputs, outputs, numbered rules and hand-worked examples. Agents wrote tests from those examples. Nineteen specs exist.
+How they fit into the process (slide 7). It is a loop with a person at both ends. A person writes the spec, with inputs, outputs, numbered rules and hand-worked examples; nineteen exist. A person writes one brief per issue: the files, the migration to build on, a private test database, the definition of done. A Claude Code subagent builds in its own copy of the repository, writing the failing test from the spec's example first, then the code. The gate runs lint, 5,432 tests and the free evals on every pull request, and no agent can skip it; the eight rules in `CLAUDE.md` are enforced there, by tests and lint rather than by the prompt. Someone other than the author reads the diff and merges, and merging deploys. Then Claude in Chrome clicks through the live site as a user, and what it finds goes back into a spec or an issue, and the loop runs again. One rule not on the slide: a released prompt is never edited; a change is a new version with its own measured baseline.
 
-Context files. The root `CLAUDE.md` holds eight rules: money math only in `api/calc/`, one module may import `anthropic`, every query under row-level security, a failing test before every fix, no em dash, fix root causes, synthetic data only, and a generated API contract. The rules are enforced by tests and lint, not by the prompt. A boundary test fails if the calculators import anything but the standard library and Pydantic.
+The numbers: 1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes, coverage 98% on the API and 97.7% on the web.
 
-Parallel agents. On October 21, sixteen Opus subagents, two to four at a time, each in its own worktree with its own test database and a gated command, built milestones M3 to M10 in one day. Test counts went from 733 to 1,922 on the API and 605 to 1,332 on the web. The cost was orchestration: a third of the main session went to merges.
-
-QA with Claude in Chrome. Four passes clicked through production as the test user and found 79 issues with CI green each time. Among them: a misspelled key that let production start healthy with no model, and a paused goal that still said it was on pace.
-
-Evals with baselines. Eleven suites, six free and five with the live model, each with a measured baseline and a tolerance per case. A released prompt is never edited; a new version gets its own baseline.
-
-The numbers: 781 commits, about 5,000 tests, 36 AI log entries, 79 production bugs found by AI-driven passes, coverage 98% on the API and 97.6% on the web.
-
-**Rushed (0:50):** say the three rules in one sentence, then parallel agents and the Chrome QA, then the numbers line.
+**Rushed (0:50):** name the five tools in one sentence each on slide 6, then on slide 7 walk the loop in one breath and say the numbers line.
 
 ## Part 4. Reflection and learnings (1:15)
 
-Slides 6 to 8.
+Slides 8 to 11.
 
-The scorecard. Nine metrics, seven met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 46 of 46 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. Two are unmeasured: setup in two sittings and an understanding gain. They need people, and the moderated test kit is written but has not run. We say so rather than claim it.
+The scorecard. Nine metrics, nine met. Extraction accuracy 100% of 442 fields over 39 documents against a 95% target. Categorization 100% of 547 transactions against 90%. Recurring detection precision 100% and recall 95% against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 100% and fallback 0% on 43 decisions. The last two need people, not CI. Ten people who had never seen the app went through setup, seven last night and three this afternoon. All ten finished in one sitting, so that one is met. The quiz went from 2.3 to 4.5 out of 5, a gain of 2.2 against a target of 2, so that one is met too, by a thin margin, and the next slide says why we call it thin.
 
-Where the AI tools were most effective: volume with discipline. A five-week plan landed in a day, every merge gated, and testing production like a person found bugs that unit tests passed over.
+What they learned (slide 9). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine and ten of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and they rose too, which the session cannot take credit for; three people also started at four or five of five with no room to gain. So the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are first on the fix list. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; all ten left with one.
 
-Where they were least effective: they failed in ways a person had to notice. Four examples.
+Where the AI was most and least effective (slide 10). Most effective, three things, each with a number. Building fast with checks: sixteen agents built eight milestones in one day, the API tests went from 733 to 1,922 that day, and every merge still had to pass lint and the full test suite. Writing the tests: 5,432 of them, all from the worked examples in our specs, and one property test found a mistake in our own spec before any user could. Testing the live app like a user: Claude in Chrome clicked through the real site four times and found 79 bugs with every automated check green.
 
-The misspelled key. `ABTHROPIC_API_KEY` on Render. Production started without a model, fell back to rules and manual entry as designed, and looked fine for a day. The fix was a refusal to start without the key, not a prompt.
+Least effective: three times it failed quietly, and each time we changed something. The model's API key was misspelled on the server, `ABTHROPIC_API_KEY`, and the app ran for a day with no AI at all; every fallback worked as designed, so it looked healthy; now the server refuses to start without a valid key. A verified explanation said a planned tax withholding was already in effect, $423.16 a paycheck against the stub's $272.44; every number in it was correct and only the sentence was wrong, and the checker checks numbers; now the model sees the real figure from the pay stub, and in the eval suite a second model judges the wording. And an agent's regression test for a scrolling bug still passed with the fix switched off, because the bug only showed in windows 625 to 675 pixels tall; the test was green, so the fix looked proven; now every fix must fail its test first with the fix off, and the test checks its own setup.
 
-The verifier that accepted a misleading explanation. The W-4 explanation said $423.16 was withheld per paycheck now, while the stub withheld $272.44. Every number matched, because the context had labeled the planned figure as the current one. The fix was in what the model was shown, plus an LLM judge that reads framing.
+And when an agent broke something it had never been told, two editing the same database migration, the categorizer calling ATM cash a transfer for three prompt versions, the brief or the prompt grew a line: briefs now name the files and the migration to build on, and a prompt gets a new version and a fresh measurement, never an edit.
 
-The test that tested nothing. A regression test for a scroll bug passed at desktop width with the fix removed. A scan of window heights found the bug only between 625 and 675 pixels tall. The test now runs there and checks its own precondition.
-
-Fifty pull requests without a review. The spec promised a review on every PR. The first fifty were merged by their author with none. Cross-review started on November 26, and the first reviews caught three things the gates had passed.
-
-How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
-
-What is next: run the user test for the two unmeasured metrics, apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
+What is next: connect the rest of the picture, 401(k) and IRA providers, brokerage and trading accounts and the spending apps people already use, so the check-in sees every account; teach what our ten testers asked for next, choosing a retirement plan, investing basics and where the money goes month to month, cited and still not advice; the savings priority ladder and the employer version; Plaid production access and a phone layout. The two screens the test showed are first on the fix list.
 
 Thank you. We are happy to take questions.
 
-**Rushed (0:55):** scorecard in two sentences (seven of nine met, two need a user test), two failures (the key and the verifier), then the review gap and what is next in one sentence each.
+**Rushed (0:55):** scorecard in two sentences (nine of nine met; ten people tested, all finished in one sitting, the quiz gain cleared the target by a thin margin and we say why it is thin), then on slide 10 the top row in one sentence and the first two table rows, then what is next in one sentence.
