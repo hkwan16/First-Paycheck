@@ -85,11 +85,11 @@ Speaker note: switch to the browser window. Follow the numbered click path in `s
 
 Visual: the three lines centered on a plain background. Behind it, six hidden backup slides, one screenshot each, full bleed with a one-line caption: `01-link-accounts.jpg`, `03-confirm-review.jpg`, `05-spending-cash-flow.jpg`, `07-decisions-401k.jpg`, `09-why-verified.jpg`, `12-check-in-cash-flow.jpg`. The recording `docs/alpha/alpha-demo.mp4` is the first fallback; these are the second.
 
-## Slide 6. The AI tools we used
+## Slide 6. Which AI tools we used
 
-**Title:** The AI tools we used, and what each one did
+**Title:** Which AI tools we used
 
-On-slide text (five rows: tool and dates, what it did, evidence):
+On-slide text (five cards: tool and dates, its role and what it did, one evidence number):
 
 - Claude Code, the main session (Opus 5.5 in October; Fable 5.1 from November 26): wrote the specs, the briefs and the plan files; started the subagents, re-ran the gate and read every diff before merging. Evidence: 1,052 commits; 87 entries in the AI log.
 - Claude Code subagents (October 21: sixteen Opus 5.5 agents; November 26 to December 9: one Fable 5.1 agent per issue): each in its own worktree with its own test database; built M3 to M10 in one day, then 75 hardening pull requests, each from a plan file with a failing test first. Evidence: API tests 733 to 1,922 in that one day.
@@ -102,22 +102,26 @@ Speaker note: script part 3, first half. One line per tool, then the strip: the 
 
 Visual: five icon rows with the evidence in a tinted card on the right of each; a dark strip across the bottom for the AI log.
 
-## Slide 7. How the agents were kept honest
+## Slide 7. How the tools fit into the development process
 
-**Title:** How the agents were kept honest
+**Title:** How they fit into the process: a loop with a person at both ends
 
-On-slide text (six numbered habits):
+On-slide text: six steps left to right, each a colored chip with a caption, with a return arrow from the last step to the first. Dark chips are a person, blue chips an AI tool, green the automated gate.
 
-1. Specs before code: 19 feature specs with hand-worked examples; agents write the tests from the examples, so their output is checkable by arithmetic.
-2. Rules in `CLAUDE.md`, enforced by code: eight rules; tests and lint enforce them, not the prompt. A boundary test fails if a calculator imports anything beyond the standard library and Pydantic; pre-commit rejects an em dash.
-3. One brief per agent: names the issue, the files, the migration head, a private test database and the definition of done. Each time an agent broke something it had not been told, the brief grew a line.
-4. A gate no agent can skip: lint, 5,432 tests and the free eval suites on every pull request and before every merge. The test is written first and must fail before the fix.
-5. Prompts versioned, never edited: a change is a new version with its own measured baseline; eleven eval suites, five against the live model.
-6. A person reads every diff: the main session read each agent's branch before merging; cross-review from November 26 caught three things the gates had passed.
+1. Spec (person): inputs, outputs, numbered rules and hand-worked examples; 19 of them.
+2. Brief (person): one per issue; the files, the migration to build on, a private test database, the definition of done.
+3. Agent builds (AI): a Claude Code subagent in its own copy of the repo writes the failing test from the spec's example, then the code.
+4. Gate (automated): lint, 5,432 tests and the free eval suites on every pull request; no agent can skip it.
+5. Review, merge (person): someone other than the author reads the diff, then merges; merging to main deploys.
+6. AI tests production (AI): Claude in Chrome clicks through the live site as a user; each finding becomes an issue, and the loop runs again.
 
-Speaker note: script part 3, second half. Close with the numbers line: "1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs found by AI-driven passes."
+Two standing rules under the loop: the eight `CLAUDE.md` rules are enforced by tests and lint rather than by the prompt (a boundary test fails if a calculator imports anything beyond the standard library; pre-commit rejects an em dash); prompts are versioned, never edited, each version with its own measured baseline across eleven eval suites.
 
-Visual: the six numbered rows, then a row of five large numbers across the bottom (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage).
+Bottom: the five large numbers (1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs, 98% and 97.7% coverage).
+
+Speaker note: script part 3, second half. Walk the loop left to right, point out the colors, then the two rules, then the numbers line.
+
+Visual: a six-chip pipeline with icons above the chips, captions below, a return line underneath labeled "what the tester finds goes back into a spec or an issue", two tinted rule cards, and the stats row.
 
 ## Slide 8. The scorecard
 
@@ -160,17 +164,20 @@ Visual: the chart on the left in two theme colors with a legend, the three quote
 
 ## Slide 10. Where the AI was most and least effective
 
-**Title:** Where the AI was most and least effective, and what we changed
+**Title:** Where the AI was most and least effective, and how we adapted
 
-On-slide text (three columns):
+On-slide text:
 
-- Most effective. Volume with discipline: a plan scheduled for five weeks landed in one day, sixteen agents, every merge gated on lint, two test suites and the free evals. Tests from examples: about 5,400 tests written by agents from the specs' worked examples; one property test found a W-4 case the spec itself had wrong. Testing production like a person: four Claude in Chrome passes found 79 bugs that green CI had passed over.
-- Least effective. Failures that looked like success: a misspelled key left production a day with no model, and every fallback worked, so nothing looked wrong until a person checked. Right numbers, wrong sentence: a verified W-4 explanation called a planned withholding the current one; every number passed the check. Context it was never given: ATM withdrawals labeled as transfers for three prompt versions; two agents revised the same migration parent because no brief named the head.
-- What we changed. Fail loudly: the server refuses to start without a valid model key. Show the model the truth: the stub's real figure goes into the explain context; prompts are versioned, never edited, each with a live baseline. Reproduce every bug end to end, the way a user hits it, kept as a regression test that must fail first with the fix off. Write the context down: briefs name the migration head and a private database; someone other than the author reads every branch.
+- Most effective, three green tiles. Building fast, with checks: sixteen agents built eight milestones in one day; every merge still had to pass lint and the full test suite first. Writing the tests: the agents wrote about 5,400 tests from the worked examples in our specs; one of those tests found a mistake in our own spec. Testing the live app like a user: Claude in Chrome clicked through the real site four times and found 79 bugs that the automated tests had missed.
+- Least effective: three times it failed quietly, and what we changed each time. A table with columns "What went wrong", "Why it looked fine", "What we changed":
+  1. The model's API key was misspelled on the server; the app ran for a day with no AI at all. Every fallback worked as designed, so the app looked healthy. The server now refuses to start without a valid key.
+  2. A verified explanation said a planned tax withholding was already in effect. Every number in it was correct; only the sentence was wrong, and the checker checks numbers. The model now sees the real figure from the pay stub; in the eval suite, a second model judges the wording.
+  3. Agents did exactly what they were told and still broke things: two edited the same database migration; the categorizer called ATM cash a transfer for three prompt versions. Nothing in the brief or the prompt said otherwise. Every brief now names the files, the migration to build on and a private test database; a prompt is never edited, it gets a new version and a fresh measurement.
+- Closing line: the habit all three left behind is to reproduce every bug the way a user hits it, with a test that fails before the fix and passes after.
 
-Speaker note: script part 4, the three columns in order. The right column is how the approach adapted.
+Speaker note: script part 4. Top row in one breath, then each table row left to right: what went wrong, why nobody noticed, what changed.
 
-Visual: three columns with colored headers (green, amber, blue), each a card with three or four short paragraphs led by a bold phrase. Source: report section 7.
+Visual: three light-green tiles with icons across the top; below, a three-column table with an amber icon per row and the "what we changed" cells in tinted cards; one italic closing line. Source: report section 7.
 
 ## Slide 11. What is next
 
