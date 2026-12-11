@@ -1,6 +1,6 @@
 # First Paycheck: slide outline
 
-Note, December 10: the built deck carries shortened wording of the text below (one line per point where this file has a sentence or two), and its speaker notes are short cues per slide; `script.md` holds the full talk.
+Note, December 10: the built deck carries shortened wording of the text below (one line per point where this file has a sentence or two), and its speaker notes are bullet-point cues per slide, fuller on slides 6, 7 and 10; `script.md` holds the full talk.
 
 Eleven visible slides, plus six hidden screenshot backups, for the December 10 demo. Each has a title, the on-slide text, the speaker note (what to say, matching `script.md`) and the visual. The deck is built by a script kept outside the repository and exported to PDF. Screenshots are in `docs/final/screenshots/`.
 
