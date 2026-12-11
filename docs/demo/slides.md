@@ -38,45 +38,38 @@ Speaker note: the problem paragraph and the user sentence from script part 1. En
 
 Visual: a table on the right with the nine proposal features, each with a check mark (from the report's section 3 table). Keep the text left.
 
-## Slide 3. What it is made of
+## Slide 3. The system
 
-**Title:** What it is made of.
+**Title:** The system: four parts and two outside services.
 
-A layered diagram, top to bottom, each box with a Feather icon:
+Six boxes with Feather icons, the server in the middle, horizontal arrows with small labels:
 
-- Web client: Next.js on Vercel. Link accounts, upload documents, confirm fields, fix categories, review decisions, run the monthly check-in. Formats cents, never computes them. Arrow down: HTTPS and JSON, with your sign-in token on every call.
-- Backend: FastAPI API and a job worker on Render; jobs queue in Postgres. Three columns inside:
-  - Data in, no model: sync (Plaid or a CSV file through one provider interface); document ingestion (parses PDFs, OCRs images, redacts SSNs and account numbers before anything leaves the server).
-  - Understand, the only model calls (blue): the LLM gateway, the one Claude caller (extracts stub fields, labels unknown merchants, drafts explanations; schema checks, cost ledger, daily budget); retrieval (curated IRS citations per calculator, search over the benefits text); the verifier, plain code (every number matches a calculator output, every citation exists).
-  - Decide, no model: the calculation engine (tax, 401(k), health plan, emergency fund, W-4; integer cents, tax year explicit); recurring detector; check-in engine; export.
-- Arrow down: SQL as the signed-in user; row-level security on every table; another user's row is a 404.
-- Supabase: Postgres (accounts, transactions, decisions, check-ins, jobs, the LLM call ledger; raw uploads in a table under RLS, deleted on confirmation) and Auth (sign-in, issues the token).
-- Right column, outside the system: Plaid (transactions, balances, investments, webhooks; sandbox today) and the Claude API, Sonnet 5.5 (blue; redacted content only, reached only through the gateway, returns proposals).
-- Legend: blue parts are the only ones that touch a model. Everything else is plain, tested code.
+- The website (Next.js on Vercel): what you see and click; link a bank, upload a pay stub, confirm fields, pick a decision, read the check-in. It shows numbers and never calculates them. Arrow to the server: your token on each call.
+- Sign-in (Supabase Auth): logs you in and gives the website a signed token; the website sends it with every request and the server checks it before doing anything. Arrow to the server: token checked each call.
+- The server (FastAPI on Render, plus a background worker): does the work, and everything runs as you, so it can only touch your rows. Reads your documents (the worker does it); runs the calculators (tax, 401(k) match, health plan, W-4, emergency fund; plain tested code, whole cents); finds recurring charges and builds the monthly check-in; drafts an explanation of each decision and checks it number by number; talks to the AI through one module, the gateway, and nothing else may (in blue).
+- The database (Postgres on Supabase): accounts, transactions, pay stubs, decisions, check-ins, and a log of every AI call (cost, never text). The database itself ensures each person reads only their own rows. Arrow from the server: as you, never as admin.
+- Plaid: bank data, sandbox in the demo. Arrow: bank transactions.
+- Claude, Sonnet 5.5 (blue): the AI, redacted text only. Arrow: 3 jobs, next slide.
 
-Speaker note: top to bottom, one breath per band. Name the three backend columns: data in, understand, decide. Point at the blue parts.
+Dark strip at the bottom, "One request, start to finish": you click; the website calls the server and sends your token; the server checks the token, reads the database as you, runs plain code and answers; the website shows the result. The AI is involved only in the three jobs on the next slide, and every answer is a proposal until you confirm it.
 
-Source: the first flowchart in `docs/technical-spec.md` section 1.
+Speaker note: four parts, one breath each, then the two outside services. Point at the blue line in the server box.
 
-## Slide 4. How a number reaches your screen
+## Slide 4. Where the AI is used
 
-**Title:** How a number reaches your screen.
+**Title:** The AI is used in exactly three places. Each one is checked.
 
-Subtitle: the model reads and proposes, you confirm, tested code does the math. The small numbers are the data-flow steps in the technical spec.
+Three cards, each with "what goes in", "what comes back" and "how it is checked":
 
-Five step cards left to right, each with a Feather icon in a circle, a one-line summary and the spec steps it covers:
+1. Read your documents (pay stub and benefits summary). In: the pages, with Social Security and account numbers blacked out first. Back: the fields in a fixed format (employer, pay frequency, gross, each deduction, net; or each health plan and the 401(k) match); anything not on the page comes back empty, never guessed. Checked: the server refuses a stub whose gross minus deductions is not net; you review every field and confirm; only then is anything saved, and the upload is deleted.
+2. Label merchants (spending categories). In: only the merchants no rule matched; rules go first (your own fixes, then a seed list); the model sees a merchant name, a direction and one sample amount. Back: one category per merchant from a fixed list, with a confidence. Checked: you can change any label, and your fix becomes a rule so that merchant never goes back to the model; measured 1.0 over 547 labeled rows.
+3. Explain a decision (the Why). In: the calculator's numbers already formatted, IRS passages it may cite, text from your own benefits document, and what your latest pay stub actually shows. Back: at most 150 words in plain language with citations; the model adds no numbers of its own. Checked: plain code checks every number against the calculator's output and every citation against the list; one retry with the failures named, then a code-written fallback; measured 1.0 cited and 0% fallback on 43 decisions.
 
-1. Your documents: a pay stub, a benefits summary, a linked bank account. Steps 1 sync (Plaid or CSV) and 2 upload (stored under RLS, SSNs and account numbers redacted).
-2. Claude reads and proposes (blue card): redacted text only; back comes typed JSON checked against a schema. Steps 3 extract (a background job) and 4 categorize (rules first, the model only for unknown merchants).
-3. You confirm: nothing counts until you accept it. The server checks gross minus deductions equals net, the raw upload is deleted, a label you fix becomes a rule.
-4. Tested code does the math (dark card): whole cents, confirmed data only, no model. Steps 5 recurring charges, 6 calculators (tax year explicit), 7 check-in diffs new data against your plan.
-5. You see the result: every number cites its source. Steps 8 explain (model plus IRS citations and your benefits text), 9 verify every number and citation (one retry, then the plain result), 10 export (PDF plan and calendar).
+Dark strip at the bottom, what the AI never does: never does the math (calculators are tested code over whole cents, 50 of 50 spec examples); never decides (you pick; the server recomputes and saves your pick as a version that cannot be edited); never saves on its own (every reply is a proposal until you confirm; one gateway, a daily budget per person, every call logged).
 
-Three rule cards below: money math lives only in `api/calc/` (pure functions over integer cents, 50 of 50 spec examples, the build fails if a calculator imports anything else); one module calls Claude (redacted content only, every call logged with its prompt version, a daily budget per user); everything the model makes is a proposal (you confirm it, the verifier checks every number and citation, on failure you see the plain calculator result).
+Speaker note: three jobs, one sentence each, then the three nevers. The two judge prompts in the repo run only in the eval suite and are not on the slide.
 
-Speaker note: walk the five steps left to right, one sentence each. The three rules are what make it true, and each has a test behind it.
-
-Source: the second flowchart and the ten-step list in `docs/technical-spec.md` section 1.
+Sources: `api/llm/gateway.py` (six public methods, three used by the app), `api/llm/prompts/`, `api/verify/flow.py`, `api/ingest/redact.py`, `docs/quality.md`.
 
 ## Slide 5. Live demo
 

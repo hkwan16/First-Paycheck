@@ -41,11 +41,11 @@ We proposed nine features: bank sync and a spending map, a paycheck decoder, an 
 
 We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and ten people measured them. We will come back to the scorecard.
 
-What it is made of: a Next.js web client, a FastAPI backend with a job worker, Supabase Postgres with row-level security on every table, Plaid for bank data, and the Claude API behind one gateway module. Inside the backend, three groups: data in, with no model; understand, the only model calls; decide, with no model.
+The system has four parts: the website you click, the server that does the work, the database that stores your rows, and sign-in. Two outside services: Plaid for bank data and Claude for the AI. Every request carries your token, and the server reads the database as you, so you can only ever touch your own rows.
 
-Here is how a number reaches your screen. Your documents go in. Claude reads redacted text and proposes the fields, the categories and a plain explanation. You confirm, and nothing counts until you do. Tested code does the math in whole cents, and no model touches a number. You see the result with its source, and next month the check-in compares it with what happened.
+The AI is used in exactly three places. It reads your pay stub and benefits summary into fields, after the Social Security and account numbers are blacked out, and you confirm every field before anything is saved. It labels the merchants no rule matched, and any fix you make becomes a rule. And it drafts the plain-language explanation of each decision from the calculator's own numbers, which plain code then checks number by number and citation by citation, with one retry and then a fallback written by code. It never does the math, never decides and never saves anything on its own.
 
-**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the five steps; say the architecture slide in one sentence.
+**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user, and one sentence each for slides 3 and 4.
 
 ## Part 2. Working demo (3:30)
 
