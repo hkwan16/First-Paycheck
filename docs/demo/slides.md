@@ -28,6 +28,7 @@ On-slide text:
 
 - Week one: a W-4, a health plan deadline, a 401(k) form, a first pay stub. No training.
 - Budgeting apps ignore taxes and benefits. An advisor costs too much. Articles are not about your numbers.
+- Where people actually learn is finance influencers: much of it is sponsored product placement or plain wrong, and almost none of it teaches the fundamentals in your own numbers.
 - After setup, nothing checks: an election that never reached payroll looks the same as one that did.
 - Our user: first 30 days at a first salaried job with benefits, a pay stub in hand, a bank account with a few months of history.
 

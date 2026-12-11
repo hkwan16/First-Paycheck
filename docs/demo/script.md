@@ -33,7 +33,7 @@ Slides 1 to 3.
 
 We are First Paycheck. It helps a person through the money decisions of their first month at a salaried job.
 
-Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
+Here is the problem. A new hire gets a W-4, a health plan choice with a deadline, a 401(k) form and a first paycheck, usually with no training. Budgeting apps ignore taxes and benefits. An advisor costs too much on a first salary. Articles are not about the reader's numbers. Where people actually learn is finance influencers, and much of that is sponsored product placement or simply wrong; almost none of it teaches the fundamentals in the person's own numbers. And after setup, nothing checks whether the decisions took effect. A 401(k) election that never reached payroll looks the same as one that did.
 
 Our user is in their first 30 days at a first salaried job with benefits. They have a pay stub, a benefits deadline and a bank account with a few months of history.
 
