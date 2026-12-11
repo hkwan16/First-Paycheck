@@ -7,7 +7,7 @@ import { waitForHydration } from './auth';
 export const CAPTURE_DIR = process.env.E2E_CAPTURE_DIR?.trim() || null;
 
 export const NO_CAPTURE_DIR =
-  'Skipped: set E2E_CAPTURE_DIR to the folder the screenshots go in (docs/alpha/screenshots).';
+  'Skipped: set E2E_CAPTURE_DIR to the folder the screenshots go in (docs/final/screenshots).';
 
 export const DESKTOP = { width: 1280, height: 820 };
 

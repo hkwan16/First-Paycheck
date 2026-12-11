@@ -3,11 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 import { STORAGE_STATE } from './e2e/support/auth';
 
 /*
- * Captures the alpha document's screenshots and its two-minute demo recording
+ * Captures the report's screenshots and its two-minute demo recording
  * from a deployed web app (no dev server): the real sign-in, the real API and
  * worker behind it. It signs in as the e2e user, makes the data the screens
  * need through the product (a pay stub, the decisions, a check-in), writes
- * the PNGs to E2E_CAPTURE_DIR and the recording to docs/alpha/alpha-demo.mp4
+ * the PNGs to E2E_CAPTURE_DIR and the recording to docs/final/final-demo.mp4
  * (E2E_DEMO_MP4 overrides it). Run from web/. Credentials come from
  * web/.env.local (E2E_USER_EMAIL, E2E_USER_PASSWORD and the Supabase project);
  * the converter is Homebrew's ffmpeg (FFMPEG overrides it).
@@ -16,7 +16,7 @@ import { STORAGE_STATE } from './e2e/support/auth';
  *
  *   E2E_WEB_URL=https://first-paycheck-silk.vercel.app \
  *   E2E_API_URL=https://first-paycheck-api.onrender.com \
- *   E2E_CAPTURE_DIR=../docs/alpha/screenshots \
+ *   E2E_CAPTURE_DIR=../docs/final/screenshots \
  *     pnpm exec playwright test -c playwright.capture.config.ts
  *
  * Only the recording, over the data earlier runs left, from the session saved
@@ -24,7 +24,7 @@ import { STORAGE_STATE } from './e2e/support/auth';
  * the projects that make data):
  *
  *   E2E_WEB_URL=https://first-paycheck-silk.vercel.app \
- *   E2E_CAPTURE_DIR=../docs/alpha/screenshots \
+ *   E2E_CAPTURE_DIR=../docs/final/screenshots \
  *     pnpm exec playwright test -c playwright.capture.config.ts --project=capture-demo --no-deps
  *
  * The screenshots alone, from the saved session, add the projects in their
@@ -41,7 +41,10 @@ import { STORAGE_STATE } from './e2e/support/auth';
  *     pnpm exec playwright test -c playwright.capture.config.ts --project=setup
  *
  * The bank is linked beforehand through the API's sandbox route (Plaid Link's
- * iframe is not driven by automation), so there is no shot of the sync itself.
+ * iframe is not driven by automation, and the production build has no e2e
+ * button): POST /sync/items with {"sandbox_institution_id": "ins_109508"} and
+ * the account's bearer token, then wait for the job it returns. So there is no
+ * shot of the sync itself.
  * The recording uploads and confirms one Acme stub, saves one 401(k) version
  * and writes its explanation; a rerun over that state, or over any earlier
  * run's, works the same, except that each confirmed copy of the stub counts in

@@ -15,9 +15,10 @@ import {
 import { Demo, DEMO_MP4, DEMO_SIZE, toMp4 } from './support/demo';
 
 /*
- * The alpha document's two-minute demo: one continuous recording of a person
- * going through the product, with a caption naming each scene, converted to
- * docs/alpha/alpha-demo.mp4 (E2E_DEMO_MP4 elsewhere). It reads the e2e
+ * The two-minute demo (the alpha's on November 1, the final release's on
+ * December 6): one continuous recording of a person going through the
+ * product, with a caption naming each scene, converted to
+ * docs/final/final-demo.mp4 (E2E_DEMO_MP4 elsewhere). It reads the e2e
  * account's data as the other capture projects leave it (a linked bank,
  * confirmed stubs, saved decisions, a check-in) and signs in only from the
  * saved session, so no email or password is ever typed on camera.
@@ -73,7 +74,7 @@ async function writeExplanation(page: Page, whyHref: string) {
   }
 }
 
-test('records the alpha demo', async ({ browser }, testInfo) => {
+test('records the demo', async ({ browser }, testInfo) => {
   test.setTimeout(900_000);
 
   // Off camera: a stub for the recording to confirm, read before it starts.
