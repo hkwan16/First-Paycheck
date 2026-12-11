@@ -108,9 +108,9 @@ The numbers: 1,052 commits, 5,432 tests, 87 AI log entries, 79 production bugs f
 
 Slides 6 to 9.
 
-The scorecard. Nine metrics, nine met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. The last two need people, not CI: three people who had never seen the app went through setup this afternoon, all three finished in one sitting without a hint, and the quiz went from 2.0 right to 4.7 out of 5 against a +2.0 target.
+The scorecard. Nine metrics, nine met. Extraction accuracy 1.0 over 39 documents and 442 fields against a 95% target. Categorization 1.0 over 547 rows against 90%. Recurring detection precision 1.0 and recall 0.95 against 90%. Calculators 50 of 50 spec examples. Check-ins 22 of 22 scenarios. Citations 1.0 and fallback 0% on 43 decisions. The last two need people, not CI. Ten people who had never seen the app went through setup, seven last night and three this afternoon. Nine of ten finished in one sitting, so that one is met. The quiz went from 2.3 to 3.9 out of 5, a gain of 1.6 against a target of 2, so that one is not, and we say so.
 
-What they learned (slide 7). Two of the three started at zero and one right out of five and finished at five and four; the third knew the material already and stayed at five. What gave them confidence, in their words, was the explanations and the cited documents; one kept the PDF plan for their records. The one problem raised: the setup page does not say which documents to have ready. Three is a small sample, below the kit's five to eight, and we say so. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; this is the first evidence for it.
+What they learned (slide 7). On the two questions the tasks actually teach, the employer match and the pre-tax effect, three of ten were right before and nine of ten after. The other three questions cover the W-4, the emergency fund and the health plan, steps the tasks never reach, and three people started at four or five of five with no room to gain. That is why the average missed: the quiz measures more than the session teaches, and we will score the taught questions separately next time. What gave people confidence, in their words, was the explanations, the cited IRS documents and the pay stub kept beside what was read. The two screens that cost hints are the step after the confirmed stub and the account roles; both are issues now. The proposal promised that users leave with a setup plan and the understanding to make the next decision themselves; nine of ten did.
 
 Where the AI tools were most effective: volume with discipline. A five-week plan landed in a day, every merge gated, and testing production like a person found bugs that unit tests passed over.
 
@@ -126,8 +126,8 @@ Pull requests without a review. The spec promised a review on every PR; 132 of 1
 
 How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
 
-What is next: run the user test again with more people and act on it, teach the two topics the participants asked for next (retirement plan choices and family tax planning, cited and still not advice), apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
+What is next: fix the two screens ten people showed us and run the test again with tasks that reach every decision, teach the two topics the participants asked for next (retirement plan choices and family tax planning, cited and still not advice), apply for Plaid production, design for phones, build the savings priority ladder, and the employer version.
 
 Thank you. We are happy to take questions.
 
-**Rushed (0:55):** scorecard in two sentences (nine of nine met, two of them by three people this afternoon), two failures (the key and the verifier), then the review gap and what is next in one sentence each.
+**Rushed (0:55):** scorecard in two sentences (eight of nine met; ten people tested, nine finished in one sitting, the quiz gain fell short and we say why), two failures (the key and the verifier), then the review gap and what is next in one sentence each.

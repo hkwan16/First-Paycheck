@@ -82,7 +82,7 @@ Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 test
 
 ## Slide 6. The scorecard
 
-**Title:** Nine metrics. Nine met. Two of them by people.
+**Title:** Nine metrics. Eight met. The ninth measured by people, and missed.
 
 On-slide text (as a table):
 
@@ -95,27 +95,27 @@ On-slide text (as a table):
 | Check-in findings | 100% | 22 of 22 scenarios |
 | Explanations citing a source | 100% | 1.0 on 43 decisions |
 | Fallback rate | at most 5% | 0% |
-| Setup in two sittings | 80% of users | 3 of 3 in one sitting (user test, Dec 10) |
-| Understanding gain | +2 points | +2.7 over 3 participants (user test, Dec 10) |
+| Setup in two sittings | 80% of users | 9 of 10 in one sitting (user test, Dec 9 and 10) |
+| Understanding gain | +2 points | +1.6 over 10 participants, not met (user test, Dec 9 and 10) |
 
 Footer line: Coverage 98% of statements on the API, 97.7% on the web.
 
-Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Three people who had never seen the app went through setup this afternoon; all three finished in one sitting without a hint, and the quiz went from 2.0 right to 4.7 out of 5. Three is a small sample and we say so."
+Speaker note: read the met rows fast, then slow down on the last two: "These two need people, not CI. Ten people who had never seen the app went through setup; nine finished in one sitting, so that one is met. The quiz went from 2.3 to 3.9 out of 5, a gain of 1.6 against 2, so that one is not, and the next slide says why."
 
 Visual: the table, with the seven CI rows in the confirmed tone and the two user-test rows in a second tone. Nothing else on the slide.
 
-## Slide 7. What three people learned
+## Slide 7. What ten people learned
 
-**Title:** Three people who had never seen it: what they learned
+**Title:** Ten people who had never seen it: what they learned
 
 On-slide text:
 
-- A clustered column chart, quiz score out of 5 before and after setup: P01 5 to 5, P02 0 to 5, P03 1 to 4.
-- 2.0 to 4.7 average, a gain of +2.7 against a +2.0 target; three of three finished setup in one sitting, no hints, synthetic data.
+- A clustered column chart, quiz score out of 5 before and after setup for P01 to P10 (5 to 5, 0 to 5, 1 to 4, 1 to 3, 1 to 3, 4 to 5, 2 to 4, 3 to 4, 2 to 2, 4 to 4).
+- 2.3 to 3.9 average, a gain of +1.6 against a +2.0 target, missed. On the two questions the tasks teach, 3 of 10 right before and 9 of 10 after. Nine of ten finished setup in one sitting; synthetic data.
 - Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P03 felt informed; would like help choosing a retirement plan, linked together in one place.
 - The proposal's promise, October 2026: users leave with a setup plan and the understanding to make the next decision themselves.
 
-Speaker note: twenty seconds. Point at the chart: two started near zero and finished at five and four; the third already knew the material. One line of what they said; the one problem raised is the missing "what to have ready" line. n is 3, below the kit's 5 to 8, and we say so. Then the promise: education, not advice.
+Speaker note: twenty seconds. Point at the chart: every bar that had room went up except one, and that one is the person who did not finish the 401(k) step. Say why the average missed: three of the five questions cover steps the tasks never reach, and three people started near the top. One line of what they said. Then the promise: education, not advice, and nine of ten left with a plan.
 
 Visual: the chart on the left in two theme colors with a legend, the three quote cards on the right, the hero number under the chart and the promise in a tinted card under the quotes. Source: `docs/user-test/results.md`.
 
@@ -140,7 +140,7 @@ Visual: four short rows, each with a one-word label on the left (Key, Verifier, 
 
 On-slide text:
 
-- Run the user test again with 5 to 8 people; add the "what to have ready" line before setup (kit in `docs/user-test/`).
+- Fix what ten people showed: a visible next step from the confirmed pay stub into the decisions, a line explaining account roles, a "what to have ready" line; then test again with tasks that reach every decision (kit in `docs/user-test/`).
 - Teach what the participants asked for next: retirement plan choices and family tax planning. Cited, not advice.
 - Plaid production access, and a phone layout; the product is desktop only since November 1.
 - The savings priority ladder, then an employer version as a financial-wellness benefit.
