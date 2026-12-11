@@ -133,12 +133,12 @@ On-slide text (as a table):
 
 | Metric | Target | Measured |
 |---|---|---|
-| Extraction accuracy | 95% | 1.0 over 39 documents, 442 fields |
-| Categorization accuracy | 90% | 1.0 over 547 rows |
-| Recurring detection | 90% precision and recall | 1.0 precision, 0.95 recall |
+| Extraction accuracy | 95% | 100% of 442 fields, 39 documents |
+| Categorization accuracy | 90% | 100% of 547 transactions |
+| Recurring detection | 90% precision and recall | precision 100%, recall 95% |
 | Calculator correctness | 100% | 50 of 50 spec examples |
 | Check-in findings | 100% | 22 of 22 scenarios |
-| Explanations citing a source | 100% | 1.0 on 43 decisions |
+| Explanations citing a source | 100% | 100% of 43 decisions |
 | Fallback rate | at most 5% | 0% |
 | Setup in two sittings | 80% of users | 10 of 10 in one sitting (user test, Dec 9 and 10) |
 | Understanding gain | +2 points | +2.2 over 10 participants (user test, Dec 9 and 10) |
