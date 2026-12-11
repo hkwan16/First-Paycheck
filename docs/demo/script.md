@@ -39,11 +39,11 @@ Our user is in their first 30 days at a first salaried job with benefits. They h
 
 We proposed nine features: bank sync and a spending map, a paycheck decoder, an emergency fund goal, a 401(k) match optimizer, a health plan comparison, a W-4 walkthrough, verified explanations, a saved plan with a calendar, and a monthly check-in. All nine are in production.
 
-We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and three people measured them this afternoon. We will come back to the scorecard.
+We set nine success metrics with a measurement for each. Extraction accuracy, categorization accuracy, recurring detection, calculator correctness, check-in correctness, citation rate and fallback rate are measured by eval suites in CI. Two, setup in two sittings and an understanding gain, need people, and ten people measured them. We will come back to the scorecard.
 
-Three rules hold the system together. All money math lives in tested Python over integer cents, with no model in it. One module may call Claude, and it sends redacted content only. Everything the model produces is a proposal until the person confirms it.
+Here is how a number reaches your screen. Your documents go in. Claude reads redacted text and proposes the fields, the categories and a plain explanation. You confirm, and nothing counts until you do. Tested code does the math in whole cents, and no model touches a number. You see the result with its source, and next month the check-in compares it with what happened.
 
-**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the three rules.
+**Rushed (0:45):** drop the paragraph on the nine features and say "nine features, all in production". Keep the problem, the user and the five steps.
 
 ## Part 2. Working demo (3:30)
 
@@ -126,7 +126,7 @@ Pull requests without a review. The spec promised a review on every PR; 132 of 1
 
 How the approach adapted: briefs name the migration head and a private database; prompts are versioned, never edited; every bug is reproduced end to end and kept as a regression test; someone other than the author reads every branch.
 
-What is next: connect the rest of the picture, 401(k) and IRA providers, brokerage and trading accounts and the spending apps people already use, so the check-in sees every account; teach what the ten asked for next, choosing a retirement plan, investing basics and where the money goes month to month, cited and still not advice; the savings priority ladder and the employer version; Plaid production access and a phone layout. The two screens the test showed are first on the fix list.
+What is next: connect the rest of the picture, 401(k) and IRA providers, brokerage and trading accounts and the spending apps people already use, so the check-in sees every account; teach what our ten testers asked for next, choosing a retirement plan, investing basics and where the money goes month to month, cited and still not advice; the savings priority ladder and the employer version; Plaid production access and a phone layout. The two screens the test showed are first on the fix list.
 
 Thank you. We are happy to take questions.
 

@@ -40,18 +40,21 @@ Visual: a table on the right with the nine proposal features, each with a check 
 
 ## Slide 3. What we built
 
-**Title:** Tested code does the math. The model proposes. The person confirms.
+**Title:** How a number reaches your screen.
 
-On-slide text:
+Subtitle: the model reads and proposes, you confirm, tested code does the math.
 
-- Next.js on Vercel, FastAPI and a job worker on Render, Postgres and Auth on Supabase, Plaid sandbox, Claude Sonnet 5.5.
-- Rule 1: all money math in `api/calc/`, integer cents, no model. A boundary test enforces it.
-- Rule 2: one module calls Claude, with redacted content only, and logs every call.
-- Rule 3: everything the model produces is a proposal until the person confirms it. The confirm route refuses a stub whose gross minus deductions is not net.
+On-slide text, five steps left to right, each a card with a Feather icon in a circle:
 
-Speaker note: the three rules, one sentence each. Point at the blue boxes on the diagram: "These are the only parts that touch a model. Everything else is plain, tested code."
+1. Your documents: a pay stub, a benefits summary, a linked bank account. Synthetic data in this demo.
+2. Claude reads and proposes (blue card): it sees redacted text only and returns a proposal, the fields, the categories, a plain explanation.
+3. You confirm: nothing counts until you accept it. A stub whose numbers do not add up is refused.
+4. Tested code does the math (dark card): calculators in `api/calc/` work in whole cents on confirmed data. No model touches a number.
+5. You see the result: every number cites its source. Next month, the check-in compares it with what happened.
 
-Visual: the architecture diagram from `docs/technical-spec.md` section 1 (the first Mermaid flowchart, with the LLM gateway and the Claude API in blue), rendered to PNG at the deck's width. The three rules as a column beside it.
+Two panels below. "Where it runs": Next.js on Vercel (formats cents, never computes them); FastAPI and a job worker on Render; Supabase Postgres with row-level security on every query; Plaid sandbox or a CSV import; Claude Sonnet 5.5 through one gateway module. "What keeps it honest": 50 of 50 spec examples pass and the build fails if a calculator imports anything outside `api/calc/`; only one module can call Claude, with redacted content, and every call is logged with its prompt version; every explanation is checked against the pay stub's real figures and a second model judges whether the wording is true.
+
+Speaker note: walk the five steps left to right, one sentence each. The stack and the guardrails only if there is time.
 
 ## Slide 4. Live demo
 
@@ -85,7 +88,7 @@ Visual: a row of five large numbers across the bottom (1,052 commits, 5,432 test
 
 ## Slide 6. The scorecard
 
-**Title:** Nine success metrics set in October. Nine met.
+**Title:** All nine success metrics met.
 
 On-slide text (as a table):
 
@@ -116,7 +119,7 @@ On-slide text:
 - A clustered column chart, quiz score out of 5 before and after setup for P01 to P10 (5 to 5, 0 to 5, 1 to 4, 1 to 5, 1 to 3, 4 to 5, 2 to 5, 3 to 4, 2 to 4, 4 to 5).
 - 2.3 to 4.5 average, a gain of +2.2 against a +2.0 target, met. On the two questions the tasks teach, 3 of 10 right before and 9 and 10 of 10 after. Ten of ten finished setup in one sitting; synthetic data.
 - Three cards, one per participant, participant numbers only: P01 "It would have been best if the app told me to bring my health insurance documentation" (everything else easy; liked the explanations). P02 "Really liked the app" (confident because the IRS documents back up the claims; kept the PDF plan). P07: seeing the annual employer match next to their own contribution made the choice concrete; went from 2 to 5 on the quiz and could use the explanation to talk the choice through with someone else.
-- The proposal's promise, October 2026: users leave with a setup plan and the understanding to make the next decision themselves.
+- What we promised: users leave with a setup plan and the understanding to make the next decision themselves.
 
 Speaker note: twenty seconds. Point at the chart: every bar that had room went up. Say why the margin is thin: three of the five questions cover steps the tasks never reach and rose anyway, and three people started near the top. One line of what they said. Then the promise: education, not advice, and all ten left with a plan.
 
@@ -146,7 +149,7 @@ Visual: four short rows, each with a one-word label on the left (Key, Verifier, 
 On-slide text:
 
 - Connect the rest of the picture: 401(k) and IRA providers, brokerage accounts and the spending apps people already use, so the check-in sees every account.
-- Teach what the ten asked for next: choosing a retirement plan, investing basics, where the money goes each month. Cited, in your own numbers, not advice.
+- Teach what our ten testers asked for next: choosing a retirement plan, investing basics, where the money goes each month. Cited, in your own numbers, not advice.
 - Plaid production access, and a phone layout; the product is desktop only since November 1.
 - The savings priority ladder, then an employer version as a financial-wellness benefit.
 - github.com/hkwan16/First-Paycheck
